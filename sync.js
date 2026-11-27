@@ -83,9 +83,9 @@
           if (r.status === 200) {
             const f = await r.json();
             if (f.live && f.live.setup) setup = f.live.setup;
-            if (!f.live) setup = null;
+            if (!f.live || !f.live.tick) setup = null;   // nothing, or the pre-game screen: no score bar
             srev = f.revs.setup;
-            const docs = { live: f.live ? { setup, tick: f.live.tick } : null, cmd: f.cmd, prefs: f.prefs };
+            const docs = { live: f.live ? { ...f.live, setup } : null, cmd: f.cmd, prefs: f.prefs };
             for (const k of ['live', 'cmd', 'prefs']) {
               if (first || f.revs[k] !== seen[k]) { seen[k] = f.revs[k]; if (this.subs[k]) this.subs[k](docs[k]); }
             }
