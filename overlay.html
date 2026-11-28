@@ -286,6 +286,31 @@
   .card-foot .tot { margin-left:auto; display:flex; align-items:center; gap:24px; height:100%; }
   .card-foot .tot b { height:100%; display:flex; align-items:center; padding:0 34px; font-size:50px; color:#fff; background:var(--navy); }
 
+  /* partnerships card */
+  .pships .card-body { padding:12px 0; }
+  .plist { display:flex; flex-direction:column; gap:6px; padding:0 34px; }
+  .prow { display:grid; grid-template-columns:80px 1fr 300px 170px 300px 1fr; align-items:center; height:56px; color:#e9ecff;
+    animation:rowIn .35s both; }
+  .prow .pw { font-size:22px; font-weight:800; letter-spacing:1px; color:#8f98cf; }
+  .prow .pn { display:flex; align-items:baseline; gap:14px; font-size:30px; min-width:0; }
+  .prow .pn b { font-weight:700; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .prow .pn i { font-style:normal; font-weight:800; font-size:34px; color:#fff; }
+  .prow .pn.l { justify-content:flex-end; padding-right:16px; }
+  .prow .pn.r { justify-content:flex-start; padding-left:16px; }
+  .pbar { height:22px; background:rgba(255,255,255,.07); display:flex; overflow:hidden; }
+  .pbar.l { justify-content:flex-end; border-radius:11px 0 0 11px; }
+  .pbar.r { justify-content:flex-start; border-radius:0 11px 11px 0; }
+  .pbar s { display:block; height:100%; width:var(--w); animation:barGrow .9s .35s cubic-bezier(.2,.9,.2,1) both; }
+  .pbar.l s { background:linear-gradient(270deg,var(--p),var(--a)); }
+  .pbar.r s { background:linear-gradient(90deg,var(--p),var(--a)); }
+  @keyframes barGrow { from { width:0; } }
+  .prow .pt { display:flex; align-items:baseline; justify-content:center; gap:6px; height:52px; margin:0 8px; border-radius:26px;
+    background:#0b0e2c; border:2px solid rgba(255,255,255,.2); line-height:52px; }
+  .prow .pt b { font-size:36px; font-weight:800; color:#fff; } .prow .pt i { font-style:normal; font-size:20px; color:#9aa3d6; }
+  .prow.plive .pt { background:linear-gradient(135deg,var(--p),var(--pd)); border-color:var(--a); }
+  .prow.plive .pt b, .prow.plive .pt i { color:var(--pt); }
+  .prow.plive .pw { color:var(--a); }
+  .pbest { font-size:34px; margin:0 6px; }
   .worm svg { display:block; margin:0 auto; }
   .worm .gl { stroke:rgba(255,255,255,.1); stroke-width:2; }
   .worm .ax { fill:#9aa3d6; font-size:24px; font-weight:700; font-family:'Barlow Condensed',sans-serif; }
@@ -335,9 +360,9 @@
   <div id="layer"></div>
 </div>
 
-<script src="config.js"></script>
+<script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js"></script>
+<script src="engine.js?v=ps1"></script>
 <script src="sync.js?v=4f84c73"></script>
 <script>
 /* ═══════════════ helpers ═══════════════
@@ -488,6 +513,27 @@ function battingCard(idx = m.current) {
   return shell(t, t.name.toUpperCase(), sub(title(), 'BATTING'), '360px 1fr 1fr 90px 90px 80px 80px',
     `<div class="row head"><span>BATTER</span><span></span><span></span><span class="num">R</span><span class="num">B</span><span class="num">4s</span><span class="num">6s</span></div>${rows}`,
     `<span>EXTRAS ${exT} <i>(wd ${ex.wd}, nb ${ex.nb}, b ${ex.b}, lb ${ex.lb})</i></span>${totalFoot(inn)}`);
+}
+/* Partnerships: batting pairs in order, the stand in the middle, and a bar out
+   each side for what each batter scored in it. */
+function pshipCard(idx = m.current) {
+  const inn = m.innings[idx], t = m.team(inn.bat), ps = (inn.pships || []).filter(p => p.runs || p.balls || !p.done).slice(-10);
+  const top = Math.max(10, ...ps.flatMap(p => [p.ra, p.rb]));
+  const nm = id => { const b = inn.batters[id]; return b ? surname(b.name) : ''; };
+  const pct = r => (r / top * 100).toFixed(1);
+  const best = ps.reduce((a, p) => (!a || p.runs > a.runs ? p : a), null);
+  const rows = ps.map((p, i) => {
+    const w = (inn.pships || []).indexOf(p) + 1, live = !p.done && !inn.complete;
+    return `<div class="prow ${live ? 'plive' : ''}" ${delay(i)}>
+      <span class="pw">${ordinal(w)}</span>
+      <span class="pn l"><b>${esc(nm(p.a))}</b><i>${p.ra}</i></span>
+      <span class="pbar l"><s style="--w:${pct(p.ra)}%"></s></span>
+      <span class="pt"><b>${p.runs}</b><i>(${p.balls})</i></span>
+      <span class="pbar r"><s style="--w:${pct(p.rb)}%"></s></span>
+      <span class="pn r"><i>${p.b >= 0 ? p.rb : ''}</i><b>${esc(nm(p.b))}</b></span></div>`;
+  }).join('');
+  const foot = best ? `<span>BEST STAND <b class="pbest">${best.runs}</b> <i>${esc(nm(best.a))} &amp; ${esc(nm(best.b))}</i></span>` : '<span></span>';
+  return shell(t, t.name.toUpperCase(), sub(title(), 'PARTNERSHIPS'), '1fr', `<div class="plist">${rows}</div>`, `${foot}${totalFoot(inn)}`, 'pships');
 }
 function bowlingCard(idx = m.current) {
   const inn = m.innings[idx], t = m.team(inn.bowl), bt = m.team(inn.bat);
@@ -702,6 +748,7 @@ const cards = {
   batting: (idx, ms = T.battingCard) => ({ ms, card: true, render: () => battingCard(idx) }),
   bowling: (idx, ms = T.bowlingCard) => ({ ms, card: true, render: () => bowlingCard(idx) }),
   worm: (ms = T.worm) => ({ ms, card: true, render: wormCard }),
+  pships: (idx, ms = T.pshipCard || 15000) => ({ ms, card: true, render: () => pshipCard(idx) }),
   summary: (ms = T.summaryCard || 15000) => ({ ms, card: true, render: summaryCard }),
 };
 const resultBanner = () => ({ ms: 7000, render: () => bannerHTML(m.team(m.winner || m.inn.bat), 'MATCH RESULT', m.winner ? `${m.team(m.winner).name.toUpperCase()} WIN` : 'TIED', m.result) });
@@ -755,8 +802,10 @@ function onBall(ev) {
     }
     if (prefs.autoCards) items.push(cards.batting(m.current), cards.bowling(m.current), cards.worm(12000));
   } else if (ev.overComplete && prefs.autoCards) {
-    const n = inn.legal / 6;
-    if (T.wormEvery && n % T.wormEvery === 0) items.push(cards.worm());
+    // Every few overs the worm; from the 10th over, partnerships halfway between worms.
+    const n = inn.legal / 6, W = T.wormEvery || 5;
+    if (n % W === 0) items.push(cards.worm());
+    else if (n >= (T.pshipFrom ?? 10) && n % W === Math.floor(W / 2) && (inn.pships || []).length) items.push(cards.pships(m.current));
     else items.push(cards.batting(m.current), cards.bowling(m.current));
   }
   if (!items.length) return;
@@ -829,7 +878,7 @@ async function runBreak() {
   const ms = T.breakCard || 10000;
   while (breakMode) {
     const tok = director.token;
-    director.push(cards.batting(m.current, ms), cards.bowling(m.current, ms), cards.worm(ms));
+    director.push(cards.batting(m.current, ms), cards.bowling(m.current, ms), ...((m.inn.pships || []).length ? [cards.pships(m.current, ms)] : []), cards.worm(ms));
     await director.idle();
     if (tok !== director.token) break;   // something cleared the screen (Back to score bar, a manual card…)
   }
@@ -845,7 +894,7 @@ function handleCmd(kind) {
   if (kind === 'summary') { runSummary(); return; }
   // Manually requested cards replace whatever is showing and stay up until "Back to score bar" (max 1 min)
   const hold = T.manualHold || 60000;
-  const card = { batting: () => cards.batting(m.current, hold), bowling: () => cards.bowling(m.current, hold), worm: () => cards.worm(hold) }[kind];
+  const card = { batting: () => cards.batting(m.current, hold), bowling: () => cards.bowling(m.current, hold), worm: () => cards.worm(hold), pships: () => cards.pships(m.current, hold) }[kind];
   if (card) { director.clear(); director.push(card()); }
   else if (kind === 'clear') director.clear();
 }
@@ -979,7 +1028,7 @@ function buildControls() {
     <button data-a="wkt" class="w">Wicket</button></div>
     <h3>Show now</h3>
     <div class="g"><button data-a="bat">Batting card</button><button data-a="bowl">Bowling card</button>
-    <button data-a="worm">Score worm</button><button data-a="summ">Summary</button></div>
+    <button data-a="worm">Score worm</button><button data-a="pships">Partnerships</button><button data-a="summ">Summary</button></div>
     <h3>Jump ahead</h3>
     <div class="g"><button data-a="ff5">+5 overs</button><button data-a="ff2">To the chase</button>
     <button data-a="ffend">Last 2 overs</button><button data-a="ffdone">To the end</button>
@@ -998,7 +1047,7 @@ function buildControls() {
     four: () => sim.step(() => ({ runs: 4 })), six: () => sim.step(() => ({ runs: 6 })),
     nb: () => sim.step(() => ({ extra: 'nb', runs: 0 })), wd: () => sim.step(() => ({ extra: 'wd', runs: 0 })),
     wkt: () => sim.step(() => ({ runs: 0, wicket: randomWicket() })),
-    summ: () => runSummary(), bat: () => director.push(cards.batting(m.current)), bowl: () => director.push(cards.bowling(m.current)), worm: () => director.push(cards.worm()),
+    summ: () => runSummary(), bat: () => director.push(cards.batting(m.current)), bowl: () => director.push(cards.bowling(m.current)), worm: () => director.push(cards.worm()), pships: () => director.push(cards.pships(m.current)),
     ff5: () => { const i = m.current, tgt = Math.min(m.overs * 6, (Math.floor(m.inn.legal / 6) + 5) * 6); sim.fastForward(() => m.current !== i || m.inn.legal >= tgt); },
     ff2: () => sim.fastForward(() => m.current === 1),
     ffend: () => sim.fastForward(() => m.current === 1 && m.inn.legal >= (m.overs - 2) * 6),

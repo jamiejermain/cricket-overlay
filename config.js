@@ -40,6 +40,8 @@ window.OVERLAY_CONFIG = {
     bowlingCard: 10000,  // end of over
     worm: 20000,         // end of over, replaces the two cards…
     wormEvery: 5,        // …every 5th over
+    pshipCard: 15000,    // partnerships: from pshipFrom overs on, halfway between worms
+    pshipFrom: 10,
     breakCard: 10000,    // each card during a drinks break (Break button in the scorer)
     summaryCard: 15000,  // end of match: the summary (both innings, top batters and bowlers)…
     endCard: 12000,      // …then each scorecard and the worm, on a loop until "Back to score bar"
