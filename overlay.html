@@ -69,7 +69,11 @@
   .team .score { flex:1; height:100%; display:flex; align-items:center; justify-content:center; font-size:46px; font-weight:800;
     background:linear-gradient(180deg,var(--p),var(--pd)); color:var(--pt); }
   .team .score.flash { animation:flash .9s; }
-  .team .ovs { padding:0 18px; font-size:28px; color:#aeb6e6; min-width:62px; text-align:center; }
+  .team .ovs { padding:0 16px; font-size:28px; color:#aeb6e6; min-width:62px; text-align:center; white-space:nowrap; }
+  .team .ovs i { font-style:normal; font-size:20px; opacity:.65; margin-left:1px; }
+  /* innings break: top scorers and best bowling in place of the batters and the last over */
+  .bug.brk .r1 .tag { font-size:20px; letter-spacing:2px; color:var(--a); margin-right:16px; white-space:nowrap; }
+  .bug.brk .r2 .nm { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .team .r2 { background:#0b0e2c; color:#fff; justify-content:center; letter-spacing:1px; padding:0 10px; white-space:nowrap; }
   .team .r2.long { font-size:21px; }
   .bat { flex:1 1 0; }
@@ -453,10 +457,39 @@ function renderBug() {
     : '<span class="nm"></span>';
   const chips = inn.thisOver.map((c, i, a) => `<span class="chip ${c.k} ${i === a.length - 1 ? 'new' : ''}">${esc(c.t)}</span>`).join('');
   const sl = statusList(m), st = sl[statusIdx % sl.length];
+  const brk = m.status === 'break';
+  bugEl.classList.toggle('brk', brk);
+  if (brk) {
+    // Innings break: the innings' top two scorers and best two bowling figures, the target in the status line.
+    const bats = inn.batters.filter(b => b.balls > 0 || b.runs > 0).sort((a, b) => b.runs - a.runs || a.balls - b.balls).slice(0, 2);
+    const bwls = inn.bowlers.filter(b => b.balls > 0).sort((a, b) => b.wkts - a.wkts || a.runs - b.runs).slice(0, 2);
+    const b1 = b => b ? `<span class="nm">${esc(surname(b.name))}</span><span class="rn">${b.runs}${b.status === 'batting' ? '*' : ''}</span><span class="bl">${b.balls}</span>` : '<span class="nm"></span>';
+    const w1 = b => b ? `<span class="nm">${esc(surname(b.name))}</span><span class="rn">${b.wkts}-${b.runs}</span><span class="bl">${oversStr(b.balls)}</span>` : '<span class="nm"></span>';
+    const b2 = b => b ? `<span class="nm">${esc(surname(b.name))}</span><span class="fig">${b.runs}${b.status === 'batting' ? '*' : ''}</span><span class="bov">(${b.balls})</span>` : '';
+    const w2 = b => b ? `<span class="nm">${esc(surname(b.name))}</span><span class="fig">${b.wkts}-${b.runs}</span><span class="bov">${oversStr(b.balls)}</span>` : '';
+    bugEl.innerHTML = `
+    ${logoPanel(bat, 'left')}
+    <div class="seg team" style="${teamVars(bat)}">
+      <div class="r1"><span class="code">${esc(bat.short)}</span><span class="score">${score}</span><span class="ovs">${oversStr(inn.legal)}${m.overs ? `<i>/${m.overs}</i>` : ''}</span></div>
+      <div class="r2 ${st.length > 20 ? 'long' : ''}" id="status"><span class="st">${esc(st)}</span></div>
+    </div>
+    <div class="seg bat" style="${teamVars(bat)}">
+      <div class="r1"><span class="tag">TOP SCORERS</span>${b1(bats[0])}</div>
+      <div class="r2">${b2(bats[1])}</div>
+    </div>
+    <div class="seg bat bwl" style="${teamVars(bowl)}">
+      <div class="r1"><span class="tag">BEST BOWLING</span>${w1(bwls[0])}</div>
+      <div class="r2">${w2(bwls[1])}</div>
+    </div>
+    ${logoPanel(bowl, 'right')}`;
+    if (CFG.showLiveTag) liveEl.innerHTML = `<span class="tag"><span class="dot"></span>LIVE</span><span class="lt">${esc(title())}</span>
+    <span class="vs">${esc(m.team(m.innings[0].bat).short)}<i>v</i>${esc(m.team(m.innings[0].bowl).short)}</span>`;
+    return;
+  }
   bugEl.innerHTML = `
     ${logoPanel(bat, 'left')}
     <div class="seg team" style="${teamVars(bat)}">
-      <div class="r1"><span class="code">${esc(bat.short)}</span><span class="score ${flash}">${score}</span><span class="ovs">${oversStr(inn.legal)}</span></div>
+      <div class="r1"><span class="code">${esc(bat.short)}</span><span class="score ${flash}">${score}</span><span class="ovs">${oversStr(inn.legal)}${m.overs ? `<i>/${m.overs}</i>` : ''}</span></div>
       <div class="r2 ${st.length > 20 ? 'long' : ''}" id="status"><span class="st">${esc(st)}</span></div>
     </div>
     <div class="seg bat" style="${teamVars(bat)}">
