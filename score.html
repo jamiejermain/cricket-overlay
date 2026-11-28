@@ -348,10 +348,28 @@ let breakOn = false;   // whether we've put the overlay into break mode
 function toggleBreak() {
   breakOn = !breakOn;
   sendCmd(breakOn ? 'break' : 'clear', breakOn ? 'Break mode on' : 'Break over');
-  renderScore();
+  render();
+}
+/* The overlay controls. On the scoring screen, and on the setup screen for a game the PlayHQ relay is sending. */
+function streamCard(intro = '') {
+  return `      <section class="card remote"><h3>Show on stream</h3>${intro}
+        <button class="opt brk ${breakOn ? 'on' : ''}" data-act="break">${breakOn ? '■ End break – back to score bar' : '☕ Drinks / break<small>batting → bowling → worm, 10s each, on repeat</small>'}</button>
+        <div class="opts">
+          <button class="opt" data-cmd="batting">Batting card</button><button class="opt" data-cmd="bowling">Bowling card</button>
+          <button class="opt" data-cmd="worm">Score worm</button><button class="opt" data-cmd="pships">Partnerships</button><button class="opt" data-cmd="summary">Match summary<small>then every scorecard, on repeat</small></button>
+          <button class="opt" data-cmd="clear">Back to score bar</button>
+          <button class="opt" data-cmd="hide">Hide overlay</button><button class="opt" data-cmd="show">Show overlay</button>
+        </div>
+        <p class="hint">Cards you show here stay up until you tap “Back to score bar” (max 1 min).</p>
+        <div class="toggle"><span>Logo style<small>how team logos sit on the stream</small></span></div>
+        <div class="seg seg3">${[['circle', 'Circle'], ['fill', 'Fill'], ['clean', 'Cut-out']].map(([v, l]) =>
+          `<button data-logostyle="${v}" class="${prefs.logoStyle === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <label class="toggle"><span>Auto cards at end of over<small>batting + bowling, worm every ${esc(String(5))}th over, match summary at the end</small></span><input type="checkbox" data-pref="autoCards" ${prefs.autoCards ? 'checked' : ''}></label>
+        <label class="toggle"><span>Auto FOUR / SIX / WICKET screens<small>plus FIFTY and CENTURY</small></span><input type="checkbox" data-pref="autoHype" ${prefs.autoHype ? 'checked' : ''}></label>
+      </section>`;
 }
 function sendCmd(kind, label) {
-  if (kind !== 'break' && breakOn) { breakOn = false; setTimeout(renderScore); }
+  if (kind !== 'break' && breakOn) { breakOn = false; setTimeout(render); }
   sync.put('cmd', { id: rid(6) + Date.now(), kind }); toast(label + (sync.mode === 'local' ? ' (this device only)' : '')); }
 
 /* ═══════════════ links ═══════════════ */
@@ -722,7 +740,7 @@ const keeperOpts = t => t.players.length ? t.players.map((n, i) => `<option valu
 function renderSetup() {
   if (!draft) draft = LS.get('cc.lastSetup') || defaultSetup();
   const d = draft;
-  app.innerHTML = `${cloudBanner()}${pastCard()}${takeoverCard()}${restoreCard()}
+  app.innerHTML = `${cloudBanner()}${sync && sync.mode === 'cloud' ? streamCard('<p class="hint">For the game on stream now – e.g. one the PlayHQ relay is sending. To score a match yourself, start one below or open a past match.</p>') : ''}${pastCard()}${takeoverCard()}${restoreCard()}
     <section class="card"><h2>New match</h2>
       <label>Match title <span class="hint">shown on the stream</span><input data-m="title" value="${esc(d.match.title)}" placeholder="U12 Division 2 · Round 5"></label>
       <label>Ground <span class="hint">optional, shown on the match summary</span><input data-m="venue" value="${esc(d.match.venue || '')}" placeholder="Kaleen Oval"></label>
@@ -917,21 +935,7 @@ function renderScore() {
         <button class="k util" data-act="undo">↶ Undo</button><button class="k util" data-act="swap">⇄ Swap</button>
         <button class="k util span2" data-act="more">More…</button>
       </section>
-      <section class="card remote"><h3>Show on stream</h3>
-        <button class="opt brk ${breakOn ? 'on' : ''}" data-act="break">${breakOn ? '■ End break – back to score bar' : '☕ Drinks / break<small>batting → bowling → worm, 10s each, on repeat</small>'}</button>
-        <div class="opts">
-          <button class="opt" data-cmd="batting">Batting card</button><button class="opt" data-cmd="bowling">Bowling card</button>
-          <button class="opt" data-cmd="worm">Score worm</button><button class="opt" data-cmd="pships">Partnerships</button><button class="opt" data-cmd="summary">Match summary<small>then every scorecard, on repeat</small></button>
-          <button class="opt" data-cmd="clear">Back to score bar</button>
-          <button class="opt" data-cmd="hide">Hide overlay</button><button class="opt" data-cmd="show">Show overlay</button>
-        </div>
-        <p class="hint">Cards you show here stay up until you tap “Back to score bar” (max 1 min).</p>
-        <div class="toggle"><span>Logo style<small>how team logos sit on the stream</small></span></div>
-        <div class="seg seg3">${[['circle', 'Circle'], ['fill', 'Fill'], ['clean', 'Cut-out']].map(([v, l]) =>
-          `<button data-logostyle="${v}" class="${prefs.logoStyle === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <label class="toggle"><span>Auto cards at end of over<small>batting + bowling, worm every ${esc(String(5))}th over, match summary at the end</small></span><input type="checkbox" data-pref="autoCards" ${prefs.autoCards ? 'checked' : ''}></label>
-        <label class="toggle"><span>Auto FOUR / SIX / WICKET screens<small>plus FIFTY and CENTURY</small></span><input type="checkbox" data-pref="autoHype" ${prefs.autoHype ? 'checked' : ''}></label>
-      </section>
+      ${streamCard()}
     </div>
   </div>
   <section class="card"><details><summary>Full scorecard</summary>${scorecards()}</details></section>`;
@@ -962,6 +966,9 @@ app.addEventListener('click', e => {
   if (d.act === 'pdf') { downloadPDF(); return; }
   if (d.open) { openMatch(d.open); return; }
   if (d.act === 'allpast') { showAllPast = true; render(); return; }
+  if (d.cmd) return sendCmd(d.cmd, b.textContent);
+  if (d.act === 'break') return toggleBreak();
+  if (d.logostyle) { setPref('logoStyle', d.logostyle); document.querySelectorAll('[data-logostyle]').forEach(x => x.classList.toggle('on', x === b)); return; }
   if (!game) {   // setup screen
     if (d.bf) { draft.battingFirst = d.bf; saveDraft(); document.querySelectorAll('[data-bf]').forEach(x => x.classList.toggle('on', x === b)); }
     else if (d.clearlogo) { const t = draft.teams[d.clearlogo]; t.logo = ''; delete t.logoOriginal; delete t.logoClean; saveDraft(); renderSetup(); }
