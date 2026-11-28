@@ -118,7 +118,9 @@
   .pg-t .nm { font-size:64px; font-weight:900; letter-spacing:1px; text-transform:uppercase; text-align:center; line-height:1; padding:0 24px; }
   .pg-v { display:flex; align-items:center; justify-content:center; background:var(--navy); color:#fff; font-size:76px; font-weight:900; font-style:italic; }
   .pg-info { background:#f6f7fb; color:var(--ink); text-align:center; padding:18px 30px; font-size:34px; font-weight:800; letter-spacing:2px; text-transform:uppercase; }
-  .pg.xi .pg-teams { height:270px; }
+  .pg.xi .pg-teams { height:auto; min-height:270px; }
+  .pg.xi .pg-t { padding:20px 0; gap:10px; }
+  .pg.xi .crest-b svg, .pg.xi .crest-b img { width:130px; height:auto; }
   .pg-xi { display:grid; grid-template-columns:1fr 150px 1fr; background:#fff; padding:18px 0 20px; border-top:1px solid #e3e6f0; }
   .pg-xi ol { margin:0; padding:0 44px; list-style:none; columns:2; column-gap:28px; font-size:27px; font-weight:700; color:var(--ink); line-height:1.4; counter-reset:n; }
   .pg-xi li { break-inside:avoid; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -258,7 +260,7 @@
   .crest { position:absolute; left:0; top:-12px; width:150px; height:150px; border-radius:50%; z-index:2;
     background:radial-gradient(circle at 35% 30%,var(--p),var(--pd)); border:5px solid var(--a);
     display:flex; align-items:center; justify-content:center; box-shadow:0 8px 24px rgba(0,0,0,.5); }
-  .card-head { margin-left:70px; height:88px; display:flex; align-items:center; padding-left:110px; color:#fff;
+  .card-head { margin-left:70px; height:88px; display:flex; align-items:center; padding-left:110px; padding-right:60px; color:#fff; white-space:nowrap; overflow:hidden;
     font-size:64px; font-weight:800; letter-spacing:2px; background:linear-gradient(90deg,#0b0e2c,var(--navy2));
     border:3px solid rgba(255,255,255,.25); border-bottom:none; clip-path:polygon(0 0,97% 0,100% 100%,0 100%); }
   .card-sub { margin-left:70px; height:40px; display:flex; align-items:center; padding-left:110px; font-size:24px; font-weight:700;
@@ -721,6 +723,21 @@ function bannerHTML(t, kicker, big, sub) {
     <div class="kicker">${esc(kicker)}</div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;
 }
 
+/* Long team names: shrink text until it fits (card titles on one line, banners within the screen,
+   pre-game names in two lines). Sizes are measured before the slam-in animations, which only scale. */
+function fitText(root) {
+  const shrink = (el, fits, min) => {
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (!fits(el) && fs > min && n++ < 40) { fs *= 0.93; el.style.fontSize = fs.toFixed(1) + 'px'; }
+  };
+  const room = el => { const h = el.closest('.hype'); return (h ? h.clientWidth : document.body.clientWidth) - 240; };
+  root.querySelectorAll('.card-head').forEach(el => shrink(el, e => e.scrollWidth <= e.clientWidth, 30));
+  root.querySelectorAll('.hype .big').forEach(el => { el.style.whiteSpace = 'nowrap'; shrink(el, e => e.scrollWidth <= room(e), 80); });
+  root.querySelectorAll('.hype .sub, .hype .kicker').forEach(el => shrink(el, e => e.scrollWidth <= room(e), 26));
+  root.querySelectorAll('.pg-t .nm').forEach(el => shrink(el, e => e.scrollHeight <= parseFloat(getComputedStyle(e).fontSize) * 2.15 && e.scrollWidth <= e.clientWidth, 30));
+  root.querySelectorAll('.pg-toss, .pg-info, .pg-open').forEach(el => { el.style.whiteSpace = 'nowrap'; shrink(el, e => e.scrollWidth <= e.clientWidth, 20); });
+}
+
 /* ═══════════════ director: queues full-screen graphics one after another ═══════════════ */
 const layer = document.getElementById('layer');
 const director = {
@@ -732,7 +749,7 @@ const director = {
     await sleep(350);
     while (this.q.length && tok === this.token) {
       const it = this.q.shift();
-      layer.className = ''; layer.innerHTML = it.render();
+      layer.className = ''; layer.innerHTML = it.render(); fitText(layer);
       await sleep(Math.max(500, it.ms - 450)); if (tok !== this.token) return;
       layer.className = 'out'; await sleep(450); if (tok !== this.token) return;
       layer.innerHTML = ''; layer.className = '';
@@ -867,7 +884,7 @@ function showPre(p) {
     ${info ? `<div class="pg-info">${esc(info)}</div>` : ''}
     ${toss ? `<div class="pg-toss">${toss}</div>` : ''}
     ${opens ? `<div class="pg-open"><span>OPENING BATTERS</span>${opens}</div>` : ''}</div>`;
-  el.classList.remove('hidden');
+  el.classList.remove('hidden'); fitText(el);
 }
 /* Break mode (drinks, lunch…): banner, then batting → bowling → worm on a loop until stopped. */
 let breakMode = false;
