@@ -229,7 +229,14 @@
         }
         striker = s.id; nonStriker = n ? n.id : -1;
       }
-      const bwName = last && last.bowler, bowler = bowlers.findIndex(b => b.name === bwName);
+      // The commentary's bowler name can be written differently from the figures ("H. Husain", "D’souza"…):
+      // match exactly, then ignoring case/punctuation, then initial + surname; else the one bowler mid-over.
+      const bwName = last && last.bowler, nk = x => String(x || '').toLowerCase().normalize('NFKD').replace(/[^a-z]/g, '');
+      const ik = x => { const w = String(x || '').trim().split(/\s+/); return nk(w[0]).charAt(0) + nk(w.length > 1 ? w.slice(1).join('') : w[0]); };
+      let bowler = bowlers.findIndex(b => b.name === bwName);
+      if (bowler < 0 && bwName) bowler = bowlers.findIndex(b => nk(b.name) === nk(bwName));
+      if (bowler < 0 && bwName) bowler = bowlers.findIndex(b => ik(b.name) === ik(bwName));
+      if (bowler < 0 && last) { const mid = bowlers.map((b, i) => i).filter(i => bowlers[i].balls % 6); if (mid.length === 1) bowler = mid[0]; }
       const overDone = legal > 0 && legal % 6 === 0 && last && last.legal;
       const closure = x.p.closureStatus;
       const target = idx === 1 ? (list[0][1].st.TOTAL_SCORE || 0) + 1 : null;
