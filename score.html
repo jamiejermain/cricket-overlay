@@ -175,7 +175,7 @@
 <script src="engine.js?v=ps1"></script>
 <script src="sync.js"></script>
 <script>
-const { replay, toState, other, oversStr, list, normaliseSetup } = window.CricketEngine;
+const { replay, toState, fromState, statusList, other, oversStr, list, normaliseSetup } = window.CricketEngine;
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -201,6 +201,7 @@ LS.set('cc.settings', settings);
 let game = LS.get('cc.game');                     // { setup, actions, seq }
 let library = LS.get('cc.library', {});           // saved teams by name
 let draft = null, cloudGame = null;
+let streamLive = null, ownView = false, viewMode = '';   // what's on stream now; ownView = show my own match anyway
 let serverMatches = {}, showAllPast = false;     // the server's list of saved matches
 // A link to one match: score.html#m=<id>. Opening it loads that match (from this device, or the server).
 const wantMatch = (location.hash.match(/[#&]m=([a-z0-9]{6,16})/) || [])[1] || null;
@@ -214,6 +215,11 @@ function connect() {
   sync.put('prefs', prefs);
   if (sync.mode === 'cloud') {
     sync.get('library').then(lib => { if (lib) { library = { ...lib, ...library }; LS.set('cc.library', library); if (!game) render(); } }).catch(() => {});
+    sync.listen('live', l => {
+      streamLive = l;
+      const want = !ownView && phqLive() ? 'follow' : 'own', bn = !!(ownView && phqLive());
+      if (((want === 'follow' || viewMode === 'follow') || (bn !== followBannerOn && viewMode === 'score')) && !sheetOpen) render();
+    });
     sync.get('matches').then(x => { serverMatches = x || {}; if (!game) render(); }).catch(() => {});
     sync.get('scorer').then(s => {
       if (s && s.setup && (!game || s.setup.id !== game.setup.id || (s.seq || 0) > (game.seq || 0))) { cloudGame = s; render(); }
@@ -710,7 +716,7 @@ async function takeover() {
     closeSheet();
     setup.match.oversPerInnings = +d.v; setup.from = setup.source || 'stream'; delete setup.source;
     setup.id = rid(8); setup.created = Date.now();
-    game = { setup, actions: [{ t: 'load', state: st }], seq: 1 };
+    game = { setup, actions: [{ t: 'load', state: st }], seq: 1 }; ownView = true;
     cloudGame = null; rebuild(); save(); publish('other', null, true);
     toast(`Taken over – ${d.v} overs`);
     render(); autoPrompt();
@@ -740,7 +746,7 @@ const keeperOpts = t => t.players.length ? t.players.map((n, i) => `<option valu
 function renderSetup() {
   if (!draft) draft = LS.get('cc.lastSetup') || defaultSetup();
   const d = draft;
-  app.innerHTML = `${cloudBanner()}${sync && sync.mode === 'cloud' ? streamCard('<p class="hint">For the game on stream now – e.g. one the PlayHQ relay is sending. To score a match yourself, start one below or open a past match.</p>') : ''}${pastCard()}${takeoverCard()}${restoreCard()}
+  app.innerHTML = `${followBanner()}${cloudBanner()}${sync && sync.mode === 'cloud' ? streamCard('<p class="hint">For the game on stream now – e.g. one the PlayHQ relay is sending. To score a match yourself, start one below or open a past match.</p>') : ''}${pastCard()}${takeoverCard()}${restoreCard()}
     <section class="card"><h2>New match</h2>
       <label>Match title <span class="hint">shown on the stream</span><input data-m="title" value="${esc(d.match.title)}" placeholder="U12 Division 2 · Round 5"></label>
       <label>Ground <span class="hint">optional, shown on the match summary</span><input data-m="venue" value="${esc(d.match.venue || '')}" placeholder="Kaleen Oval"></label>
@@ -908,7 +914,7 @@ function renderScore() {
   const chips = inn.thisOver.map(c => `<span class="chip ${c.k}">${esc(c.t)}</span>`).join('') || '<span class="hint">no balls yet</span>';
   const lastA = game.actions[game.actions.length - 1];
 
-  app.innerHTML = `${cloudBanner()}${prompt}
+  app.innerHTML = `${followBanner()}${cloudBanner()}${prompt}
   <div class="grid">
     <div>
       <section class="sb" style="--tp:${bat.primary}">
@@ -961,6 +967,8 @@ app.addEventListener('click', e => {
   if (d.act === 'loadcloud') { const s = cloudGame; game = { setup: normaliseSetup(s.setup), actions: list(s.actions), seq: s.seq || 0 }; cloudGame = null; rebuild(); save(); render(); autoPrompt(); return; }
   if (d.act === 'ignorecloud') { cloudGame = null; render(); return; }
   if (d.act === 'takeover') { takeover(); return; }
+  if (d.act === 'ownview') { ownView = true; render(); window.scrollTo(0, 0); return; }
+  if (d.act === 'follow') { ownView = false; render(); window.scrollTo(0, 0); return; }
   if (d.act === 'restore') { pickBackup(); return; }
   if (d.act === 'backup') { downloadBackup(); return; }
   if (d.act === 'pdf') { downloadPDF(); return; }
@@ -1000,7 +1008,61 @@ let wake; document.addEventListener('click', async () => { try { if (!wake && na
 function render() {
   const h = game && game.setup.id ? '#m=' + game.setup.id : '';
   if (location.hash !== h) history.replaceState(null, '', location.pathname + location.search + h);
-  if (!game) renderSetup(); else renderScore();
+  const f = !ownView && phqLive();
+  viewMode = f ? 'follow' : game ? 'score' : 'setup';
+  if (f) renderFollow(f); else if (!game) renderSetup(); else renderScore();
+}
+
+/* ═══════════════ following PlayHQ ═══════════════
+   When the PlayHQ relay is sending to this channel, show its live score and the stream controls.
+   This device's own match isn't on stream then, and scoring it would take the stream over. */
+function phqLive() {
+  const l = streamLive; if (!l) return null;
+  const phq = (l.setup && l.setup.source === 'playhq' && l.tick && l.tick.state) || (l.pre && !l.setup);
+  const at = (l.tick && l.tick.at) || (l.pre && l.pre.at) || 0;
+  return phq && Date.now() - at < 4 * 3600e3 ? l : null;
+}
+let followBannerOn = false;
+function followBanner() {
+  followBannerOn = !!(ownView && phqLive());
+  return followBannerOn ? `<div class="banner"><b>PlayHQ is on stream now – scoring here takes the stream over.</b><button class="primary" data-act="follow">Follow PlayHQ</button></div>` : '';
+}
+function renderFollow(l) {
+  const acts = `<div class="sheet-foot"><button class="primary" data-act="takeover">Take over scoring</button><button class="ghost" data-act="ownview">${game ? 'Open my scorer match' : 'Score my own match'}</button></div>
+    <p class="hint">Take over carries on from PlayHQ's score here (pause the relay first). ${game ? `Your scorer match (${esc(game.setup.teams.home.name)} v ${esc(game.setup.teams.away.name)}) is kept – it just isn't on stream.` : ''}</p>`;
+  if (!l.setup) {
+    const T = l.pre.teams || {};
+    app.innerHTML = `<div class="grid"><div><section class="card"><h2>Following PlayHQ</h2>
+      <p class="hint">PlayHQ hasn't started scoring yet – the pre-game screen is on stream: <b>${esc((T.home || {}).name || '')} v ${esc((T.away || {}).name || '')}</b>${l.pre.toss ? `. ${esc(l.pre.toss)}` : ''}.</p>${acts}</section></div>
+      <div>${streamCard()}</div></div>`;
+    return;
+  }
+  let fm; try { fm = fromState(normaliseSetup(deep(l.setup)), deep(l.tick.state)); } catch (e) { return renderSetup(); }
+  const inn = fm.inn, bat = fm.team(inn.bat), bowlT = fm.team(inn.bowl);
+  const st = inn.batters[inn.striker], ns = inn.batters[inn.nonStriker], bw = inn.bowlers[inn.bowler];
+  let status = ''; try { status = statusList(fm)[0] || ''; } catch (e) {}
+  const row = (b, on) => b && b.status === 'batting' ? `<div class="brow ${on ? 'on' : ''}"><span class="nm">${esc(b.name)}${on ? ' *' : ''}</span><span class="r">${b.runs}</span><span>${b.balls}</span><span>${b.fours}</span><span>${b.sixes}</span><span>${b.balls ? (b.runs / b.balls * 100).toFixed(0) : '–'}</span></div>` : '';
+  const chips = list(inn.thisOver).map(c => `<span class="chip ${c.k}">${esc(c.t)}</span>`).join('') || '<span class="hint">no balls yet</span>';
+  const ago = l.tick.at ? Math.max(0, Math.round((Date.now() - l.tick.at) / 60000)) : null;
+  app.innerHTML = `<div class="grid">
+    <div>
+      <section class="sb" style="--tp:${bat.primary}">
+        <div class="sb-top">${logoHTML(bat, 52)}<div class="sb-team">${esc(bat.name)}</div>
+          <div><span class="sb-score">${inn.runs}-${inn.wkts}</span><span class="sb-ov">${oversStr(inn.legal)}</span></div></div>
+        <div class="sb-status">${esc(fm.status === 'complete' ? fm.result || status : status)}</div>
+      </section>
+      <section class="card bats">
+        <div class="bh"><span>Batter</span><span>R</span><span>B</span><span>4s</span><span>6s</span><span>SR</span></div>
+        ${row(st, true)}${row(ns, false)}
+        ${bw ? `<div class="bwl"><span class="hint">Bowling</span><span class="nm">${esc(bw.name)}</span><span class="fig">${bw.wkts}-${bw.runs}</span><span class="hint">${oversStr(bw.balls)} ov</span></div>` : ''}
+        <div class="over"><span class="hint">This over</span>${chips}</div>
+        <div class="last">v ${esc(bowlT.name)}${ago != null ? ` · updated ${ago ? ago + ' min ago' : 'just now'}` : ''}<a class="link" style="margin-left:auto" href="${esc(linkTo('card.html'))}" target="_blank" rel="noopener">Full scorecard →</a></div>
+      </section>
+    </div>
+    <div>
+      <section class="card"><h2>📡 Following PlayHQ</h2><p class="hint">The PlayHQ relay is sending this game to the stream. Use the buttons below to show cards and breaks.</p>${acts}</section>
+      ${streamCard()}
+    </div></div>`;
 }
 addEventListener('hashchange', () => location.reload());   // pasted another match's link into this tab
 if (game) game.setup = normaliseSetup(game.setup);
