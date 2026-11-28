@@ -178,6 +178,28 @@
       for (const e of balls) { cum += e.runs; worm.push({ b: e.after, r: cum }); }
       if (worm.length > 1 || runs) { const last = worm[worm.length - 1]; if (last.b !== legal || last.r !== runs) worm.push({ b: legal, r: runs }); }
 
+      // Partnerships, ball by ball. The pair starts with the openers; at each wicket the
+      // next batter in the order comes in. (If someone unexpected faces, e.g. after a
+      // retirement, they replace whoever in the pair isn't batting any more.)
+      const pinn = { order, pships: [] }, inOrder = order.slice();
+      let pair = inOrder.slice(0, 2), nextIn = 2;
+      try { for (const e of balls) {
+        const f = named(e.facer);
+        if (f && !pair.includes(f.id)) {
+          const gone = pair.findIndex(id => id < 0 || batters[id].status !== 'batting');
+          pair[gone >= 0 ? gone : 0] = f.id;
+          const at = inOrder.indexOf(f.id); if (at >= nextIn) nextIn = at + 1;
+        }
+        if (pair.length < 2 && inOrder[nextIn] != null) pair.push(inOrder[nextIn++]);
+        const sId = f ? f.id : pair[0], nId = pair.find(id => id !== sId) ?? -1;
+        window.CricketEngine.addPship(pinn, sId, nId, f ? e.credited : 0, e.runs, e.legal, !!e.wicket);
+        if (e.wicket) {
+          const out = named(e.wicket.name), i = out ? pair.indexOf(out.id) : -1;
+          if (i >= 0) { const nx = inOrder[nextIn++]; pair[i] = nx != null ? nx : -1; }
+        }
+      } } catch (err) { pinn.pships = []; }   // never let partnerships stop the score
+      const pships = pinn.pships;
+
       // Fall of wickets.
       const fowBall = {}; balls.filter(e => e.wicket).forEach(e => { fowBall[e.wicket.name.toLowerCase()] = e.after; });
       const fow = (fowOf[key] || []).slice().sort((a, b) => a.sequenceNo - b.sequenceNo).map(t => {
@@ -216,7 +238,7 @@
       return { bat, bowl, runs, wkts, legal,
         extras: { wd: st.EXTRA_WIDES || 0, nb: st.EXTRA_NO_BALLS || 0, b: st.EXTRA_BYES || 0, lb: st.EXTRA_LEG_BYES || 0 },
         batters, order, bowlers, striker, nonStriker, bowler, bowlHist: bowlers.map(b => b.name), thisOver,
-        needBowler: !!overDone, overStartRuns: 0, worm, fow, complete, freeHit: freeHit && !complete,
+        needBowler: !!overDone, overStartRuns: 0, worm, fow, pships, complete, freeHit: freeHit && !complete,
         _lastBall: last ? last.id : null, _balls: balls.length };
     });
 
@@ -251,7 +273,7 @@
   }
   function emptyInnings(bat, teams) {
     return { bat, bowl: other(bat), runs: 0, wkts: 0, legal: 0, extras: { wd: 0, nb: 0, b: 0, lb: 0 }, batters: [], order: [], bowlers: [],
-      striker: -1, nonStriker: -1, bowler: -1, bowlHist: [], thisOver: [], needBowler: true, overStartRuns: 0, worm: [{ b: 0, r: 0 }], fow: [], complete: false };
+      striker: -1, nonStriker: -1, bowler: -1, bowlHist: [], thisOver: [], needBowler: true, overStartRuns: 0, worm: [{ b: 0, r: 0 }], fow: [], pships: [], complete: false };
   }
 
   /* ── what changed since the last publish → the overlay's event ──

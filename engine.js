@@ -29,6 +29,24 @@
     : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]).filter(x => x != null) : [];
   const BOWLER_WICKETS = ['bowled', 'caught', 'lbw', 'stumped', 'hit wicket'];
 
+  /* Partnerships: one entry per pair, built ball by ball.
+     { a, b: batter ids (a came in first), ra, rb: runs off each one's bat,
+       runs: partnership total (with extras), balls: legal balls, done: broken } */
+  function addPship(inn, striker, non, credited, total, legal, out) {
+    if (!Array.isArray(inn.pships)) inn.pships = list(inn.pships);
+    let p = inn.pships[inn.pships.length - 1];
+    const same = p && !p.done && ((p.a === striker && p.b === non) || (p.a === non && p.b === striker));
+    if (!same) {
+      if (p) p.done = true;
+      const ord = id => { const i = (inn.order || []).indexOf(id); return i < 0 ? 999 : i; };
+      const [a, b] = non >= 0 && ord(non) < ord(striker) ? [non, striker] : [striker, non];
+      p = { a, b, ra: 0, rb: 0, runs: 0, balls: 0, done: false }; inn.pships.push(p);
+    }
+    if (striker === p.a) p.ra += credited; else if (striker === p.b) p.rb += credited;
+    p.runs += total; if (legal) p.balls++;
+    if (out) p.done = true;
+  }
+
   class Match {
     constructor(cfg) { this.cfg = cfg; this.reset(); }
     reset() { this.innings = [this.newInnings(this.cfg.battingFirst || 'home')]; this.current = 0; this.status = 'live'; this.result = ''; this.winner = null; }
@@ -36,7 +54,7 @@
       const batters = list(this.cfg.teams[batKey].players).map((name, i) => ({ id: i, name, runs: 0, balls: 0, fours: 0, sixes: 0, status: 'yet', how: '', bow: '' }));
       return { bat: batKey, bowl: other(batKey), runs: 0, wkts: 0, legal: 0, extras: { wd: 0, nb: 0, b: 0, lb: 0 }, batters, order: [], bowlers: [],
         striker: -1, nonStriker: -1, bowler: -1, bowlHist: [], thisOver: [], needBowler: true, overStartRuns: 0,
-        worm: [{ b: 0, r: 0 }], fow: [], complete: false };
+        worm: [{ b: 0, r: 0 }], fow: [], pships: [], complete: false };
     }
     get inn() { return this.innings[this.current]; }
     get target() { return this.innings[0].runs + 1; }
@@ -97,6 +115,7 @@
       if (inn.bowler < 0 || inn.striker < 0) return null;
       const bw = inn.bowlers[inn.bowler], st = inn.batters[inn.striker];
       const runs = +o.runs || 0, ex = o.extra || null, legal = ex !== 'wd' && ex !== 'nb';
+      const pairS = inn.striker, pairN = inn.nonStriker;   // for the partnership
       const wdPen = mc.wideRuns != null ? +mc.wideRuns : 1, nbPen = mc.noBallRuns != null ? +mc.noBallRuns : 1;
       let total, chip;
       if (ex === 'wd') { total = wdPen + runs; inn.extras.wd += total; bw.runs += total; bw.wd++; chip = { t: total === 1 ? 'wd' : `${total}wd`, k: 'extra' }; }
@@ -145,6 +164,7 @@
         if (inn.wkts >= this.maxWkts() || this.available().length === 0) allOut = true;
         else this.bringIn(slot, o.next);
       }
+      addPship(inn, pairS, pairN, offBat ? runs : 0, total, legal, !!w);
       inn.thisOver.push(chip);
       inn.worm.push({ b: inn.legal, r: inn.runs });
 
@@ -244,7 +264,7 @@
       extras: { wd: 0, nb: 0, b: 0, lb: 0, ...(i.extras || {}) },
       batters: list(i.batters).map(b => ({ how: '', bow: '', ...b })),
       bowlers: list(i.bowlers), order: list(i.order), bowlHist: list(i.bowlHist),
-      thisOver: list(i.thisOver), worm: list(i.worm).length ? list(i.worm) : [{ b: 0, r: 0 }], fow: list(i.fow),
+      thisOver: list(i.thisOver), worm: list(i.worm).length ? list(i.worm) : [{ b: 0, r: 0 }], fow: list(i.fow), pships: list(i.pships),
     }));
     if (!m.innings.length) m.innings = [m.newInnings(setup.battingFirst || 'home')];
     return m;
@@ -254,5 +274,5 @@
     return setup;
   }
 
-  window.CricketEngine = { Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, surname, shortName, ordinal, list };
+  window.CricketEngine = { addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, surname, shortName, ordinal, list };
 })();
