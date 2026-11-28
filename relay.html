@@ -334,6 +334,7 @@ function render() {
   app.innerHTML = `
     <section class="card" id="status"></section>
     <section class="card" id="precard"></section>
+    ${linksCard()}
     <section class="card"><h3>Team colours &amp; logos</h3><div id="teams"></div>
       <p class="muted">Pick a team you saved in the scorer to use its colours and logo. Otherwise PlayHQ's name and logo are used.</p></section>
     <section class="card"><h3>While it's running</h3>
@@ -343,6 +344,51 @@ function render() {
         <li>If PlayHQ stops updating mid-game, tap <b>Pause</b> here and carry on in the scorer.</li></ul></section>
     <section class="card"><h3>Activity</h3><div class="log" id="log"></div></section>`;
   renderTeams(); renderStatus(); $('#log').textContent = logLines.join('\n');
+}
+/* Scorecard & links: today's full scorecard (card.html with the match packed into the link, so it keeps working
+   after the next game) and the overlay link for PRISM. Neither includes the scorer key, so both are safe to share. */
+function overlayLink() { return `${location.origin}${location.pathname.replace(/relay\.html$/, '')}overlay.html?ch=${settings.ch}`; }
+function linksCard() {
+  return `<section class="card"><h3>Scorecard &amp; links</h3>
+    <div class="row"><button class="btn" data-act="card">Open scorecard</button><button class="btn ghost" data-act="copycard">Copy scorecard link</button></div>
+    <p class="muted">The full scorecard as it stands right now, to share or save as a PDF. Copy it again at the end for the final card – each link keeps that game's scorecard for good.</p>
+    <label class="muted" style="display:block;margin-top:10px">Overlay link for PRISM</label>
+    <div class="row"><input type="text" readonly value="${esc(overlayLink())}" style="flex:1;min-width:0"><button class="btn ghost" data-act="copyov">Copy</button></div></section>`;
+}
+const b64u = b => { let x = ''; b.forEach(c => (x += String.fromCharCode(c))); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const pipeBytes = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+function shrinkLogo(src, max = 140) {
+  if (!src || !src.startsWith('data:')) return Promise.resolve(src || '');
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const w = c.toDataURL('image/webp', 0.8); res(w.startsWith('data:image/webp') ? w : c.toDataURL('image/png')); };
+    im.onerror = () => res(''); im.src = src;
+  });
+}
+async function cardURL() {
+  const S = lastSetup(); if (!S || !lastState) throw new Error('No score yet');
+  const teams = {};
+  for (const k of ['home', 'away']) { const t = S.teams[k]; teams[k] = { name: t.name, short: t.short, primary: t.primary, accent: t.accent, logo: await shrinkLogo(t.logo) }; }
+  const st = JSON.parse(JSON.stringify(lastState));
+  st.innings = (st.innings || []).filter(Boolean).map(i => {
+    for (const f of ['thisOver', 'bowlHist', '_lastBall', '_balls', 'overStartRuns', 'needBowler', 'freeHit', 'pships', 'striker', 'nonStriker', 'bowler']) delete i[f];
+    i.batters = (i.batters || []).filter(Boolean).map(({ pid, wtype, ...b }) => b);
+    return i;
+  });
+  const z = await pipeBytes(new TextEncoder().encode(JSON.stringify({ setup: { match: S.match, teams, battingFirst: S.battingFirst }, state: st })), new CompressionStream('deflate-raw'));
+  return `${location.origin}${location.pathname.replace(/relay\.html$/, '')}card.html#d=${b64u(z)}`;
+}
+const flash = (b, t) => { const was = b.dataset.was || (b.dataset.was = b.textContent); b.textContent = t; setTimeout(() => { b.textContent = was; }, 1800); };
+async function copyText(b, textOrPromise) {
+  try {
+    // Safari only allows the copy inside the tap, so hand it the (still being made) text as a promise.
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': Promise.resolve(textOrPromise).then(t => new Blob([t], { type: 'text/plain' })) })]);
+    } else await navigator.clipboard.writeText(await textOrPromise);
+    flash(b, 'Copied ✓');
+  } catch (e) { flash(b, /No score/.test(e.message) ? 'No score yet' : "Couldn't copy"); }
 }
 function setupScreen() {
   const ov = `${location.origin}${location.pathname.replace(/relay\.html$/, '')}overlay.html?ch=${settings.ch}`;
@@ -425,6 +471,14 @@ document.addEventListener('click', e => {
     try { const u = new URL($('#lnk').value.trim()); const ch = u.searchParams.get('ch'), k = u.searchParams.get('k');
       if (!ch || !k) throw 0; settings = { ch, key: k }; LS.set('cc.settings', settings); start(); }
     catch (x) { alert("That doesn't look like the scorer's \"Score on another device\" link."); }
+  }
+  if (a === 'copyov') { copyText(b, overlayLink()); return; }
+  if (a === 'copycard') { copyText(b, cardURL()); return; }
+  if (a === 'card') {
+    if (!lastState) { flash(b, 'No score yet'); return; }
+    const w = window.open('', '_blank');   // open inside the tap so the browser doesn't block it
+    cardURL().then(u => { if (w) w.location.href = u; else location.href = u; }).catch(() => { if (w) w.close(); flash(b, "Couldn't make it"); });
+    return;
   }
   if (a === 'copy') { const t = $('#code'); t.select(); navigator.clipboard ? navigator.clipboard.writeText(t.value).then(() => b.textContent = 'Copied ✓') : document.execCommand('copy'); }
   if (a === 'pause' || a === 'resume') { rp.on = a === 'resume'; LS.set(prefsKey, rp); if (rp.on) { lastState = null; lastSetupJson = ''; } renderStatus(); }
