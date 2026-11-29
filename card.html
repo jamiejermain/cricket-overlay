@@ -256,6 +256,16 @@
   .lines p { margin:4px 0; } .lines b { color:var(--ink); }
   .sub { padding:14px 16px 4px; font-size:11px; letter-spacing:1.4px; text-transform:uppercase; color:var(--muted); font-weight:700; border-top:6px solid var(--soft); }
   .ps { padding:4px 16px 14px; }
+  .innings.folded > :not(.inn-head) { display:none; }
+  .inn-head { position:relative; flex-wrap:wrap; }
+  .inn-head .fold { flex-basis:100%; text-align:center; font-size:12px; font-weight:700; letter-spacing:.5px; opacity:.85; margin-top:-2px; }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px 4px; }
+  .pill { display:inline-flex; align-items:baseline; gap:6px; background:var(--soft); border-radius:999px; padding:5px 11px; font-size:12.5px; font-weight:600; }
+  .pill.fw b { font:800 15px var(--num); color:var(--c, var(--ink)); }
+  .pill.fw i { font-style:normal; font-weight:500; color:var(--muted); font-size:11.5px; }
+  td.r.zero { color:var(--muted); font-weight:600; opacity:.6; }
+  .ball .bt { font-weight:600; }
+  @media (max-width:640px) { .inn-head .nm b { font-size:17px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } }
   .pps { padding:6px 12px 14px; display:flex; flex-direction:column; gap:6px; }
   .pp { display:grid; grid-template-columns:30px minmax(0,1fr) 64px minmax(0,1fr); align-items:center; gap:6px; padding:4px 4px; border-radius:12px; }
   .pp .pw { font:700 12px var(--num); color:var(--muted); text-transform:uppercase; }
@@ -508,7 +518,7 @@ function pshipHTML(inn, ps, maxP) {
   }).join('');
   return `<div class="sub">Partnerships</div><div class="pps">${rows}</div>`;
 }
-function inningsHTML(m, inn, idx, T) {
+function inningsHTML(m, inn, idx, T, fold) {   // fold: undefined = not foldable, true/false = folded or open (live page)
   const bat = T[inn.bat], c = bat.primary;
   const order = [...inn.order, ...inn.batters.filter(b => b.status !== 'yet' && !inn.order.includes(b.id)).map(b => b.id)];
   const batted = order.map(id => inn.batters[id]).filter(Boolean);
@@ -520,21 +530,22 @@ function inningsHTML(m, inn, idx, T) {
       <td class="r">${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td class="hide-sm">${sr(b.runs, b.balls)}</td></tr>`;
   }).join('');
   const x = inn.extras, xt = x.wd + x.nb + x.b + x.lb;
-  const dnb = inn.batters.filter(b => b.status === 'yet').map(b => esc(b.name));
-  const fow = inn.fow.map(f => `<b>${f.w}-${f.r}</b> (${esc(f.name)}, ${oversStr(f.b)})`).join(' · ');
+  const dnb = inn.batters.filter(b => b.status === 'yet').map(b => `<span class="pill">${esc(b.name)}</span>`);
+  const fow = inn.fow.map(f => `<span class="pill fw"><b>${f.w}-${f.r}</b>${esc(surname(f.name))}<i>${oversStr(f.b)}</i></span>`).join('');
   const bestW = Math.max(0, ...inn.bowlers.map(b => b.wkts));
   const bowl = inn.bowlers.map(b => `<tr class="${b.wkts === bestW && bestW > 0 ? 'top' : ''}"><td class="nm">${esc(b.name)}</td><td>${oversStr(b.balls)}</td><td>${b.maidens}</td>
-    <td>${b.runs}</td><td class="r">${b.wkts}</td><td>${rate(b.runs, b.balls)}</td><td class="hide-sm">${b.wd || 0}</td><td class="hide-sm">${b.nb || 0}</td></tr>`).join('');
+    <td>${b.runs}</td><td class="r ${b.wkts ? '' : 'zero'}">${b.wkts}</td><td>${rate(b.runs, b.balls)}</td><td class="hide-sm">${b.wd || 0}</td><td class="hide-sm">${b.nb || 0}</td></tr>`).join('');
   const ps = partnerships(inn), maxP = Math.max(1, ...ps.map(p => p.runs));
   const allOut = inn.wkts >= Math.max(1, inn.batters.length - 1);
   const wk = allOut ? 'all out' : `${inn.wkts} wkt${inn.wkts === 1 ? '' : 's'}`;
-  return `<section class="panel innings pg" style="--c:${esc(c)};--c2:${shade(c, .6)}">
-    <div class="inn-head"><span class="lg">${logo(bat)}</span><div class="nm"><span>${ordinal(idx + 1)} innings · batting</span><b>${esc(bat.name)}</b></div>
-      <div class="sc">${inn.runs}${allOut ? '' : '/' + inn.wkts}<small>${oversStr(inn.legal)} overs · RR ${rate(inn.runs, inn.legal)}</small></div></div>
+  return `<section class="panel innings pg ${fold ? 'folded' : ''}" style="--c:${esc(c)};--c2:${shade(c, .6)}">
+    <div class="inn-head ${fold !== undefined ? 'tap' : ''}" ${fold !== undefined ? `data-fold="${idx}"` : ''}><span class="lg">${logo(bat)}</span><div class="nm"><span>${ordinal(idx + 1)} innings · batting</span><b>${esc(bat.name)}</b></div>
+      <div class="sc">${inn.runs}${allOut ? '' : '/' + inn.wkts}<small>${oversStr(inn.legal)} overs · RR ${rate(inn.runs, inn.legal)}</small></div>${fold !== undefined ? `<span class="fold">${fold ? 'Show card ▾' : 'Hide ▴'}</span>` : ''}</div>
     <table><thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th class="hide-sm">SR</th></tr></thead><tbody>${rows}
       <tr class="sum"><td>Extras <span class="how" style="display:inline;font-weight:400;color:var(--muted)">(wd ${x.wd}, nb ${x.nb}, b ${x.b}, lb ${x.lb})</span></td><td class="r">${xt}</td><td colspan="4"></td></tr>
       <tr class="tot"><td>Total <span style="font:600 13px var(--num);color:var(--muted)">(${wk}, ${oversStr(inn.legal)} ov)</span></td><td>${inn.runs}</td><td colspan="4"></td></tr></tbody></table>
-    <div class="lines">${dnb.length ? `<p><b>Did not bat:</b> ${dnb.join(', ')}</p>` : ''}${fow ? `<p><b>Fall of wickets:</b> ${fow}</p>` : ''}</div>
+    ${dnb.length ? `<div class="sub">${inn.complete ? 'Did not bat' : 'Up next'}</div><div class="pills">${dnb.join('')}</div>` : ''}
+    ${fow ? `<div class="sub">Fall of wickets</div><div class="pills">${fow}</div>` : ''}
     <div class="sub">Bowling · ${esc(T[inn.bowl].name)}</div>
     <table><thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th><th class="hide-sm">Wd</th><th class="hide-sm">Nb</th></tr></thead><tbody>${bowl}</tbody></table>
     ${inningsStats(m, inn)}
@@ -544,6 +555,7 @@ function inningsHTML(m, inn, idx, T) {
 
 /* ── live match centre ── */
 let LIVE = null, lastData = null, bbbInn = null;
+const openInn = new Set();   // live page: finished innings opened by tapping their banner
 const bbbAll = new Set();
 const ago = t => { const x = Math.round((Date.now() - t) / 1000); return x < 60 ? 'just now' : x < 3600 ? `${Math.round(x / 60)} min ago` : `${Math.round(x / 3600)} h ago`; };
 const chipH = c => `<span class="chip ${esc(c.k || '')}${c._ref ? ' tap' : ''}"${c._ref ? ` data-ball="${c._ref}"` : ''}>${esc(c.t || '')}</span>`;
@@ -903,11 +915,11 @@ function bbbPanel(m, T) {
   list(sel.inn.log).forEach((b, li) => { const o = parseInt(b.o, 10) || 0; let g = overs[overs.length - 1]; if (!g || g.o !== o) overs.push(g = { o, balls: [] }); g.balls.push({ ...b, _ref: `${sel.i}:${li}` }); });
   overs.reverse();
   const shown = bbbAll.has(sel.i) ? overs : overs.slice(0, LIVE ? 4 : 6);
-  const tabs = inns.length > 1 ? `<div class="tabs">${inns.map(x => `<button data-bbb="${x.i}" class="${x === sel ? 'on' : ''}">${esc(T[x.inn.bat].name)}</button>`).join('')}</div>` : '';
+  const tabs = inns.length > 1 ? `<div class="tabs">${inns.map(x => `<button data-bbb="${x.i}" class="${x === sel ? 'on' : ''}">${esc(T[x.inn.bat].short || T[x.inn.bat].name)} innings</button>`).join('')}</div>` : '';
   const ovHTML = g => {
     const runs = g.balls.reduce((a, b) => a + (+b.r || 0), 0), last = g.balls[g.balls.length - 1], who = [...new Set(g.balls.map(b => b.b).filter(Boolean))];
     return `<div class="ov"><div class="ovh"><b>Over ${g.o + 1}</b><span>${esc(who.join(', '))} · ${runs} run${runs === 1 ? '' : 's'} · ${esc(last.s || '')}</span><span class="chips">${g.balls.map(chipH).join('')}</span></div>
-      ${g.balls.slice().reverse().map(b => `<div class="ball ${b.w ? 'w' : ''} tap" data-ball="${b._ref}"><span class="o">${esc(b.o)}</span><span>${esc(b.b || '?')} to ${esc(b.f || '?')}${b.w ? `<span class="wt">OUT · ${esc(outText(sel.inn, b))}</span>` : ''}</span>${chipH(b)}<span class="s">${esc(b.s || '')}</span></div>`).join('')}</div>`;
+      ${g.balls.slice().reverse().map(b => `<div class="ball ${b.w ? 'w' : ''} tap" data-ball="${b._ref}"><span class="o">${esc(b.o)}</span><span>${b.b && b.b !== g.balls[0].b ? `${esc(surname(b.b))} to ` : ''}<b class="bt">${esc(b.f || '?')}</b>${b.w ? `<span class="wt">OUT · ${esc(outText(sel.inn, b))}</span>` : ''}</span>${chipH(b)}<span class="s">${esc(b.s || '')}</span></div>`).join('')}</div>`;
   };
   return `<section class="panel bbb nopdf"><h3>Ball by ball${inns.length === 1 ? ' · ' + esc(T[sel.inn.bat].name) : ''}</h3>${tabs}${shown.map(ovHTML).join('')}
     ${overs.length > shown.length ? `<button class="more" data-bbball="${sel.i}">Show all ${overs.length} overs</button>` : ''}</section>`;
@@ -966,13 +978,13 @@ function render(data) {
   const sixes = allBat.reduce((s, b) => s + b.sixes, 0), fours = allBat.reduce((s, b) => s + b.fours, 0);
   const stat = (k, v, n, t, c) => `<div class="stat" style="--c:${esc(c || '#10142e')}"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div><div class="t">${t}</div></div>`;
   const hl = [
-    topBat ? stat('Top score', `${topBat.runs}${topBat.status === 'out' ? '' : '*'} <small>(${topBat.balls})</small>`, esc(topBat.name), esc(T[topBat.team].name), T[topBat.team].primary) : '',
-    topBowl ? stat('Best bowling', `${topBowl.wkts}/${topBowl.runs}`, esc(topBowl.name), `${oversStr(topBowl.balls)} overs · ${esc(T[topBowl.team].name)}`, T[topBowl.team].primary) : '',
-    topP ? stat('Best partnership', `${topP.runs}${topP.done ? '' : '*'} <small>(${topP.balls})</small>`, `${ordinal(topP.w)} wicket`, esc(T[topP.team].name), T[topP.team].primary) : '',
-    stat('Boundaries', `${fours} <small>fours</small> · ${sixes} <small>sixes</small>`, `${m.innings.reduce((s, i) => s + i.extras.wd + i.extras.nb + i.extras.b + i.extras.lb, 0)} extras`, 'whole match'),
+    topBat ? stat('Top score', `${topBat.runs}${topBat.status === 'out' ? '' : '*'} <small>(${topBat.balls})</small>`, esc(topBat.name), esc(T[topBat.team].short || T[topBat.team].name), T[topBat.team].primary) : '',
+    topBowl ? stat('Best bowling', `${topBowl.wkts}/${topBowl.runs}`, esc(topBowl.name), `${oversStr(topBowl.balls)} overs · ${esc(T[topBowl.team].short || T[topBowl.team].name)}`, T[topBowl.team].primary) : '',
+    topP ? stat('Best partnership', `${topP.runs}${topP.done ? '' : '*'} <small>(${topP.balls})</small>`, `${ordinal(topP.w)} wicket`, esc(T[topP.team].short || T[topP.team].name), T[topP.team].primary) : '',
+    stat('Boundaries', `${fours} <small>four${fours === 1 ? '' : 's'}</small> · ${sixes} <small>six${sixes === 1 ? '' : 'es'}</small>`, `${m.innings.reduce((s, i) => s + i.extras.wd + i.extras.nb + i.extras.b + i.extras.lb, 0)} extras`, 'whole match'),
   ].join('');
 
-  const legend = m.innings.map(i => `<span><i style="background:${esc(T[i.bat].primary)}"></i>${esc(T[i.bat].name)}</span>`).join('');
+  const legend = m.innings.map(i => `<span><i style="background:${esc(T[i.bat].primary)}"></i>${esc(T[i.bat].short || T[i.bat].name)}</span>`).join('');
   document.title = `${LIVE && m.status !== 'complete' ? 'LIVE: ' : ''}${T.home.name} v ${T.away.name} – Scorecard`;
   // Live (following along): what changes during the game first – live panel, over-by-over strip, worm, the card
   // for the innings in play – then the stats that don't change. Making a PDF always uses the printed layout.
@@ -990,7 +1002,7 @@ function render(data) {
   if (liveNow) {
     const order = [m.current, ...m.innings.map((x, i) => i).filter(i => i !== m.current)];
     $('#app').innerHTML = `${liveHead(m, T, status)}${livePanel(m, T)}${overStrip(m, T)}${wormP}
-      ${order.map(i => inningsHTML(m, m.innings[i], i, T)).join('')}
+      ${order.map(i => inningsHTML(m, m.innings[i], i, T, i === m.current ? undefined : !openInn.has(i))).join('')}
       <div class="hl">${hl}</div>${manP}${bbbPanel(m, T)}${footer}`;
     // Keep the over strip where it was (at the newest over unless they've scrolled back).
     const s2 = document.querySelector('.oscroll'), put = () => { if (s2) s2.scrollLeft = stripBack && keep ? keep.left : s2.scrollWidth; };
@@ -1052,6 +1064,9 @@ async function savePDF(btn) {
     console.error(e); alert("Couldn't make the PDF here. Try again, or use your browser's Print → Save as PDF.");
   } finally { document.querySelectorAll('[data-act="pdf"]').forEach(b => b.classList.remove('busy')); }
 }
+// Live page: tap a finished innings' banner to open or fold its card.
+document.addEventListener('click', e => { const h = e.target.closest && e.target.closest('[data-fold]'); if (!h || !lastData) return;
+  const i = +h.dataset.fold; openInn.has(i) ? openInn.delete(i) : openInn.add(i); render(lastData); });
 // Ball-by-ball tabs and "Show all overs".
 $('#app').addEventListener('click', e => {
   const b = e.target.closest('[data-bbb],[data-bbball]'); if (!b || !lastData) return;
