@@ -71,6 +71,35 @@
   .lrow.dim .tm { font-size:16px; color:#c9cff0; border-left-width:4px; }
   .lrow.dim .sc { font-size:20px; color:#c9cff0; }
   .lhead .st { margin-top:8px; background:rgba(255,255,255,.1); border-radius:9px; padding:6px 10px; font:700 16px/1.2 var(--num); letter-spacing:.3px; }
+  /* big moments: pop-up banners like the stream overlay */
+  .pop { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; pointer-events:auto;
+    background:rgba(8,10,30,.35); animation:popFade .25s both; overflow:hidden; cursor:pointer; }
+  .pop.out { animation:popOut .35s forwards; }
+  @keyframes popFade { from { opacity:0; } } @keyframes popOut { to { opacity:0; } }
+  .pop .band { position:absolute; left:-10%; right:-10%; top:50%; height:210px; margin-top:-105px; transform:skewY(-6deg) scaleX(0); transform-origin:left;
+    background:linear-gradient(90deg,var(--pd),var(--p) 50%,var(--pd)); border-top:7px solid var(--pa); border-bottom:7px solid var(--pa);
+    animation:bandIn .4s cubic-bezier(.2,.9,.2,1) forwards; box-shadow:0 0 60px rgba(0,0,0,.5); overflow:hidden; }
+  .pop .band::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(105deg,transparent 0 46px,rgba(255,255,255,.1) 46px 50px); animation:streak 1s linear infinite; }
+  @keyframes bandIn { to { transform:skewY(-6deg) scaleX(1); } } @keyframes streak { to { background-position:200px 0; } }
+  .pop .pin { position:relative; z-index:1; text-align:center; color:#fff; padding:0 16px; max-width:100%; }
+  .pop .pk { font:800 13px Inter,sans-serif; letter-spacing:7px; text-transform:uppercase; opacity:0; animation:fadeUp .35s .25s forwards; }
+  .pop .pbig { font:900 92px/0.95 var(--num); font-style:italic; letter-spacing:2px; transform:scale(2.4); opacity:0; white-space:nowrap;
+    animation:slam .45s .2s cubic-bezier(.2,1.3,.4,1) forwards; filter:drop-shadow(0 0 18px var(--pa)) drop-shadow(0 6px 0 rgba(0,0,0,.3)); }
+  .pop.six .pbig, .pop.mile .pbig { background:linear-gradient(#fffbe0,#ffd54f 45%,#ff8f00); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 20px rgba(255,180,0,.9)) drop-shadow(0 6px 0 rgba(0,0,0,.3)); }
+  .pop .psub { display:inline-block; margin-top:14px; background:#0b0e2c; border-left:6px solid var(--pa); padding:6px 16px; font:800 20px/1.2 var(--num);
+    letter-spacing:.5px; text-transform:uppercase; transform:skewX(-8deg); opacity:0; animation:fadeUp .35s .55s forwards; max-width:92vw; }
+  .pop .psub span { color:var(--pa); margin-left:8px; }
+  .pop .psub em { display:block; font-style:normal; font-weight:600; font-size:15px; color:#c9cff0; text-transform:none; }
+  @keyframes slam { to { transform:scale(1); opacity:1; } } @keyframes fadeUp { from { opacity:0; transform:translateY(10px) skewX(-8deg); } to { opacity:1; transform:skewX(-8deg); } }
+  .pop .pk { transform:none !important; }
+  .pop.wkt { --p:#c62828; --pd:#6d0f0f; --pa:#ffcdd2; }
+  .pop .burst { position:absolute; left:50%; top:50%; width:var(--s); height:var(--s); background:var(--pa); border-radius:2px; opacity:0; animation:burst 1.2s var(--d) ease-out forwards; }
+  @keyframes burst { 0% { opacity:1; transform:translate(-50%,-50%) rotate(0); } 100% { opacity:0; transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(540deg); } }
+  @media (min-width:700px) { .pop .pbig { font-size:150px; } .pop .band { height:300px; margin-top:-150px; } .pop .psub { font-size:28px; } }
+  .sndbtn { margin-left:auto; border:1.5px solid rgba(255,255,255,.28); background:rgba(255,255,255,.08); color:#fff; border-radius:999px; padding:3px 10px;
+    font:700 11px Inter,sans-serif; letter-spacing:.5px; text-transform:none; cursor:pointer; }
+  .sndbtn.on { background:#22c55e; border-color:#22c55e; color:#06240f; }
   /* over-by-over strip: one same-sized card per over, swipe back through the innings */
   .ostrip h3 { padding-bottom:0; }
   .oscroll { display:flex; gap:10px; overflow-x:auto; padding:12px 16px 14px; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
@@ -379,6 +408,120 @@ function overStrip(m, T) {
   };
   return `<section class="panel ostrip nopdf"><h3>Over by over · ${esc(T[inn.bat].name)}</h3><div class="oscroll">${overs.map(card).join('')}</div></section>`;
 }
+// The over strip follows the newest over unless someone has swiped back through it (until they swipe to the end again).
+let stripBack = false;
+['pointerdown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.oscroll')) stripBack = true; }, { passive: true }));
+document.addEventListener('scroll', e => { const t = e.target; if (t && t.classList && t.classList.contains('oscroll') && t.scrollLeft + t.clientWidth >= t.scrollWidth - 12) stripBack = false; }, true);
+addEventListener('resize', () => { const t = document.querySelector('.oscroll'); if (t && !stripBack) t.scrollLeft = t.scrollWidth; });
+
+/* ── big moments: what's new since the last update → pop-ups and sounds ── */
+let prevSnap = null;
+const tally = inn => ({ log: list(inn.log).length, w: inn.wkts || 0, f: list(inn.batters).reduce((a, b) => a + (b.fours || 0), 0), x: list(inn.batters).reduce((a, b) => a + (b.sixes || 0), 0),
+  runs: Object.fromEntries(list(inn.batters).map(b => [b.id, b.runs || 0])) });
+function moments(setup, state) {
+  const inns = list(state.innings), snap = { inns: inns.map(tally), status: state.status, n: inns.length };
+  const prev = prevSnap; prevSnap = snap;
+  if (!prev || Date.now() - (LIVE ? LIVE.at : 0) > 3 * 60e3) return [];   // nothing on first load, or for old news
+  const T = setup.teams, out = [];
+  inns.forEach((inn, k) => {
+    const was = prev.inns[k] || { log: 0, w: 0, f: 0, x: 0, runs: {} }, bat = T[inn.bat] || {}, L = list(inn.log), B = list(inn.batters);
+    const who = name => B.find(b => b.name === name);
+    const line = b => b ? `${surname(b.name)}<span>${b.runs}${b.status === 'out' ? '' : '*'} (${b.balls})</span>` : '';
+    if (L.length > was.log && L.length - was.log <= 12) {
+      for (const d of L.slice(was.log)) {
+        if (d.k === 'six') out.push({ kind: 'six', team: bat, kick: 'Maximum', big: 'SIX!', sub: line(who(d.f)) });
+        else if (d.k === 'four') out.push({ kind: 'four', team: bat, kick: 'Boundary', big: 'FOUR!', sub: line(who(d.f)) });
+        else if (d.k === 'wkt') { const nm = d.w ? d.w.split(' ').slice(0, 2).join(' ') : ''; const ob = B.find(b => d.w && d.w.startsWith(b.name)) || who(nm);
+          out.push({ kind: 'wkt', team: bat, kick: `${bat.short || ''} ${d.s || ''}`.trim(), big: 'WICKET!', sub: `${ob ? line(ob) : esc(nm)}<em>${esc(d.w ? d.w.slice(ob ? ob.name.length : 0).trim() : '')}</em>` }); }
+      }
+    } else if (!L.length) {   // no ball log (older relay): go by the totals
+      const t = tally(inn);
+      if (t.x > was.x) out.push({ kind: 'six', team: bat, kick: 'Maximum', big: 'SIX!', sub: '' });
+      else if (t.f > was.f) out.push({ kind: 'four', team: bat, kick: 'Boundary', big: 'FOUR!', sub: '' });
+      if (t.w > was.w) { const f = list(inn.fow)[list(inn.fow).length - 1]; out.push({ kind: 'wkt', team: bat, kick: `${bat.short || ''} ${inn.runs}-${inn.wkts}`, big: 'WICKET!', sub: f ? esc(f.name) : '' }); }
+    }
+    for (const b of B) { const r0 = was.runs[b.id] || 0;
+      for (const ms of [50, 100]) if (r0 < ms && b.runs >= ms) out.push({ kind: 'mile', team: bat, kick: 'Milestone', big: ms === 100 ? 'CENTURY!' : 'FIFTY!', sub: line(b) }); }
+  });
+  if (prev.status !== 'break' && state.status === 'break') { const i0 = inns[0], t = T[i0.bat] || {}; out.push({ kind: 'brk', team: t, kick: 'Innings break', big: `${i0.runs}-${i0.wkts}`, sub: `${esc((T[i0.bowl] || {}).name || '')} need ${i0.runs + 1}` }); }
+  if (prev.status !== 'complete' && state.status === 'complete') {
+    try { const m = fromState(setup, state); if (!m.result) m.computeResult(); const t = m.winner ? T[m.winner] : T[inns[0].bat];
+      out.push({ kind: 'end', team: t || {}, kick: 'Match result', big: m.winner ? 'WIN!' : 'TIED', sub: esc(m.result || '') }); } catch (e) {}
+  }
+  return out;
+}
+const popQ = []; let popping = false;
+function celebrate(list_) { popQ.push(...list_); if (!popping) nextPop(); }
+async function nextPop() {
+  const it = popQ.shift(); if (!it) { popping = false; return; } popping = true;
+  if (document.hidden) { sound(it.kind); return nextPop(); }   // page not on screen: sound only
+  const t = it.team || {}, el = document.createElement('div');
+  el.className = `pop ${it.kind}`;
+  if (it.kind !== 'wkt') el.style.cssText = `--p:${t.primary || '#1e6fe5'};--pd:${shade(t.primary || '#1e6fe5', .45)};--pa:${t.accent || '#ffd166'}`;   // wickets are always red
+  const bits = it.kind === 'six' || it.kind === 'mile' || it.kind === 'end' ? Array.from({ length: 28 }, () => { const a = Math.random() * 6.28, d = 120 + Math.random() * 260;
+    return `<i class="burst" style="--s:${4 + Math.random() * 8}px;--d:${(Math.random() * .3).toFixed(2)}s;--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d).toFixed(0)}px"></i>`; }).join('') : '';
+  el.innerHTML = `<div class="band"></div>${bits}<div class="pin"><div class="pk">${esc(it.kick)}</div><div class="pbig">${esc(it.big)}</div>${it.sub ? `<div class="psub">${it.sub}</div>` : ''}</div>`;
+  document.body.appendChild(el); sound(it.kind);
+  if (navigator.vibrate && it.kind === 'wkt') navigator.vibrate([60, 60, 120]);
+  await new Promise(r => { const tm = setTimeout(r, it.kind === 'four' ? 2600 : 3400); el.onclick = () => { clearTimeout(tm); r(); }; });
+  el.classList.add('out'); await new Promise(r => setTimeout(r, 330)); el.remove(); nextPop();
+}
+
+/* Sounds, made in the browser (no audio files). Phones only allow sound after a tap, hence the button. */
+let AC = null, soundOn = false, wake = null;
+try { soundOn = localStorage.getItem('cc.card.sound') === '1'; } catch (e) {}
+const sndBtn = () => `<button class="sndbtn ${soundOn && AC ? 'on' : ''}" data-snd="1">${soundOn && AC ? '🔊 Sound on' : soundOn ? '🔈 Tap for sound' : '🔇 Sound off'}</button>`;
+async function toggleSound() {
+  if (soundOn && AC) { soundOn = false; try { localStorage.setItem('cc.card.sound', '0'); } catch (e) {} if (wake) { wake.release().catch(() => {}); wake = null; } }
+  else {
+    soundOn = true; try { localStorage.setItem('cc.card.sound', '1'); } catch (e) {}
+    try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); await AC.resume(); } catch (e) {}
+    clap(AC.currentTime, 0.5); keepAwake();
+  }
+  document.querySelectorAll('.sndbtn').forEach(b => { b.outerHTML = sndBtn(); });
+}
+async function keepAwake() { try { if (soundOn && navigator.wakeLock && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
+document.addEventListener('visibilitychange', keepAwake);
+let NOISE = null;
+function noise() { if (NOISE) return NOISE; const n = AC.sampleRate * 2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (NOISE = b); }
+function burstAt(t, { f = 1400, q = 1.2, type = 'bandpass', dur = 0.07, gain = 0.5 } = {}) {
+  const src = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = noise(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl).connect(g).connect(AC.destination); src.start(t, Math.random() * 1.5, dur + 0.05);
+}
+function clap(t, secs, density = 26, vol = 0.35) {   // a crowd clapping: lots of short noise bursts at random times and pitches
+  const n = Math.round(secs * density);
+  for (let i = 0; i < n; i++) { const at = t + Math.random() * secs, fade = 1 - (at - t) / (secs * 1.15);
+    burstAt(at, { f: 900 + Math.random() * 1500, q: 0.8 + Math.random(), dur: 0.05 + Math.random() * 0.05, gain: vol * fade * (0.4 + Math.random() * 0.6) }); }
+}
+function roar(t, secs, peak = 0.18, f = 700) {   // crowd swell: filtered noise rising then falling
+  const src = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = noise(); src.loop = true; fl.type = 'lowpass'; fl.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + secs * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + secs);
+  src.connect(fl).connect(g).connect(AC.destination); src.start(t); src.stop(t + secs + 0.1);
+}
+function tone(t, freq, dur, vol = 0.2, type = 'sine', slide = 0) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function sound(kind) {
+  if (!soundOn || !AC || AC.state !== 'running') return;
+  const t = AC.currentTime + 0.05;
+  if (kind === 'four') { clap(t, 1.8, 30); }
+  else if (kind === 'six') { roar(t, 3.2, 0.22, 900); clap(t + 0.15, 3, 42, 0.42); }
+  else if (kind === 'wkt') {   // stumps clatter + drum hit, then the crowd
+    tone(t, 70, 0.6, 0.55, 'sine', 0.5);
+    [0, 0.06, 0.13].forEach((d, i) => burstAt(t + d, { f: 2600 - i * 400, q: 9, dur: 0.09, gain: 0.6 }));
+    roar(t + 0.25, 2.4, 0.2, 650); clap(t + 0.6, 2, 26, 0.3);
+  }
+  else if (kind === 'mile') { roar(t, 4, 0.2, 900); clap(t, 4, 40, 0.4); }
+  else { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.14, f, 0.5, 0.16, 'triangle')); clap(t + 0.5, 2.2, 30, 0.3); }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-snd]')) toggleSound(); });
+
 // Pinned header in live mode: who's batting, both scores, and the one line that matters.
 function liveHead(m, T, status) {
   const cur = m.inn, other = m.innings.find(i => i !== cur);
@@ -389,7 +532,7 @@ function liveHead(m, T, status) {
   let st = status;
   if (m.status === 'live' && m.current === 1) { const need = m.target - cur.runs, balls = m.overs * 6 - cur.legal; st = `Need ${need} from ${balls} balls · RRR ${(need / Math.max(1, balls) * 6).toFixed(2)}`; }
   else if (m.status === 'live' && cur.legal) st = `1st innings · Run rate ${rate(cur.runs, cur.legal)}`;
-  return `<div class="lhead nopdf"><div class="lt"><span class="ldot"></span>${m.status === 'break' ? 'Innings break' : 'Live'}${LIVE ? ` · <span class="ago" data-at="${LIVE.at}">${ago(LIVE.at)}</span>` : ''}</div>
+  return `<div class="lhead nopdf"><div class="lt"><span class="ldot"></span>${m.status === 'break' ? 'Innings break' : 'Live'}${LIVE ? ` · <span class="ago" data-at="${LIVE.at}">${ago(LIVE.at)}</span>` : ''}${sndBtn()}</div>
     ${m.status === 'break' || m.current === 1 ? line(cur) : line(cur)}${other ? line(other, true) : yet(cur.bowl)}<div class="st">${esc(st)}</div></div>`;
 }
 // Ball by ball, newest over first; the last 6 overs until "Show all".
@@ -483,14 +626,14 @@ function render(data) {
   const wormP = `<section class="panel"><h3>Score worm</h3>${wormSVG(m, T)}<div class="legend">${legend}<span>○ wicket</span></div></section>`;
   const manP = `<section class="panel"><h3>Runs per over</h3>${manhattanSVG(m, T)}<div class="legend">${legend}<span><i style="background:#e5383b;border-radius:50%"></i>wicket</span></div></section>`;
   const footer = `<footer>${esc(T.home.name)} v ${esc(T.away.name)}${when ? ' · ' + esc(when) : ''}</footer>`;
-  const strip = document.querySelector('.oscroll'), keep = strip ? { left: strip.scrollLeft, end: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 12 } : null;
+  const strip = document.querySelector('.oscroll'), keep = strip ? { left: strip.scrollLeft } : null;
   if (liveNow) {
     const order = [m.current, ...m.innings.map((x, i) => i).filter(i => i !== m.current)];
     $('#app').innerHTML = `${liveHead(m, T, status)}${livePanel(m, T)}${overStrip(m, T)}${wormP}
       ${order.map(i => inningsHTML(m, m.innings[i], i, T)).join('')}
       <div class="hl">${hl}</div>${manP}${bbbPanel(m, T)}${footer}`;
     // Keep the over strip where it was (at the newest over unless they've scrolled back).
-    const s2 = document.querySelector('.oscroll'), put = () => { if (s2) s2.scrollLeft = !keep || keep.end ? s2.scrollWidth : keep.left; };
+    const s2 = document.querySelector('.oscroll'), put = () => { if (s2) s2.scrollLeft = stripBack && keep ? keep.left : s2.scrollWidth; };
     put(); requestAnimationFrame(put);
     return;
   }
@@ -570,7 +713,12 @@ if (CH && !/[#&]d=/.test(location.hash)) {
   const sy = new CricketSync({ ch: CH }); sy.interval = 5000;
   sy.listen('live', l => {
     if (document.body.classList.contains('pdf')) return;   // don't redraw while a PDF is being made
-    if (l && l.setup && l.tick && l.tick.state) { LIVE = { at: l.tick.at || Date.now() }; render({ setup: JSON.parse(JSON.stringify(l.setup)), state: l.tick.state }); }
+    if (l && l.setup && l.tick && l.tick.state) {
+      LIVE = { at: l.tick.at || Date.now() };
+      let ms = []; try { ms = moments(l.setup, l.tick.state); } catch (e) { console.error(e); }
+      render({ setup: JSON.parse(JSON.stringify(l.setup)), state: l.tick.state });
+      if (ms.length) celebrate(ms);
+    }
     else if (l && l.pre) renderPre(l.pre);
     else $('#app').innerHTML = '<p class="loading">No game on right now – this page updates by itself when one starts.</p>';
   });
