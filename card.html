@@ -504,7 +504,10 @@ function wormSVG(m, T) {
     const P = uniq.map(([b, r]) => [x(b), y(r)]), line = smoothPath(P), end = P[P.length - 1];
     defs += `<linearGradient id="wg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`;
     const area = P.length > 1 ? `<path d="${line}L${end[0].toFixed(1)},${y(0)}L${P[0][0].toFixed(1)},${y(0)}Z" fill="url(#wg${k})" stroke="none"/>` : '';
-    const dots = list(inn.fow).map(f => `<circle cx="${x(f.b).toFixed(1)}" cy="${y(f.r).toFixed(1)}" r="3.6" fill="#fff" stroke="${c}" stroke-width="2.2"/>`).join('');
+    // wickets: tap one for the same card as tapping the W ball (the nth wicket in the ball log)
+    const wl = list(inn.log).map((d, li) => (d.w ? li : -1)).filter(li => li >= 0);
+    const dots = list(inn.fow).map((f, n) => { const ref = wl[n] != null ? `${k}:${wl[n]}` : '', cxy = `cx="${x(f.b).toFixed(1)}" cy="${y(f.r).toFixed(1)}"`;
+      return `<g ${ref ? `class="tap" data-ball="${ref}"` : ''}><circle ${cxy} r="3.6" fill="#fff" stroke="${c}" stroke-width="2.2"/>${ref ? `<circle ${cxy} r="13" fill="transparent"/>` : ''}</g>`; }).join('');
     const live = !inn.complete && m.status === 'live' && k === m.current;
     return `${area}<path d="${line}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${dots}
       <circle cx="${end[0].toFixed(1)}" cy="${end[1].toFixed(1)}" r="${live ? 5 : 4}" fill="${c}" stroke="#fff" stroke-width="2">${live ? '<animate attributeName="r" values="4.5;6;4.5" dur="1.6s" repeatCount="indefinite"/>' : ''}</circle>`;
