@@ -66,8 +66,6 @@
   .livemode .tools { position:static; }
   .livemode .hero.livehide { display:none; }
   body.pdf .hero.livehide { display:block; }
-  .lhead { position:sticky; top:0; z-index:6; background:linear-gradient(180deg,#141a4a,#10142e); color:#fff; border-radius:0 0 16px 16px;
-    padding:10px 14px 12px; margin:0 0 12px; box-shadow:0 6px 18px rgba(16,20,46,.28); }
   /* big moments: pop-up banners like the stream overlay */
   .pop { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; pointer-events:auto;
     background:rgba(8,10,30,.35); animation:popFade .25s both; overflow:hidden; cursor:pointer; }
@@ -94,22 +92,27 @@
   .pop .burst { position:absolute; left:50%; top:50%; width:var(--s); height:var(--s); background:var(--pa); border-radius:2px; opacity:0; animation:burst 1.2s var(--d) ease-out forwards; }
   @keyframes burst { 0% { opacity:1; transform:translate(-50%,-50%) rotate(0); } 100% { opacity:0; transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(540deg); } }
   @media (min-width:700px) { .pop .pbig { font-size:150px; } .pop .band { height:300px; margin-top:-150px; } .pop .psub { font-size:28px; } }
-  /* pinned live header: batting team + score, other team + icons, one status line */
-  .lhead { padding:10px 14px 9px; }
-  .lr1, .lr2 { display:flex; align-items:center; gap:10px; min-width:0; }
-  .lr1 .tm, .lr2 .tm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-transform:uppercase;
-    border-left:4px solid var(--tc); padding-left:8px; letter-spacing:.3px; }
-  .lr1 .tm { font:800 19px/1.25 var(--num); }
-  .lr1 .sc { font:800 34px/1 var(--num); letter-spacing:.5px; }
-  .lr2 { margin-top:5px; }
-  .lr2 .tm { font:700 14px/1.3 var(--num); color:#b8bfe6; }
-  .lr2 .sc { font:700 17px/1 var(--num); color:#b8bfe6; white-space:nowrap; }
-  .lr2 .yb { font-size:11px; color:#8f97c7; white-space:nowrap; }
-  .lr3 { display:flex; align-items:center; gap:8px; margin-top:8px; padding-top:7px; border-top:1px solid rgba(255,255,255,.12); min-width:0; }
-  .lbadge { display:inline-flex; align-items:center; gap:5px; font:800 10px Inter,sans-serif; letter-spacing:1px; color:#ff8a8c; flex:0 0 auto; }
+  /* live header: the score card at the top of the live page (scrolls with the page) */
+  .lhead { background:linear-gradient(160deg,#1a2160,#10142e 70%); color:#fff; border-radius:20px; padding:14px 16px 14px; margin:0 0 14px;
+    box-shadow:0 8px 24px rgba(16,20,46,.22); position:relative; overflow:hidden; }
+  .lhead::before { content:''; position:absolute; left:0; top:0; bottom:0; width:6px; background:var(--tc); }
+  .ltop { display:flex; align-items:center; gap:10px; }
+  .lbadge { display:inline-flex; align-items:center; gap:6px; font:800 11px Inter,sans-serif; letter-spacing:1.4px; color:#ff8a8c;
+    background:rgba(229,56,59,.14); padding:4px 9px 4px 8px; border-radius:999px; }
   .lbadge .ldot { width:7px; height:7px; }
-  .lr3 .st { font:700 15px/1.2 var(--num); letter-spacing:.3px; color:#fff; min-width:0; }
-  .icons { display:flex; gap:6px; flex:0 0 auto; margin-left:4px; }
+  .lbadge small { font-weight:600; letter-spacing:.2px; color:#c9cff0; font-size:11px; }
+  .lteam { margin-top:12px; font:800 20px/1.15 var(--num); letter-spacing:.4px; text-transform:uppercase; }
+  .lscore { display:flex; align-items:baseline; gap:10px; margin-top:2px; }
+  .lscore b { font:800 52px/1 var(--num); letter-spacing:.5px; }
+  .lscore span { font:700 18px var(--num); color:#aab2d8; }
+  .lsit { margin-top:10px; background:rgba(255,255,255,.09); border-radius:12px; padding:8px 12px; font:700 17px/1.25 var(--num); letter-spacing:.3px; }
+  .lother { display:flex; align-items:baseline; gap:10px; margin-top:12px; padding-top:11px; border-top:1px solid rgba(255,255,255,.12); }
+  .lother .tm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:700 15px var(--num); letter-spacing:.3px;
+    text-transform:uppercase; color:#c3c9ec; padding-left:10px; border-left:4px solid var(--oc); }
+  .lother .sc { font:800 20px var(--num); color:#e6e9fb; white-space:nowrap; }
+  .lother .sc small { font:600 13px var(--num); color:#aab2d8; margin-left:4px; }
+  .lother .yb { font-size:12px; color:#aab2d8; white-space:nowrap; }
+  .icons { display:flex; gap:7px; flex:0 0 auto; margin-left:auto; }
   .ib { width:30px; height:30px; border-radius:50%; border:0; padding:0; background:rgba(255,255,255,.13); color:#fff; display:grid; place-items:center;
     cursor:pointer; font-size:14px; line-height:1; }
   .ib svg { width:16px; height:16px; display:block; }
@@ -657,14 +660,16 @@ function liveHead(m, T, status) {
   const cur = m.inn, other = m.innings.find(i => i !== cur);
   const allOut = i => i.wkts >= Math.max(1, i.batters.length - 1), sc = i => `${i.runs}${allOut(i) ? '' : '/' + i.wkts}`;
   const bt = T[cur.bat], ot = T[other ? other.bat : cur.bowl];
-  let st;
-  if (m.status === 'break') st = `${T[cur.bowl].name} need ${m.target} · ${m.overs} overs`;
-  else if (m.current === 1) { const need = m.target - cur.runs, balls = m.overs * 6 - cur.legal; st = `${oversStr(cur.legal)} ov · Need ${need} off ${balls} · RRR ${(need / Math.max(1, balls) * 6).toFixed(2)}`; }
-  else st = `${oversStr(cur.legal)}/${m.overs} ov · Run rate ${rate(cur.runs, cur.legal)}`;
-  return `<div class="lhead nopdf">
-    <div class="lr1" style="--tc:${esc(bt.primary)}"><span class="tm">${esc(bt.name)}</span><span class="sc">${sc(cur)}</span></div>
-    <div class="lr2" style="--tc:${esc(ot.primary)}"><span class="tm">${esc(ot.name)}</span>${other ? `<span class="sc">${sc(other)}</span>` : '<span class="yb">yet to bat</span>'}<span class="icons">${headIcons(true)}</span></div>
-    <div class="lr3"><span class="lbadge" ${LIVE ? `title="Updated ${ago(LIVE.at)}"` : ''}><i class="ldot"></i>${m.status === 'break' ? 'BREAK' : 'LIVE'}</span><span class="st">${esc(st)}</span></div></div>`;
+  let sit;
+  if (m.status === 'break') sit = `Innings break · ${T[cur.bowl].name} need ${m.target} to win`;
+  else if (m.current === 1) { const need = m.target - cur.runs, balls = m.overs * 6 - cur.legal; sit = `Need ${need} off ${balls} ball${balls === 1 ? '' : 's'} · RRR ${(need / Math.max(1, balls) * 6).toFixed(2)}`; }
+  else sit = `Run rate ${rate(cur.runs, cur.legal)}${cur.legal >= 30 ? ` · Projected ${Math.round(cur.runs / cur.legal * m.overs * 6)}` : ''}`;
+  return `<div class="lhead nopdf" style="--tc:${esc(bt.primary)};--oc:${esc(ot.primary)}">
+    <div class="ltop"><span class="lbadge"><i class="ldot"></i>${m.status === 'break' ? 'BREAK' : 'LIVE'}${LIVE ? ` <small class="ago" data-at="${LIVE.at}">${ago(LIVE.at)}</small>` : ''}</span><span class="icons">${headIcons(true)}</span></div>
+    <div class="lteam">${esc(bt.name)}</div>
+    <div class="lscore"><b>${sc(cur)}</b><span>${oversStr(cur.legal)}${m.overs ? '/' + m.overs : ''} ov</span></div>
+    <div class="lsit">${esc(sit)}</div>
+    <div class="lother"><span class="tm">${esc(ot.name)}</span>${other ? `<span class="sc">${sc(other)}<small>(${oversStr(other.legal)})</small></span>` : '<span class="yb">yet to bat</span>'}</div></div>`;
 }
 // Ball by ball, newest over first; the last 6 overs until "Show all".
 function bbbPanel(m, T) {
