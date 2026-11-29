@@ -279,5 +279,21 @@
     return setup;
   }
 
-  window.CricketEngine = { addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, surname, shortName, ordinal, list };
+  /* Runs and wickets in even blocks of overs: 10s in longer games, 5s in a T20, 2s in short games.
+     [{ from, to, runs, wkts, balls, done }] for the blocks this innings has reached. */
+  function phaseSize(overs) { return overs > 20 ? 10 : overs > 10 ? 5 : 2; }
+  function phases(inn, overs) {
+    const size = phaseSize(overs), worm = list(inn.worm), fow = list(inn.fow), out = [];
+    const at = b => { let r = 0; for (const p of worm) { if (p.b <= b) r = p.r; else break; } return r; };
+    for (let a = 0; a < overs; a += size) {
+      const b0 = a * 6, b1 = Math.min(overs, a + size) * 6;
+      if (a > 0 && inn.legal <= b0) break;
+      const last = inn.legal <= b1, start = a ? at(b0) : 0;
+      out.push({ from: a + 1, to: b1 / 6, runs: (last ? inn.runs : at(b1)) - start,
+        wkts: fow.filter(f => (a ? f.b > b0 : f.b >= 0) && f.b <= b1).length, balls: Math.min(inn.legal, b1) - b0, done: inn.legal >= b1 || !!inn.complete });
+    }
+    return out;
+  }
+
+  window.CricketEngine = { phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, surname, shortName, ordinal, list };
 })();

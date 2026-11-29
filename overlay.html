@@ -317,6 +317,13 @@
   .prow.plive .pt b, .prow.plive .pt i { color:var(--pt); }
   .prow.plive .pw { color:var(--a); }
   .pbest { font-size:34px; margin:0 6px; }
+  .phases svg { display:block; margin:0 auto; }
+  .phases .gl { stroke:rgba(255,255,255,.12); stroke-width:2; }
+  .phases .ax { fill:#9aa3d6; font-size:24px; font-weight:700; font-family:'Barlow Condensed',sans-serif; letter-spacing:1px; }
+  .phases .phkey { display:flex; align-items:center; }
+  .phases .phb { transform-box:fill-box; transform-origin:bottom; animation:phGrow .8s cubic-bezier(.2,.9,.2,1) both; }
+  .phases .phv { opacity:0; animation:fadeIn .35s forwards; }
+  @keyframes phGrow { from { transform:scaleY(0); } }
   .worm svg { display:block; margin:0 auto; }
   .worm .gl { stroke:rgba(255,255,255,.1); stroke-width:2; }
   .worm .ax { fill:#9aa3d6; font-size:24px; font-weight:700; font-family:'Barlow Condensed',sans-serif; }
@@ -368,14 +375,14 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=ps1"></script>
+<script src="engine.js?v=ph1"></script>
 <script src="sync.js?v=4f84c73"></script>
 <script>
 /* ═══════════════ helpers ═══════════════
    Modes:  overlay.html?ch=CODE           → live: follows a scorer / PlayHQ channel (add &local to test offline)
            overlay.html[?demo]             → plays a pretend match            */
 const CFG = window.OVERLAY_CONFIG;
-const { Match, fromState, normaliseSetup, statusList, other, oversStr, surname, shortName, ordinal, list } = window.CricketEngine;
+const { Match, fromState, normaliseSetup, statusList, other, oversStr, surname, shortName, ordinal, list, phases, phaseSize } = window.CricketEngine;
 const params = new URLSearchParams(location.search);
 const LIVE = params.has('ch');
 const DEMO = !LIVE && params.has('demo');
@@ -569,6 +576,29 @@ function pshipCard(idx = m.current) {
   }).join('');
   const foot = best ? `<span>BEST STAND <b class="pbest">${best.runs}</b> <i>${esc(nm(best.a))} &amp; ${esc(nm(best.b))}</i></span>` : '<span></span>';
   return shell(t, t.name.toUpperCase(), sub(title(), 'PARTNERSHIPS'), '1fr', `<div class="plist">${rows}</div>`, `${foot}${totalFoot(inn)}`, 'pships');
+}
+/* Runs by phase: even blocks of overs (10s, or 5s in a T20), a bar per innings in its team's colours,
+   runs above and wickets below – how each side paced its innings, and where a chase is ahead or behind. */
+function phasesCard() {
+  const P = m.innings.map(inn => phases(inn, m.overs)), blocks = phases({ worm: [], fow: [], legal: m.overs * 6, runs: 0, complete: true }, m.overs);
+  const W = 1320, H = 380, L = 40, R = 40, Tp = 60, B = 70, gw = (W - L - R) / blocks.length, k = m.innings.length;
+  const bw = Math.min(120, (gw - 60) / k - 10), max = Math.max(10, ...P.flat().map(p => p.runs)), y = r => H - B - r / max * (H - Tp - B);
+  let g = `<line class="gl" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`, i = 0;
+  blocks.forEach((blk, gi) => {
+    const cx = L + gw * gi + gw / 2, x0 = cx - (k * bw + (k - 1) * 14) / 2;
+    m.innings.forEach((inn, ii) => {
+      const ph = P[ii][gi], t = m.team(inn.bat), x = x0 + ii * (bw + 14), d = (0.25 + i++ * 0.08).toFixed(2);
+      if (!ph) return;
+      const h = Math.max(6, H - B - y(ph.runs));
+      g += `<rect class="phb" style="animation-delay:${d}s" x="${x}" y="${H - B - h}" width="${bw}" height="${h}" rx="10" fill="${t.primary}" stroke="${t.accent || '#fff'}" stroke-width="3" opacity="${ph.done ? 1 : .55}"/>
+        <text class="phv" style="animation-delay:${(+d + .5).toFixed(2)}s" x="${x + bw / 2}" y="${H - B - h - 14}" text-anchor="middle" font-size="46" font-weight="800" fill="#fff" font-family="'Barlow Condensed',sans-serif">${ph.runs}${ph.done ? '' : '*'}</text>
+        ${ph.wkts ? `<text class="phv" style="animation-delay:${(+d + .5).toFixed(2)}s" x="${x + bw / 2}" y="${H - B + 34}" text-anchor="middle" font-size="26" font-weight="800" fill="#ff6b6b" font-family="'Barlow Condensed',sans-serif">${ph.wkts}W</text>` : ''}`;
+    });
+    g += `<text class="ax" x="${cx}" y="${H - 6}" text-anchor="middle">OVERS ${blk.from}–${blk.to}</text>`;
+  });
+  const t = m.team(m.inn.bat);
+  const key = m.innings.map(inn => { const tt = m.team(inn.bat); return `<span style="display:inline-flex;align-items:center;gap:10px;margin-right:30px"><i style="width:22px;height:22px;border-radius:6px;background:${tt.primary};display:inline-block"></i>${esc(tt.short || tt.name)}</span>`; }).join('');
+  return shell(t, t.name.toUpperCase(), sub(title(), 'RUNS BY PHASE'), '1fr', `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg>`, `<span class="phkey">${key}</span>${totalFoot(m.inn)}`, 'phases');
 }
 function bowlingCard(idx = m.current) {
   const inn = m.innings[idx], t = m.team(inn.bowl), bt = m.team(inn.bat);
@@ -799,6 +829,7 @@ const cards = {
   bowling: (idx, ms = T.bowlingCard) => ({ ms, card: true, render: () => bowlingCard(idx) }),
   worm: (ms = T.worm) => ({ ms, card: true, render: wormCard }),
   pships: (idx, ms = T.pshipCard || 15000) => ({ ms, card: true, render: () => pshipCard(idx) }),
+  phases: (ms = T.phaseCard || 15000) => ({ ms, card: true, render: phasesCard }),
   summary: (ms = T.summaryCard || 15000) => ({ ms, card: true, render: summaryCard }),
 };
 const resultBanner = () => ({ ms: 7000, render: () => bannerHTML(m.team(m.winner || m.inn.bat), 'MATCH RESULT', m.winner ? `${m.team(m.winner).name.toUpperCase()} WIN` : 'TIED', m.result) });
@@ -853,8 +884,10 @@ function onBall(ev) {
     if (prefs.autoCards) items.push(cards.batting(m.current), cards.bowling(m.current), cards.worm(12000));
   } else if (ev.overComplete && prefs.autoCards) {
     // Every few overs the worm; from the 10th over, partnerships halfway between worms.
-    const n = inn.legal / 6, W = T.wormEvery || 5;
-    if (n % W === 0) items.push(cards.worm());
+    const n = inn.legal / 6, W = T.wormEvery || 5, PS = phaseSize(m.overs);
+    // At the end of each block of overs (every 10th over in a T20), runs by phase instead of the worm.
+    if (n % W === 0 && n % PS === 0 && n % (2 * W) === 0 && n < m.overs) items.push(cards.phases());
+    else if (n % W === 0) items.push(cards.worm());
     else if (n >= (T.pshipFrom ?? 10) && n % W === Math.floor(W / 2) && (inn.pships || []).length) items.push(cards.pships(m.current));
     else items.push(cards.batting(m.current), cards.bowling(m.current));
   }
@@ -928,7 +961,7 @@ async function runBreak() {
   const ms = T.breakCard || 10000;
   while (breakMode) {
     const tok = director.token;
-    director.push(cards.batting(m.current, ms), cards.bowling(m.current, ms), ...((m.inn.pships || []).length ? [cards.pships(m.current, ms)] : []), cards.worm(ms));
+    director.push(cards.batting(m.current, ms), cards.bowling(m.current, ms), ...((m.inn.pships || []).length ? [cards.pships(m.current, ms)] : []), cards.worm(ms), cards.phases(ms));
     await director.idle();
     if (tok !== director.token) break;   // something cleared the screen (Back to score bar, a manual card…)
   }
@@ -944,7 +977,7 @@ function handleCmd(kind) {
   if (kind === 'summary') { runSummary(); return; }
   // Manually requested cards replace whatever is showing and stay up until "Back to score bar" (max 1 min)
   const hold = T.manualHold || 60000;
-  const card = { batting: () => cards.batting(m.current, hold), bowling: () => cards.bowling(m.current, hold), worm: () => cards.worm(hold), pships: () => cards.pships(m.current, hold) }[kind];
+  const card = { batting: () => cards.batting(m.current, hold), bowling: () => cards.bowling(m.current, hold), worm: () => cards.worm(hold), pships: () => cards.pships(m.current, hold), phases: () => cards.phases(hold) }[kind];
   if (card) { director.clear(); director.push(card()); }
   else if (kind === 'clear') director.clear();
 }
@@ -1078,7 +1111,7 @@ function buildControls() {
     <button data-a="wkt" class="w">Wicket</button></div>
     <h3>Show now</h3>
     <div class="g"><button data-a="bat">Batting card</button><button data-a="bowl">Bowling card</button>
-    <button data-a="worm">Score worm</button><button data-a="pships">Partnerships</button><button data-a="summ">Summary</button></div>
+    <button data-a="worm">Score worm</button><button data-a="pships">Partnerships</button><button data-a="phases">Runs by phase</button><button data-a="summ">Summary</button></div>
     <h3>Jump ahead</h3>
     <div class="g"><button data-a="ff5">+5 overs</button><button data-a="ff2">To the chase</button>
     <button data-a="ffend">Last 2 overs</button><button data-a="ffdone">To the end</button>
@@ -1097,7 +1130,7 @@ function buildControls() {
     four: () => sim.step(() => ({ runs: 4 })), six: () => sim.step(() => ({ runs: 6 })),
     nb: () => sim.step(() => ({ extra: 'nb', runs: 0 })), wd: () => sim.step(() => ({ extra: 'wd', runs: 0 })),
     wkt: () => sim.step(() => ({ runs: 0, wicket: randomWicket() })),
-    summ: () => runSummary(), bat: () => director.push(cards.batting(m.current)), bowl: () => director.push(cards.bowling(m.current)), worm: () => director.push(cards.worm()), pships: () => director.push(cards.pships(m.current)),
+    summ: () => runSummary(), bat: () => director.push(cards.batting(m.current)), bowl: () => director.push(cards.bowling(m.current)), worm: () => director.push(cards.worm()), pships: () => director.push(cards.pships(m.current)), phases: () => director.push(cards.phases()),
     ff5: () => { const i = m.current, tgt = Math.min(m.overs * 6, (Math.floor(m.inn.legal / 6) + 5) * 6); sim.fastForward(() => m.current !== i || m.inn.legal >= tgt); },
     ff2: () => sim.fastForward(() => m.current === 1),
     ffend: () => sim.fastForward(() => m.current === 1 && m.inn.legal >= (m.overs - 2) * 6),

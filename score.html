@@ -172,7 +172,7 @@
 <div id="toast"></div>
 
 <script src="backend.js"></script>
-<script src="engine.js?v=log1"></script>
+<script src="engine.js?v=ph1"></script>
 <script src="sync.js"></script>
 <script>
 const { replay, toState, fromState, statusList, other, oversStr, list, normaliseSetup } = window.CricketEngine;
@@ -362,7 +362,7 @@ function streamCard(intro = '') {
         <button class="opt brk ${breakOn ? 'on' : ''}" data-act="break">${breakOn ? '■ End break – back to score bar' : '☕ Drinks / break<small>batting → bowling → worm, 10s each, on repeat</small>'}</button>
         <div class="opts">
           <button class="opt" data-cmd="batting">Batting card</button><button class="opt" data-cmd="bowling">Bowling card</button>
-          <button class="opt" data-cmd="worm">Score worm</button><button class="opt" data-cmd="pships">Partnerships</button><button class="opt" data-cmd="summary">Match summary<small>then every scorecard, on repeat</small></button>
+          <button class="opt" data-cmd="worm">Score worm</button><button class="opt" data-cmd="pships">Partnerships</button><button class="opt" data-cmd="phases">Runs by phase</button><button class="opt" data-cmd="summary">Match summary<small>then every scorecard, on repeat</small></button>
           <button class="opt" data-cmd="clear">Back to score bar</button>
           <button class="opt" data-cmd="hide">Hide overlay</button><button class="opt" data-cmd="show">Show overlay</button>
         </div>
