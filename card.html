@@ -256,6 +256,22 @@
   .lines p { margin:4px 0; } .lines b { color:var(--ink); }
   .sub { padding:14px 16px 4px; font-size:11px; letter-spacing:1.4px; text-transform:uppercase; color:var(--muted); font-weight:700; border-top:6px solid var(--soft); }
   .ps { padding:4px 16px 14px; }
+  .pps { padding:6px 12px 14px; display:flex; flex-direction:column; gap:6px; }
+  .pp { display:grid; grid-template-columns:30px minmax(0,1fr) 64px minmax(0,1fr); align-items:center; gap:6px; padding:4px 4px; border-radius:12px; }
+  .pp .pw { font:700 12px var(--num); color:var(--muted); text-transform:uppercase; }
+  .pp .pa { display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .pp .pn { display:flex; align-items:baseline; justify-content:flex-end; gap:6px; min-width:0; font-size:12.5px; }
+  .pp .pn.r { justify-content:flex-start; }
+  .pp .pn b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .pp .pn i { font:800 15px var(--num); font-style:normal; }
+  .pp .pb { height:8px; background:var(--soft); display:flex; overflow:hidden; }
+  .pp .pb.l { justify-content:flex-end; border-radius:5px 0 0 5px; } .pp .pb.r { border-radius:0 5px 5px 0; }
+  .pp .pb s { display:block; height:100%; background:var(--c); opacity:.85; }
+  .pp .pt { display:flex; align-items:baseline; justify-content:center; gap:3px; height:34px; border-radius:17px; background:var(--navy); color:#fff; }
+  .pp .pt b { font:800 19px var(--num); } .pp .pt small { font:600 11px var(--num); opacity:.7; }
+  .pp.live { background:color-mix(in srgb, var(--c) 9%, transparent); }
+  .pp.live .pt { background:var(--c); }
+  .pp.best .pt { box-shadow:0 0 0 2px var(--c); }
   .p { display:grid; grid-template-columns:64px 1fr 74px; align-items:center; gap:10px; font-size:12.5px; margin:5px 0; }
   .p .bar { height:10px; border-radius:99px; background:var(--soft); overflow:hidden; }
   .p .bar i { display:block; height:100%; border-radius:99px; background:var(--c); }
@@ -334,6 +350,7 @@
   body.t-night:not(.pdf) .more { background:transparent; color:#c6ff3d; }
   body.t-night:not(.pdf) svg text { fill:#8b93ba; } body.t-night:not(.pdf) svg line { stroke:rgba(255,255,255,.08); }
   body.t-night:not(.pdf) .abox { background:#121833; color:#eef0ff; } body.t-night:not(.pdf) .ax { background:#1f2747; color:#eef0ff; }
+  body.t-night:not(.pdf) .pp .pt { background:#252e58; }
   body.t-night:not(.pdf) tr.top td { background:rgba(198,255,61,.06); }
 
   /* B · Clean: light and crisp, no outlines, big black numbers, the batting team's colour as the only accent */
@@ -473,6 +490,24 @@ function manhattanSVG(m, T) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Runs per over">${g}</svg>`;
 }
 
+/* Partnerships, as on the stream: each pair with what each batter scored in it as a bar out from the stand
+   in the middle. Falls back to plain bars when there's no partnership data (older matches). */
+function pshipHTML(inn, ps, maxP) {
+  const P = list(inn.pships).filter(p => p.runs || p.balls || !p.done);
+  if (!P.length) return ps.length ? `<div class="sub">Partnerships</div><div class="ps">${ps.map(p => `<div class="p"><span class="w">${ordinal(p.w)} wkt</span><span class="bar"><i style="width:${pct(p.runs, maxP)}%"></i></span><span class="v">${p.runs}${p.done ? '' : '*'} (${p.balls})</span></div>`).join('')}</div>` : '';
+  const top = Math.max(10, ...P.flatMap(p => [p.ra || 0, p.rb || 0]));
+  const nm = id => { const b = inn.batters[id]; return b ? surname(b.name) : ''; };
+  const best = P.reduce((a, p) => (!a || p.runs > a.runs ? p : a), null);
+  const rows = P.map((p, i) => {
+    const live = !p.done && !inn.complete;
+    return `<div class="pp ${live ? 'live' : ''} ${p === best ? 'best' : ''}">
+      <span class="pw">${ordinal(i + 1)}</span>
+      <span class="pa"><span class="pn"><b>${esc(nm(p.a))}</b><i>${p.ra || 0}</i></span><span class="pb l"><s style="width:${(100 * (p.ra || 0) / top).toFixed(1)}%"></s></span></span>
+      <span class="pt"><b>${p.runs}${live ? '*' : ''}</b><small>(${p.balls})</small></span>
+      <span class="pa"><span class="pn r"><i>${p.b >= 0 ? (p.rb || 0) : ''}</i><b>${esc(nm(p.b))}</b></span><span class="pb r"><s style="width:${(100 * (p.rb || 0) / top).toFixed(1)}%"></s></span></span></div>`;
+  }).join('');
+  return `<div class="sub">Partnerships</div><div class="pps">${rows}</div>`;
+}
 function inningsHTML(m, inn, idx, T) {
   const bat = T[inn.bat], c = bat.primary;
   const order = [...inn.order, ...inn.batters.filter(b => b.status !== 'yet' && !inn.order.includes(b.id)).map(b => b.id)];
@@ -503,7 +538,7 @@ function inningsHTML(m, inn, idx, T) {
     <div class="sub">Bowling · ${esc(T[inn.bowl].name)}</div>
     <table><thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th><th class="hide-sm">Wd</th><th class="hide-sm">Nb</th></tr></thead><tbody>${bowl}</tbody></table>
     ${inningsStats(m, inn)}
-    ${ps.length ? `<div class="sub">Partnerships</div><div class="ps">${ps.map(p => `<div class="p"><span class="w">${ordinal(p.w)} wkt</span><span class="bar"><i style="width:${pct(p.runs, maxP)}%"></i></span><span class="v">${p.runs}${p.done ? '' : '*'} (${p.balls})</span></div>`).join('')}</div>` : ''}
+    ${pshipHTML(inn, ps, maxP)}
   </section>`;
 }
 
