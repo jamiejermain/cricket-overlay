@@ -485,10 +485,11 @@ function smoothPath(P) {
 }
 // Score worm: each innings as a smooth curve through the score at the end of every over (and at each wicket).
 function wormSVG(m, T) {
-  const W = 420, H = 230, L = 34, R = 12, Tp = 12, B = 28;
+  const W = 420, H = 230, L = 34, R = 58, Tp = 12, B = 28;   // R: a column on the right for the score tags
   const maxO = m.overs, maxR = Math.max(10, ...m.innings.map(i => i.runs));
   const top = Math.ceil(maxR / 20) * 20, x = b => L + b / (maxO * 6) * (W - L - R), y = r => H - B - r / top * (H - Tp - B);
   let g = '';
+  const tags = [];
   for (let r = 0; r <= top; r += top / 4) g += `<line x1="${L}" x2="${W - R}" y1="${y(r)}" y2="${y(r)}" stroke="#e3e7f1" stroke-dasharray="${r ? '3 4' : ''}"/><text x="${L - 6}" y="${y(r) + 4}" text-anchor="end" font-size="10" fill="#5d6488">${r}</text>`;
   const step = maxO > 30 ? 10 : 5;
   for (let o = 0; o <= maxO; o += step) g += `<text x="${x(o * 6)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#5d6488">${o}</text>`;
@@ -510,13 +511,19 @@ function wormSVG(m, T) {
       return `<g ${ref ? `class="tap" data-ball="${ref}"` : ''}><circle ${cxy} r="3.6" fill="#fff" stroke="${c}" stroke-width="2.2"/>${ref ? `<circle ${cxy} r="13" fill="transparent"/>` : ''}</g>`; }).join('');
     const live = !inn.complete && m.status === 'live' && k === m.current;
     // where the innings is up to: a solid dot with a soft pulsing glow (live) and a score tag – nothing like a wicket ring
-    const ex = end[0], ey = end[1], tag = `${inn.runs}/${inn.wkts}`, tw = tag.length * 6.4 + 10, tx = Math.min(ex + 7, W - R - tw), ty = Math.max(Tp, ey - 22);
+    const ex = end[0], ey = end[1];
+    tags.push({ c, ey, text: `${inn.runs}/${inn.wkts}` });
     const here = (live ? `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="5" fill="${c}" opacity=".35"><animate attributeName="r" values="5;11;5" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".35;0;.35" dur="1.8s" repeatCount="indefinite"/></circle>
-        <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="${c}"/>` : '')
-      + `<g><rect x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" width="${tw.toFixed(1)}" height="16" rx="8" fill="${c}"/><text x="${(tx + tw / 2).toFixed(1)}" y="${(ty + 11.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${tag}</text></g>`;
+        <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="${c}"/>` : '');
     return `${area}<path d="${line}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${dots}${here}`;
   }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score worm"><defs>${defs}</defs>${g}${lines}</svg>`;
+  // score tags in the right-hand column, level with the end of each line and kept apart
+  tags.sort((a, b) => a.ey - b.ey);
+  for (let i = 0; i < tags.length; i++) tags[i].ty = Math.max(Tp - 2, tags[i].ey - 8, i ? tags[i - 1].ty + 19 : -1e9);
+  for (let i = tags.length - 1; i >= 0; i--) tags[i].ty = Math.min(tags[i].ty, H - B - 16, i < tags.length - 1 ? tags[i + 1].ty - 19 : 1e9);
+  const tx = W - R + 8, tw = R - 10;
+  const tagSvg = tags.map(t => `<g><rect x="${tx}" y="${t.ty.toFixed(1)}" width="${tw}" height="16" rx="8" fill="${t.c}"/><text x="${tx + tw / 2}" y="${(t.ty + 11.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${t.text}</text></g>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score worm"><defs>${defs}</defs>${g}${lines}${tagSvg}</svg>`;
 }
 function manhattanSVG(m, T) {
   const W = 420, H = 230, L = 30, R = 10, Tp = 16, B = 28, n = m.overs;
