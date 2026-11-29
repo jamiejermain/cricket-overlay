@@ -414,10 +414,10 @@
 <body>
 <main id="app"><p class="loading">Loading scorecard…</p></main>
 <script src="backend.js"></script>
-<script src="engine.js?v=log1"></script>
+<script src="engine.js?v=ph1"></script>
 <script src="sync.js?v=4f84c73"></script>
 <script>
-const { fromState, replay, toState, oversStr, list, ordinal, surname } = window.CricketEngine;
+const { fromState, replay, toState, oversStr, list, ordinal, surname, phases } = window.CricketEngine;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const b64dec = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
@@ -524,6 +524,28 @@ function wormSVG(m, T) {
   const tx = W - R + 8, tw = R - 10;
   const tagSvg = tags.map(t => `<g><rect x="${tx}" y="${t.ty.toFixed(1)}" width="${tw}" height="16" rx="8" fill="${t.c}"/><text x="${tx + tw / 2}" y="${(t.ty + 11.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${t.text}</text></g>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score worm"><defs>${defs}</defs>${g}${lines}${tagSvg}</svg>`;
+}
+/* Runs by phase: even blocks of overs, a bar per innings in its team's colours (runs on top, wickets
+   underneath), so you can see how each side went and where a chase is ahead or behind. */
+function phasesSVG(m, T) {
+  const P = m.innings.map(inn => phases(inn, m.overs)), n = Math.max(...P.map(p => p.length)); if (!n) return '';
+  const blocks = phases({ worm: [], fow: [], legal: m.overs * 6, runs: 0, complete: true }, m.overs);
+  const W = 420, H = 210, L = 8, R = 8, Tp = 22, B = 44, gw = (W - L - R) / blocks.length, bw = Math.min(34, gw / (m.innings.length + 1.2));
+  const max = Math.max(10, ...P.flat().map(p => p.runs)), y = r => H - B - r / max * (H - Tp - B);
+  let out = `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#e3e7f1" stroke-width="1.5"/>`;
+  blocks.forEach((blk, gi) => {
+    const cx = L + gw * gi + gw / 2, k = m.innings.length, x0 = cx - (k * bw + (k - 1) * 6) / 2;
+    m.innings.forEach((inn, ii) => {
+      const ph = P[ii][gi], c = T[inn.bat].primary, x = x0 + ii * (bw + 6);
+      if (!ph) { out += `<rect x="${x.toFixed(1)}" y="${(H - B - 3).toFixed(1)}" width="${bw.toFixed(1)}" height="3" rx="1.5" fill="#e3e7f1"/>`; return; }
+      const yy = y(ph.runs), h = Math.max(3, H - B - yy);
+      out += `<rect x="${x.toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="${c}" opacity="${ph.done ? 1 : .45}"/>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="800" fill="${c}" font-family="Barlow Condensed,sans-serif">${ph.runs}${ph.done ? '' : '*'}</text>
+        ${ph.wkts ? `<text x="${(x + bw / 2).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" font-weight="700" fill="#e5383b">${ph.wkts}w</text>` : ''}`;
+    });
+    out += `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5d6488">Overs ${blk.from}–${blk.to}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Runs by phase">${out}</svg>`;
 }
 function manhattanSVG(m, T) {
   const W = 420, H = 230, L = 30, R = 10, Tp = 16, B = 28, n = m.overs;
@@ -975,16 +997,12 @@ function inningsStats(m, inn) {
   const po = perOver(inn), best = po.slice().sort((a, b) => b.runs - a.runs)[0], L = list(inn.log);
   const fours = inn.batters.reduce((a, b) => a + b.fours, 0), sixes = inn.batters.reduce((a, b) => a + b.sixes, 0), bRuns = fours * 4 + sixes * 6;
   const dots = L.filter(b => b.k === 'dot').length;
-  const O = m.overs, cut = O <= 20 ? [6, O - 4] : [10, O - 10];
-  const ph = [[1, cut[0]], [cut[0] + 1, cut[1]], [cut[1] + 1, O]].filter(([a, b]) => b >= a);
-  const phase = ([a, b]) => { const os = po.filter(x => x.o >= a && x.o <= b); if (!os.length) return ''; const r = os.reduce((x, y) => x + y.runs, 0), w = os.reduce((x, y) => x + y.w, 0);
-    return lnum(`Overs ${a}–${b}`, `${r}/${w}`); };
   return `<div class="sub">Innings stats</div><div class="istats">
     ${lnum('Boundaries', `${fours}<small>×4</small> ${sixes}<small>×6</small>`)}
     ${lnum('Boundary runs', `${bRuns} <small>(${Math.round(bRuns / Math.max(1, inn.runs) * 100)}%)</small>`)}
     ${L.length ? lnum('Dot balls', `${dots} <small>(${Math.round(dots / Math.max(1, inn.legal) * 100)}%)</small>`) : ''}
     ${best ? lnum('Best over', `${best.runs} <small>(over ${best.o})</small>`) : ''}
-    ${ph.map(phase).join('')}</div>`;
+    </div>`;
 }
 function renderPre(p) {
   const T = p.teams || {}, h = T.home || {}, a = T.away || {}, L = p.lineups || {};
@@ -1042,11 +1060,12 @@ function render(data) {
   document.documentElement.style.setProperty('--b2', shade(T[second].primary, .55));
   const wormP = `<section class="panel"><h3>Score worm</h3>${wormSVG(m, T)}<div class="legend">${legend}<span>○ wicket</span></div></section>`;
   const manP = `<section class="panel"><h3>Runs per over</h3>${manhattanSVG(m, T)}<div class="legend">${legend}<span><i style="background:#e5383b;border-radius:50%"></i>wicket</span></div></section>`;
+  const phP = m.innings.some(i => i.legal) ? `<section class="panel"><h3>Runs by phase</h3>${phasesSVG(m, T)}<div class="legend">${legend}<span><b style="color:#e5383b">w</b> wickets</span></div></section>` : '';
   const footer = `<footer>${esc(T.home.name)} v ${esc(T.away.name)}${when ? ' · ' + esc(when) : ''}</footer>`;
   const strip = document.querySelector('.oscroll'), keep = strip ? { left: strip.scrollLeft } : null;
   if (liveNow) {
     const order = [m.current, ...m.innings.map((x, i) => i).filter(i => i !== m.current)];
-    $('#app').innerHTML = `${liveHead(m, T, status)}${livePanel(m, T)}${overStrip(m, T)}${wormP}
+    $('#app').innerHTML = `${liveHead(m, T, status)}${livePanel(m, T)}${overStrip(m, T)}${wormP}${phP}
       ${order.map(i => inningsHTML(m, m.innings[i], i, T, i === m.current ? undefined : !openInn.has(i))).join('')}
       <div class="hl">${hl}</div>${manP}${bbbPanel(m, T)}${footer}`;
     // Keep the over strip where it was (at the newest over unless they've scrolled back).
@@ -1060,7 +1079,7 @@ function render(data) {
       <div class="vs">${side(first)}<span class="mid">V</span>${side(second)}</div>
       <div class="result">${esc(status)}</div>${mt.toss ? `<div class="toss">${esc(mt.toss)}</div>` : ''}</section>
     <div class="hl">${hl}</div>
-    <div class="charts">${wormP}${manP}</div></div>
+    <div class="charts">${wormP}${manP}</div>${phP}</div>
     ${m.innings.map((inn, i) => inningsHTML(m, inn, i, T)).join('')}
     ${bbbPanel(m, T)}
     ${footer}`;
