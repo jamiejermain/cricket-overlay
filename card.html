@@ -509,8 +509,12 @@ function wormSVG(m, T) {
     const dots = list(inn.fow).map((f, n) => { const ref = wl[n] != null ? `${k}:${wl[n]}` : '', cxy = `cx="${x(f.b).toFixed(1)}" cy="${y(f.r).toFixed(1)}"`;
       return `<g ${ref ? `class="tap" data-ball="${ref}"` : ''}><circle ${cxy} r="3.6" fill="#fff" stroke="${c}" stroke-width="2.2"/>${ref ? `<circle ${cxy} r="13" fill="transparent"/>` : ''}</g>`; }).join('');
     const live = !inn.complete && m.status === 'live' && k === m.current;
-    return `${area}<path d="${line}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${dots}
-      <circle cx="${end[0].toFixed(1)}" cy="${end[1].toFixed(1)}" r="${live ? 5 : 4}" fill="${c}" stroke="#fff" stroke-width="2">${live ? '<animate attributeName="r" values="4.5;6;4.5" dur="1.6s" repeatCount="indefinite"/>' : ''}</circle>`;
+    // where the innings is up to: a solid dot with a soft pulsing glow (live) and a score tag – nothing like a wicket ring
+    const ex = end[0], ey = end[1], tag = `${inn.runs}/${inn.wkts}`, tw = tag.length * 6.4 + 10, tx = Math.min(ex + 7, W - R - tw), ty = Math.max(Tp, ey - 22);
+    const here = (live ? `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="5" fill="${c}" opacity=".35"><animate attributeName="r" values="5;11;5" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".35;0;.35" dur="1.8s" repeatCount="indefinite"/></circle>
+        <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="${c}"/>` : '')
+      + `<g><rect x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" width="${tw.toFixed(1)}" height="16" rx="8" fill="${c}"/><text x="${(tx + tw / 2).toFixed(1)}" y="${(ty + 11.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${tag}</text></g>`;
+    return `${area}<path d="${line}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${dots}${here}`;
   }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score worm"><defs>${defs}</defs>${g}${lines}</svg>`;
 }
