@@ -125,6 +125,25 @@
   .hero .meta { padding:0 64px; }
   .toastm { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:60; background:#10142e; color:#fff; padding:10px 16px; border-radius:999px;
     font-weight:600; font-size:14px; box-shadow:0 6px 20px rgba(0,0,0,.3); }
+  /* tap a ball: the game at that moment */
+  .tap { cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .chip.tap:active { transform:scale(.9); }
+  .bsheet .abox { padding-top:18px; }
+  .bhd { display:flex; align-items:center; gap:12px; padding-right:40px; }
+  .bhd .chip { min-width:44px; height:44px; border-radius:22px; font-size:19px; flex:0 0 auto; }
+  .bhd .chip.extra { font-size:14px; }
+  .bhd b { display:block; font:800 24px/1.05 var(--num); letter-spacing:.3px; }
+  .bhd small { color:var(--muted); font-size:13px; }
+  .bout { margin:12px 0 0; background:#fff3f3; color:#b71c1c; border-radius:12px; padding:9px 12px; font-weight:600; font-size:14px; }
+  .bnums { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px; }
+  .bsec { margin-top:14px; font-size:10.5px; letter-spacing:1.3px; text-transform:uppercase; color:var(--muted); font-weight:700; }
+  .brow { display:flex; align-items:baseline; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .brow .n { flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .brow .n i { font-style:normal; color:#1e6fe5; } .brow.out .n { color:#c62828; }
+  .brow .v { font:800 17px var(--num); } .brow .v small { font:600 13px var(--num); color:var(--muted); margin-left:3px; }
+  .bover { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
+  .bover .chip { min-width:24px; height:24px; border-radius:12px; font-size:12.5px; }
+  .bover .chip.me { box-shadow:0 0 0 2px #fff, 0 0 0 4px #1e6fe5; }
   /* alerts panel */
   .asheet { position:fixed; inset:0; z-index:55; background:rgba(8,10,30,.55); display:flex; align-items:flex-end; justify-content:center; }
   .abox { position:relative; background:#fff; width:100%; max-width:460px; border-radius:20px 20px 0 0; padding:20px 20px 28px; }
@@ -416,10 +435,11 @@ function inningsHTML(m, inn, idx, T) {
 let LIVE = null, lastData = null, bbbInn = null;
 const bbbAll = new Set();
 const ago = t => { const x = Math.round((Date.now() - t) / 1000); return x < 60 ? 'just now' : x < 3600 ? `${Math.round(x / 60)} min ago` : `${Math.round(x / 3600)} h ago`; };
-const chipH = c => `<span class="chip ${esc(c.k || '')}">${esc(c.t || '')}</span>`;
+const chipH = c => `<span class="chip ${esc(c.k || '')}${c._ref ? ' tap' : ''}"${c._ref ? ` data-ball="${c._ref}"` : ''}>${esc(c.t || '')}</span>`;
 const lnum = (k, v) => `<div class="lnum"><span>${k}</span><b>${v}</b></div>`;
-function thisOverHTML(inn) {
-  const to = list(inn.thisOver), done = inn.legal % 6 === 0 && to.length && inn.needBowler ? 6 : inn.legal % 6;
+function thisOverHTML(inn, ii) {
+  const L = list(inn.log), raw = list(inn.thisOver);
+  const to = L.length >= raw.length && raw.length ? raw.map((c, k) => ({ ...c, _ref: `${ii}:${L.length - raw.length + k}` })) : raw, done = inn.legal % 6 === 0 && to.length && inn.needBowler ? 6 : inn.legal % 6;
   const n = Math.max(6, to.length + (6 - done));
   return `<div class="thisov" style="--n:${n}">${to.map(chipH).join('')}${'<span class="chip slot"></span>'.repeat(n - to.length)}</div>`;
 }
@@ -437,7 +457,7 @@ function livePanel(m, T) {
   return `<section class="panel livep nopdf">
     ${st || ns ? `<table><thead><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody>${row(st, true)}${row(ns, false)}</tbody></table>` : ''}
     ${bw ? `<table><thead><tr><th>Bowling</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead><tbody><tr><td class="nm">${esc(bw.name)}</td><td>${oversStr(bw.balls)}</td><td>${bw.maidens}</td><td>${bw.runs}</td><td class="r">${bw.wkts}</td><td>${rate(bw.runs, bw.balls)}</td></tr></tbody></table>` : ''}
-    ${thisOverHTML(inn)}
+    ${thisOverHTML(inn, m.current)}
     <div class="lnums">${nums.join('')}</div></section>`;
 }
 // Over by over: a card per over (bowler, balls, runs off it, score after), newest on the right; swipe back.
@@ -452,10 +472,11 @@ function overStrip(m, T) {
       return `<div class="oc lite ${now ? 'now' : ''}"><div class="oh">Over ${p.o}<span class="bw"></span>${now ? '<i title="this over"></i>' : ''}</div>
         <div class="chips">${'<span class="chip wkt">W</span>'.repeat(p.w)}</div>
         <div class="of"><b>${p.runs}</b>run${p.runs === 1 ? '' : 's'}${p.w ? ` · ${p.w} wkt${p.w > 1 ? 's' : ''}` : ''}<span>${r}-${w}</span></div></div>`; }).join('');
-    return `<section class="panel ostrip nopdf"><h3>Over by over · ${esc(T[ci.bat].short || T[ci.bat].name)}</h3><div class="oscroll">${cards}</div></section>`;
+    return `<section class="panel ostrip nopdf"><h3>Over by over</h3><div class="oscroll">${cards}</div></section>`;
   }
   const overs = [];
-  for (const b of list(inn.log)) { const o = parseInt(b.o, 10) || 0; let g = overs[overs.length - 1]; if (!g || g.o !== o) overs.push(g = { o, balls: [] }); g.balls.push(b); }
+  const ii = m.innings.indexOf(inn);
+  list(inn.log).forEach((b, li) => { const o = parseInt(b.o, 10) || 0; let g = overs[overs.length - 1]; if (!g || g.o !== o) overs.push(g = { o, balls: [] }); g.balls.push({ ...b, _ref: `${ii}:${li}` }); });
   const open = inn === m.inn && m.status === 'live' && inn.legal % 6 !== 0;
   const card = (g, i) => {
     const runs = g.balls.reduce((a, b) => a + (+b.r || 0), 0), w = g.balls.filter(b => b.w).length, last = g.balls[g.balls.length - 1];
@@ -465,7 +486,7 @@ function overStrip(m, T) {
       <div class="chips">${g.balls.map(chipH).join('')}</div>
       <div class="of"><b>${runs}</b>run${runs === 1 ? '' : 's'}${w ? ` · ${w} wkt${w > 1 ? 's' : ''}` : ''}<span>${esc(last.s || '')}</span></div></div>`;
   };
-  return `<section class="panel ostrip nopdf"><h3>Over by over · ${esc(T[inn.bat].short || T[inn.bat].name)}</h3><div class="oscroll">${overs.map(card).join('')}</div></section>`;
+  return `<section class="panel ostrip nopdf"><h3>Over by over</h3><div class="oscroll">${overs.map(card).join('')}</div></section>`;
 }
 // The over strip follows the newest over unless someone has swiped back through it (until they swipe to the end again).
 let stripBack = false;
@@ -548,6 +569,72 @@ document.addEventListener('click', e => {
   if (a && a.dataset.act === 'pdf') return savePDF(a);
   if (a && a.dataset.act === 'share') return shareLink();
 });
+
+/* ── tap a ball: the game as it stood after that delivery (worked out from the ball log) ── */
+function ballWhat(d) {
+  const t = String(d.t || ''), n = parseInt(t, 10) || 0;
+  if (d.k === 'wkt') return 'WICKET';
+  if (d.k === 'four') return 'FOUR'; if (d.k === 'six') return 'SIX';
+  if (d.k === 'dot') return 'Dot ball';
+  if (d.k === 'run') return `${d.r} run${+d.r === 1 ? '' : 's'}`;
+  if (/wd/.test(t)) return n > 1 ? `Wide (${n})` : 'Wide';
+  if (/^nb\+(\d+)(lb|b)$/.test(t)) { const x = t.match(/^nb\+(\d+)(lb|b)$/); return `No ball + ${x[1]} ${x[2] === 'lb' ? 'leg bye' : 'bye'}${+x[1] === 1 ? '' : 's'}`; }
+  if (/nb/.test(t)) return n ? `No ball + ${n}` : 'No ball';
+  if (/lb$/.test(t)) return `${n} leg bye${n === 1 ? '' : 's'}`;
+  if (/b$/.test(t)) return `${n} bye${n === 1 ? '' : 's'}`;
+  return t || 'Ball';
+}
+// How someone got out, from the scorecard (clearer than PlayHQ's commentary wording), with their final score.
+function outText(inn, d) {
+  if (!d || !d.w) return '';
+  const names = list(inn.batters).map(b => b.name).sort((a, b) => b.length - a.length), nm = names.find(n => String(d.w).startsWith(n));
+  const b = nm && list(inn.batters).find(x => x.name === nm);
+  if (!b || b.status !== 'out') return d.w;
+  return `${b.name} ${[b.how, b.bow].filter(Boolean).join(' ') || 'out'} · ${b.runs} (${b.balls})`;
+}
+const isLegal = d => !/wd|nb/.test(String(d.t || ''));
+const batRuns = d => ['run', 'four', 'six'].includes(d.k) ? (+d.r || 0) : d.k === 'extra' && /^\d+nb$/.test(String(d.t)) ? parseInt(d.t, 10) : 0;
+function openBall(ref) {
+  if (!lastData) return;
+  const [ii, li] = String(ref).split(':').map(Number);
+  const setup = lastData.setup, m = fromState(setup, lastData.state), T = setup.teams, inn = m.innings[ii];
+  const L = list(inn && inn.log), d = L[li]; if (!d) return;
+  const upto = L.slice(0, li + 1), bat = {}, outs = new Set();
+  const names = inn.batters.map(b => b.name).sort((a, b) => b.length - a.length);
+  const victim = w => names.find(n => String(w).startsWith(n)) || '';
+  for (const x of upto) {
+    const f = x.f || '?'; bat[f] = bat[f] || { r: 0, b: 0 };
+    bat[f].r += batRuns(x); if (!/wd/.test(String(x.t))) bat[f].b++;
+    if (x.w) outs.add(victim(x.w));
+  }
+  // who was in: this batter, and the most recent other batter still not out
+  let partner = '';
+  for (let k = li; k >= 0 && !partner; k--) { const f = L[k].f; if (f && f !== d.f && !outs.has(f)) partner = f; }
+  const gone = d.w ? victim(d.w) : '';
+  const row = (n, facing) => { const v = bat[n] || { r: 0, b: 0 }, out = n === gone;
+    return `<div class="brow ${out ? 'out' : ''}"><span class="n">${esc(n)}${facing ? ' <i>*</i>' : ''}${out ? ' · out' : ''}</span><span class="v">${v.r}<small>(${v.b})</small></span></div>`; };
+  // bowler's figures to this ball
+  const mine = upto.filter(x => x.b === d.b), legal = mine.filter(isLegal).length;
+  const conceded = mine.reduce((a, x) => a + (/^\d+(lb|b)$/.test(String(x.t)) || /^nb\+\d+(lb|b)$/.test(String(x.t)) ? (/^nb/.test(String(x.t)) ? 1 : 0) : (+x.r || 0)), 0);
+  const wk = mine.filter(x => x.w && !/run out/i.test(x.w)).length;
+  // the over up to this ball
+  const ov = parseInt(d.o, 10) || 0, overBalls = L.map((x, k) => ({ ...x, k2: k })).filter(x => (parseInt(x.o, 10) || 0) === ov && x.k2 <= li);
+  const legalSoFar = upto.filter(isLegal).length, [runsNow, wktsNow] = String(d.s || '0-0').split('-').map(Number);
+  const nums = [lnum('Score', `${runsNow}/${wktsNow}`), lnum('Overs', oversStr(legalSoFar))];
+  if (ii === 1) { const target = m.innings[0].runs + 1, need = target - runsNow, left = m.overs * 6 - legalSoFar;
+    nums.push(need > 0 ? lnum('Needed', `${need} <small>off ${left}</small>`) : lnum('Result', 'Won')); }
+  else nums.push(lnum('Run rate', rate(runsNow, legalSoFar)));
+  const el = document.createElement('div'); el.className = 'asheet bsheet';
+  el.innerHTML = `<div class="abox"><button class="ax" data-aclose="1" aria-label="Close">✕</button>
+    <div class="bhd">${chipH(d)}<div><b>${esc(ballWhat(d))}</b><small>${esc(d.o)} · ${esc(d.b || '?')} to ${esc(d.f || '?')} · ${esc(T[inn.bat].short || T[inn.bat].name)}</small></div></div>
+    ${d.w ? `<div class="bout">OUT · ${esc(outText(inn, d))}</div>` : ''}
+    <div class="bnums">${nums.join('')}</div>
+    <div class="bsec">At the crease</div>${row(d.f, true)}${partner ? row(partner, false) : ''}
+    <div class="bsec">Bowler</div><div class="brow"><span class="n">${esc(d.b || '?')}</span><span class="v">${wk}-${conceded}<small>(${oversStr(legal)})</small></span></div>
+    <div class="bsec">Over ${ov + 1} so far</div><div class="bover">${overBalls.map(x => `<span class="chip ${esc(x.k || '')} ${x.k2 === li ? 'me' : ''}">${esc(x.t || '')}</span>`).join('')}</div></div>`;
+  document.body.appendChild(el);
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ball]'); if (b && !e.target.closest('.asheet')) openBall(b.dataset.ball); });
 
 /* ── big moments: what's new since the last update → pop-ups and sounds ── */
 let prevSnap = null;
@@ -679,14 +766,14 @@ function bbbPanel(m, T) {
   if (!inns.length) return '';
   const sel = inns.find(x => x.i === bbbInn) || inns[inns.length - 1];
   const overs = [];
-  for (const b of list(sel.inn.log)) { const o = parseInt(b.o, 10) || 0; let g = overs[overs.length - 1]; if (!g || g.o !== o) overs.push(g = { o, balls: [] }); g.balls.push(b); }
+  list(sel.inn.log).forEach((b, li) => { const o = parseInt(b.o, 10) || 0; let g = overs[overs.length - 1]; if (!g || g.o !== o) overs.push(g = { o, balls: [] }); g.balls.push({ ...b, _ref: `${sel.i}:${li}` }); });
   overs.reverse();
   const shown = bbbAll.has(sel.i) ? overs : overs.slice(0, LIVE ? 4 : 6);
   const tabs = inns.length > 1 ? `<div class="tabs">${inns.map(x => `<button data-bbb="${x.i}" class="${x === sel ? 'on' : ''}">${esc(T[x.inn.bat].name)}</button>`).join('')}</div>` : '';
   const ovHTML = g => {
     const runs = g.balls.reduce((a, b) => a + (+b.r || 0), 0), last = g.balls[g.balls.length - 1], who = [...new Set(g.balls.map(b => b.b).filter(Boolean))];
     return `<div class="ov"><div class="ovh"><b>Over ${g.o + 1}</b><span>${esc(who.join(', '))} · ${runs} run${runs === 1 ? '' : 's'} · ${esc(last.s || '')}</span><span class="chips">${g.balls.map(chipH).join('')}</span></div>
-      ${g.balls.slice().reverse().map(b => `<div class="ball ${b.w ? 'w' : ''}"><span class="o">${esc(b.o)}</span><span>${esc(b.b || '?')} to ${esc(b.f || '?')}${b.w ? `<span class="wt">OUT · ${esc(b.w)}</span>` : ''}</span>${chipH(b)}<span class="s">${esc(b.s || '')}</span></div>`).join('')}</div>`;
+      ${g.balls.slice().reverse().map(b => `<div class="ball ${b.w ? 'w' : ''} tap" data-ball="${b._ref}"><span class="o">${esc(b.o)}</span><span>${esc(b.b || '?')} to ${esc(b.f || '?')}${b.w ? `<span class="wt">OUT · ${esc(outText(sel.inn, b))}</span>` : ''}</span>${chipH(b)}<span class="s">${esc(b.s || '')}</span></div>`).join('')}</div>`;
   };
   return `<section class="panel bbb nopdf"><h3>Ball by ball${inns.length === 1 ? ' · ' + esc(T[sel.inn.bat].name) : ''}</h3>${tabs}${shown.map(ovHTML).join('')}
     ${overs.length > shown.length ? `<button class="more" data-bbball="${sel.i}">Show all ${overs.length} overs</button>` : ''}</section>`;
