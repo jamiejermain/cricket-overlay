@@ -502,7 +502,10 @@ function openAlerts() {
   const st = alertState(), prefs = (st && st.prefs) || {};
   let body;
   if (ios && !home) body = `<p class="m">On iPhone, alerts come through the Home Screen app:</p>
-    <ol><li>Tap <b>Share</b> (the square with the arrow) in Safari</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b></li><li>Open <b>Live Cricket</b> from your Home Screen and tap 🔔 there</li></ol>`;
+    <ol><li>Tap <b>Safari's own Share button</b> in the toolbar at the bottom of the screen (tap the address bar first if the toolbar is hidden) – not the share icon on this page</li>
+      <li>Scroll down the list and tap <b>Add to Home Screen</b>, then <b>Add</b>. Not there? Tap <b>Edit Actions</b> at the bottom of the list to add it.</li>
+      <li>Open <b>Live Cricket</b> from your Home Screen and tap 🔔 there</li></ol>
+    <p class="m small">Opened from WhatsApp, Messages or Facebook? Open the link in Safari first (⋯ or the compass button → Open in Safari).</p>`;
   else if (!can) body = `<p class="m">This browser can't show alerts. On iPhone use Safari and add this page to your Home Screen; on Android use Chrome.</p>`;
   else body = `<p class="m">A notification on your lock screen when something happens:</p>
     ${ATYPES.map(([k, l]) => `<label class="ck"><input type="checkbox" data-apref="${k}" ${prefs[k] === false ? '' : 'checked'}> ${l}</label>`).join('')}
