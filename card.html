@@ -53,6 +53,45 @@
   .stat .n { font-weight:600; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .stat .t { font-size:11.5px; color:var(--muted); }
 
+  /* live match centre (?ch=…): live panel and ball by ball – on screen only, not in the PDF */
+  body.pdf .nopdf { display:none !important; }
+  .livep { border:2px solid rgba(229,56,59,.25); }
+  .livep h3, .bbb h3 { display:flex; align-items:center; gap:8px; }
+  .ldot { width:9px; height:9px; border-radius:50%; background:#e5383b; animation:lpulse 1.6s infinite; }
+  @keyframes lpulse { 0% { box-shadow:0 0 0 0 rgba(229,56,59,.55); } 70% { box-shadow:0 0 0 9px rgba(229,56,59,0); } 100% { box-shadow:0 0 0 0 rgba(229,56,59,0); } }
+  .lnums { display:grid; grid-template-columns:repeat(auto-fit,minmax(108px,1fr)); gap:8px; padding:12px 16px 6px; }
+  .lnum { background:var(--soft); border-radius:12px; padding:8px 10px; min-width:0; }
+  .lnum span { display:block; font-size:10px; letter-spacing:1.1px; text-transform:uppercase; color:var(--muted); font-weight:700; }
+  .lnum b { display:block; font:800 22px/1.15 var(--num); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lnum b small { font:600 14px var(--num); color:var(--muted); }
+  .chips { display:inline-flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .chip { min-width:28px; height:28px; padding:0 6px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center;
+    font:800 15px var(--num); background:#fff; color:var(--ink); border:1.5px solid #cfd5e6; }
+  .chip.dot { background:#2b3159; color:#aab2d8; border-color:#2b3159; }
+  .chip.four { background:#1e88e5; color:#fff; border-color:#1e88e5; }
+  .chip.six { background:#ff9800; color:#10142e; border-color:#ff9800; }
+  .chip.wkt { background:#e53935; color:#fff; border-color:#e53935; }
+  .chip.extra { background:#ffe7a3; color:#6d4c00; border-color:#f3c64a; font-size:13px; }
+  .thisov { display:flex; gap:10px; align-items:center; padding:10px 16px 14px; font-size:12px; color:var(--muted); }
+  .bbb .tabs { display:flex; gap:6px; padding:12px 16px 6px; flex-wrap:wrap; }
+  .bbb .tabs button { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font-weight:600; font-size:12.5px; cursor:pointer; }
+  .bbb .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .ov { border-top:1px solid var(--line); margin-top:8px; }
+  .ovh { display:flex; align-items:center; gap:10px; padding:10px 16px; background:var(--soft); font-size:12.5px; color:var(--muted); flex-wrap:wrap; }
+  .ovh b { font:800 17px var(--num); color:var(--ink); }
+  .ovh .chips { margin-left:auto; }
+  .ball { display:grid; grid-template-columns:40px 1fr auto 58px; gap:10px; align-items:center; padding:7px 16px; font-size:13px; border-top:1px solid #f0f2f8; }
+  .ball .o { font:700 14px var(--num); color:var(--muted); }
+  .ball .s { text-align:right; font:700 14px var(--num); color:var(--muted); }
+  .ball.w { background:#fff3f3; }
+  .ball .wt { display:block; font-size:12px; color:#c62828; font-weight:600; }
+  .more { display:block; width:100%; border:0; border-top:1px solid var(--line); background:#fff; padding:13px; font-weight:700; color:#1e6fe5; cursor:pointer; }
+  .istats { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; padding:6px 16px 14px; }
+  .istats .lnum b { font-size:19px; }
+  .coming { text-align:center; padding:30px 20px; }
+  .xi { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .xi ol { margin:0; padding:12px 16px 14px 36px; font-size:13px; }
+  @media (max-width:640px) { .ball { grid-template-columns:34px 1fr auto 50px; gap:8px; padding:7px 12px; } .ovh .chips { margin-left:0; } .xi { grid-template-columns:1fr; } }
   .panel { background:var(--card); border-radius:18px; box-shadow:0 1px 2px rgba(16,20,46,.05); margin-bottom:14px; overflow:hidden; }
   .panel h3 { margin:0; font-size:11px; letter-spacing:1.4px; text-transform:uppercase; color:var(--muted); padding:14px 16px 0; }
   .charts { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -122,6 +161,7 @@
   .busy { opacity:.6; pointer-events:none; }
   @page { size:A4; margin:10mm; }
   @media print {
+    .nopdf { display:none !important; }
     html, body { background:#fff; font-size:11.5px; }
     .tools { display:none; }
     main { max-width:none; padding:0; }
@@ -147,10 +187,10 @@
 <div class="tools"><button class="pri" id="pdf">Save as PDF</button><button id="share">Share link</button></div>
 <main id="app"><p class="loading">Loading scorecard…</p></main>
 <script src="backend.js"></script>
-<script src="engine.js"></script>
-<script src="sync.js"></script>
+<script src="engine.js?v=log1"></script>
+<script src="sync.js?v=4f84c73"></script>
 <script>
-const { fromState, replay, toState, oversStr, list, ordinal } = window.CricketEngine;
+const { fromState, replay, toState, oversStr, list, ordinal, surname } = window.CricketEngine;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const b64dec = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
@@ -262,11 +302,86 @@ function inningsHTML(m, inn, idx, T) {
     <div class="lines">${dnb.length ? `<p><b>Did not bat:</b> ${dnb.join(', ')}</p>` : ''}${fow ? `<p><b>Fall of wickets:</b> ${fow}</p>` : ''}</div>
     <div class="sub">Bowling · ${esc(T[inn.bowl].name)}</div>
     <table><thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th><th class="hide-sm">Wd</th><th class="hide-sm">Nb</th></tr></thead><tbody>${bowl}</tbody></table>
+    ${inningsStats(m, inn)}
     ${ps.length ? `<div class="sub">Partnerships</div><div class="ps">${ps.map(p => `<div class="p"><span class="w">${ordinal(p.w)} wkt</span><span class="bar"><i style="width:${pct(p.runs, maxP)}%"></i></span><span class="v">${p.runs}${p.done ? '' : '*'} (${p.balls})</span></div>`).join('')}</div>` : ''}
   </section>`;
 }
 
+/* ── live match centre ── */
+let LIVE = null, lastData = null, bbbInn = null;
+const bbbAll = new Set();
+const ago = t => { const x = Math.round((Date.now() - t) / 1000); return x < 60 ? 'just now' : x < 3600 ? `${Math.round(x / 60)} min ago` : `${Math.round(x / 3600)} h ago`; };
+const chipH = c => `<span class="chip ${esc(c.k || '')}">${esc(c.t || '')}</span>`;
+const lnum = (k, v) => `<div class="lnum"><span>${k}</span><b>${v}</b></div>`;
+function livePanel(m, T) {
+  if (m.status === 'complete') return '';
+  const inn = m.inn, upd = LIVE ? ` · updated <span class="ago" data-at="${LIVE.at}">${ago(LIVE.at)}</span>` : '';
+  if (m.status === 'break') return `<section class="panel livep nopdf"><h3><span class="ldot"></span>Innings break${upd}</h3>
+    <div class="lnums">${lnum('Target', m.target)}${lnum('Req. rate', (m.target / m.overs).toFixed(2))}${lnum('Overs', m.overs)}</div></section>`;
+  const st = inn.batters[inn.striker], ns = inn.batters[inn.nonStriker], bw = inn.bowlers[inn.bowler];
+  const row = (b, on) => b && b.status === 'batting' ? `<tr><td class="nm">${esc(b.name)}${on ? ' <span class="no">*</span>' : ''}</td><td class="r">${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td>${sr(b.runs, b.balls)}</td></tr>` : '';
+  const cur = partnerships(inn).find(p => !p.done), lw = inn.fow[inn.fow.length - 1];
+  const nums = [lnum('Run rate', rate(inn.runs, inn.legal))];
+  if (m.current === 1) {
+    const need = m.target - inn.runs, balls = m.overs * 6 - inn.legal;
+    nums.unshift(lnum('Need', `${need} <small>off ${balls}</small>`)); nums.push(lnum('Req. rate', (need / Math.max(1, balls) * 6).toFixed(2)));
+  } else if (inn.legal >= 30) nums.push(lnum('Projected', `${Math.round(inn.runs / inn.legal * m.overs * 6)} <small>at this rate</small>`));
+  if (cur) nums.push(lnum('Partnership', `${cur.runs} <small>(${cur.balls})</small>`));
+  if (lw) nums.push(lnum('Last wicket', `${esc(surname(lw.name))} <small>${lw.r}-${lw.w}</small>`));
+  return `<section class="panel livep nopdf"><h3><span class="ldot"></span>Live${upd}</h3>
+    <div class="lnums">${nums.join('')}</div>
+    ${st || ns ? `<table><thead><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody>${row(st, true)}${row(ns, false)}</tbody></table>` : ''}
+    ${bw ? `<table><thead><tr><th>Bowling</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead><tbody><tr><td class="nm">${esc(bw.name)}</td><td>${oversStr(bw.balls)}</td><td>${bw.maidens}</td><td>${bw.runs}</td><td class="r">${bw.wkts}</td><td>${rate(bw.runs, bw.balls)}</td></tr></tbody></table>` : ''}
+    <div class="thisov"><span>This over</span><span class="chips">${list(inn.thisOver).map(chipH).join('') || 'no balls yet'}</span></div></section>`;
+}
+// Ball by ball, newest over first; the last 6 overs until "Show all".
+function bbbPanel(m, T) {
+  const inns = m.innings.map((inn, i) => ({ inn, i })).filter(x => list(x.inn.log).length);
+  if (!inns.length) return '';
+  const sel = inns.find(x => x.i === bbbInn) || inns[inns.length - 1];
+  const overs = [];
+  for (const b of list(sel.inn.log)) { const o = parseInt(b.o, 10) || 0; let g = overs[overs.length - 1]; if (!g || g.o !== o) overs.push(g = { o, balls: [] }); g.balls.push(b); }
+  overs.reverse();
+  const shown = bbbAll.has(sel.i) ? overs : overs.slice(0, 6);
+  const tabs = inns.length > 1 ? `<div class="tabs">${inns.map(x => `<button data-bbb="${x.i}" class="${x === sel ? 'on' : ''}">${esc(T[x.inn.bat].name)}</button>`).join('')}</div>` : '';
+  const ovHTML = g => {
+    const runs = g.balls.reduce((a, b) => a + (+b.r || 0), 0), last = g.balls[g.balls.length - 1], who = [...new Set(g.balls.map(b => b.b).filter(Boolean))];
+    return `<div class="ov"><div class="ovh"><b>Over ${g.o + 1}</b><span>${esc(who.join(', '))} · ${runs} run${runs === 1 ? '' : 's'} · ${esc(last.s || '')}</span><span class="chips">${g.balls.map(chipH).join('')}</span></div>
+      ${g.balls.slice().reverse().map(b => `<div class="ball ${b.w ? 'w' : ''}"><span class="o">${esc(b.o)}</span><span>${esc(b.b || '?')} to ${esc(b.f || '?')}${b.w ? `<span class="wt">OUT · ${esc(b.w)}</span>` : ''}</span>${chipH(b)}<span class="s">${esc(b.s || '')}</span></div>`).join('')}</div>`;
+  };
+  return `<section class="panel bbb nopdf"><h3>Ball by ball${inns.length === 1 ? ' · ' + esc(T[sel.inn.bat].name) : ''}</h3>${tabs}${shown.map(ovHTML).join('')}
+    ${overs.length > shown.length ? `<button class="more" data-bbball="${sel.i}">Show all ${overs.length} overs</button>` : ''}</section>`;
+}
+// Extra numbers for each innings: boundaries, dot balls, best over, and the innings in phases.
+function inningsStats(m, inn) {
+  if (!inn.legal) return '';
+  const po = perOver(inn), best = po.slice().sort((a, b) => b.runs - a.runs)[0], L = list(inn.log);
+  const fours = inn.batters.reduce((a, b) => a + b.fours, 0), sixes = inn.batters.reduce((a, b) => a + b.sixes, 0), bRuns = fours * 4 + sixes * 6;
+  const dots = L.filter(b => b.k === 'dot').length;
+  const O = m.overs, cut = O <= 20 ? [6, O - 4] : [10, O - 10];
+  const ph = [[1, cut[0]], [cut[0] + 1, cut[1]], [cut[1] + 1, O]].filter(([a, b]) => b >= a);
+  const phase = ([a, b]) => { const os = po.filter(x => x.o >= a && x.o <= b); if (!os.length) return ''; const r = os.reduce((x, y) => x + y.runs, 0), w = os.reduce((x, y) => x + y.w, 0);
+    return lnum(`Overs ${a}–${b}`, `${r}/${w}`); };
+  return `<div class="sub">Innings stats</div><div class="istats">
+    ${lnum('Boundaries', `${fours}<small>×4</small> ${sixes}<small>×6</small>`)}
+    ${lnum('Boundary runs', `${bRuns} <small>(${Math.round(bRuns / Math.max(1, inn.runs) * 100)}%)</small>`)}
+    ${L.length ? lnum('Dot balls', `${dots} <small>(${Math.round(dots / Math.max(1, inn.legal) * 100)}%)</small>`) : ''}
+    ${best ? lnum('Best over', `${best.runs} <small>(over ${best.o})</small>`) : ''}
+    ${ph.map(phase).join('')}</div>`;
+}
+function renderPre(p) {
+  const T = p.teams || {}, h = T.home || {}, a = T.away || {}, L = p.lineups || {};
+  document.title = `${h.name} v ${a.name} – Coming up`;
+  const xi = k => Array.isArray(L[k]) && L[k].length ? `<section class="panel"><h3>${esc(T[k].name)}</h3><ol>${L[k].map(n => `<li>${esc(n)}</li>`).join('')}</ol></section>` : '';
+  $('#app').innerHTML = `<section class="hero"><div class="meta">${esc([p.info && p.info.comp, p.info && p.info.venue].filter(Boolean).join(' · '))}</div>
+    <div class="vs"><div class="side"><span class="logo">${logo(h)}</span><span class="tname">${esc(h.name)}</span></div><span class="mid">V</span>
+    <div class="side"><span class="logo">${logo(a)}</span><span class="tname">${esc(a.name)}</span></div></div>
+    <div class="result">Coming up – live scoring starts at the first ball</div>${p.toss ? `<div class="toss">${esc(p.toss)}</div>` : ''}</section>
+    <div class="xi" style="margin-top:14px">${xi('home')}${xi('away')}</div>`;
+}
+
 function render(data) {
+  lastData = data;
   const setup = data.setup, m = fromState(setup, data.state), T = setup.teams, mt = setup.match || {};
   if (m.status === 'complete' && !m.result) m.computeResult();
   for (const k of ['home', 'away']) { T[k].primary = T[k].primary || (k === 'home' ? '#1e6fe5' : '#f47b20'); }
@@ -276,7 +391,7 @@ function render(data) {
     return `<span class="tscore">${i.runs}${ao ? '' : '/' + i.wkts}<small>(${oversStr(i.legal)})</small></span>`; };
   const side = k => `<div class="side"><span class="logo">${logo(T[k])}</span><span class="tname">${esc(T[k].name)}</span>${scoreOf(k)}</div>`;
   const status = m.status === 'complete' ? m.result : m.status === 'break' ? `Innings break · ${T[second].name} need ${m.target}` :
-    m.current === 1 ? `${T[m.inn.bat].name} need ${m.target - m.inn.runs} from ${m.overs * 6 - m.inn.legal} balls` : 'Match in progress';
+    m.current === 1 ? `${T[m.inn.bat].name} need ${m.target - m.inn.runs} from ${m.overs * 6 - m.inn.legal} balls` : m.inn.legal ? `${T[m.inn.bat].name} batting · 1st innings` : 'Match in progress';
   const dt = mt.date ? new Date(mt.date) : null;
   const when = dt && !isNaN(dt) ? dt.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const meta = [mt.comp || mt.title, mt.venue || mt.ground, when, `${m.overs} overs`].filter(Boolean).map(esc).join(' · ');
@@ -298,7 +413,8 @@ function render(data) {
   ].join('');
 
   const legend = m.innings.map(i => `<span><i style="background:${esc(T[i.bat].primary)}"></i>${esc(T[i.bat].name)}</span>`).join('');
-  document.title = `${T.home.name} v ${T.away.name} – Scorecard`;
+  document.title = `${LIVE && m.status !== 'complete' ? 'LIVE: ' : ''}${T.home.name} v ${T.away.name} – Scorecard`;
+  const liveNow = m.status !== 'complete' && (LIVE || m.inn.legal > 0);
   document.documentElement.style.setProperty('--a', T[first].primary);
   document.documentElement.style.setProperty('--b', T[second].primary);
   document.documentElement.style.setProperty('--a2', shade(T[first].primary, .55));
@@ -308,12 +424,15 @@ function render(data) {
     <section class="hero"><div class="meta">${meta}</div>
       <div class="vs">${side(first)}<span class="mid">V</span>${side(second)}</div>
       <div class="result">${esc(status)}</div>${mt.toss ? `<div class="toss">${esc(mt.toss)}</div>` : ''}</section>
+    ${liveNow ? livePanel(m, T) : ''}
     <div class="hl">${hl}</div>
     <div class="charts">
       <section class="panel"><h3>Score worm</h3>${wormSVG(m, T)}<div class="legend">${legend}<span>○ wicket</span></div></section>
       <section class="panel"><h3>Runs per over</h3>${manhattanSVG(m, T)}<div class="legend">${legend}<span><i style="background:#e5383b;border-radius:50%"></i>wicket</span></div></section>
     </div></div>
+    ${liveNow ? bbbPanel(m, T) : ''}
     ${m.innings.map((inn, i) => inningsHTML(m, inn, i, T)).join('')}
+    ${liveNow ? '' : bbbPanel(m, T)}
     <footer>${esc(T.home.name)} v ${esc(T.away.name)}${when ? ' · ' + esc(when) : ''}</footer>`;
 }
 
@@ -366,7 +485,24 @@ $('#share').onclick = async () => {
   try { await navigator.clipboard.writeText(url); $('#share').textContent = 'Link copied ✓'; setTimeout(() => ($('#share').textContent = 'Share link'), 1800); }
   catch (e) { window.prompt('Copy this link', url); }
 };
-loadMatch().then(d => { if (d) render(d); else $('#app').innerHTML = '<p class="loading">No scorecard in this link.</p>'; })
+// Ball-by-ball tabs and "Show all overs".
+$('#app').addEventListener('click', e => {
+  const b = e.target.closest('[data-bbb],[data-bbball]'); if (!b || !lastData) return;
+  if (b.dataset.bbb != null) bbbInn = +b.dataset.bbb; else bbbAll.add(+b.dataset.bbball);
+  render(lastData);
+});
+setInterval(() => document.querySelectorAll('.ago').forEach(el => { el.textContent = ago(+el.dataset.at); }), 20000);
+const CH = new URLSearchParams(location.search).get('ch');
+if (CH && !/[#&]d=/.test(location.hash)) {
+  // Live match centre: follows the game on this channel (no scorer key – it's what the stream shows).
+  const sy = new CricketSync({ ch: CH }); sy.interval = 5000;
+  sy.listen('live', l => {
+    if (document.body.classList.contains('pdf')) return;   // don't redraw while a PDF is being made
+    if (l && l.setup && l.tick && l.tick.state) { LIVE = { at: l.tick.at || Date.now() }; render({ setup: JSON.parse(JSON.stringify(l.setup)), state: l.tick.state }); }
+    else if (l && l.pre) renderPre(l.pre);
+    else $('#app').innerHTML = '<p class="loading">No game on right now – this page updates by itself when one starts.</p>';
+  });
+} else loadMatch().then(d => { if (d) render(d); else $('#app').innerHTML = '<p class="loading">No scorecard in this link.</p>'; })
   .catch(e => { console.error(e); $('#app').innerHTML = '<p class="loading">Couldn\'t open this scorecard link. Ask for the link again.</p>'; });
 </script>
 </body>

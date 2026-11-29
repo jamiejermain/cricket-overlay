@@ -200,6 +200,18 @@
       } } catch (err) { pinn.pships = []; }   // never let partnerships stop the score
       const pships = pinn.pships;
 
+      // Ball by ball, as the scorer app logs it.
+      const log = [];
+      try {
+        let lc = 0, lw = 0;
+        for (const e of balls) {
+          lc += e.runs; if (e.wicket) lw++;
+          const lo = e.legal ? e.after - 1 : e.after, ob = e.wicket ? named(e.wicket.name) : null;
+          log.push({ o: `${Math.floor(lo / 6)}.${lo % 6 + 1}`, b: e.bowler, f: e.facer, t: e.chip ? e.chip.t : '', k: e.chip ? e.chip.k : '', r: e.runs, s: `${lc}-${lw}`,
+            ...(e.wicket ? { w: ob ? `${ob.name} ${[ob.how, ob.bow].filter(Boolean).join(' ')}`.trim() : `${e.wicket.name} ${e.wicket.how}`.trim() } : {}) });
+        }
+      } catch (err) { log.length = 0; }   // never let the log stop the score
+
       // Fall of wickets.
       const fowBall = {}; balls.filter(e => e.wicket).forEach(e => { fowBall[e.wicket.name.toLowerCase()] = e.after; });
       const fow = (fowOf[key] || []).slice().sort((a, b) => a.sequenceNo - b.sequenceNo).map(t => {
@@ -245,7 +257,7 @@
       return { bat, bowl, runs, wkts, legal,
         extras: { wd: st.EXTRA_WIDES || 0, nb: st.EXTRA_NO_BALLS || 0, b: st.EXTRA_BYES || 0, lb: st.EXTRA_LEG_BYES || 0 },
         batters, order, bowlers, striker, nonStriker, bowler, bowlHist: bowlers.map(b => b.name), thisOver,
-        needBowler: !!overDone, overStartRuns: 0, worm, fow, pships, complete, freeHit: freeHit && !complete,
+        needBowler: !!overDone, overStartRuns: 0, worm, fow, pships, log, complete, freeHit: freeHit && !complete,
         _lastBall: last ? last.id : null, _balls: balls.length };
     });
 
@@ -280,7 +292,7 @@
   }
   function emptyInnings(bat, teams) {
     return { bat, bowl: other(bat), runs: 0, wkts: 0, legal: 0, extras: { wd: 0, nb: 0, b: 0, lb: 0 }, batters: [], order: [], bowlers: [],
-      striker: -1, nonStriker: -1, bowler: -1, bowlHist: [], thisOver: [], needBowler: true, overStartRuns: 0, worm: [{ b: 0, r: 0 }], fow: [], pships: [], complete: false };
+      striker: -1, nonStriker: -1, bowler: -1, bowlHist: [], thisOver: [], needBowler: true, overStartRuns: 0, worm: [{ b: 0, r: 0 }], fow: [], pships: [], log: [], complete: false };
   }
 
   /* ── what changed since the last publish → the overlay's event ──

@@ -49,9 +49,9 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=ps1"></script>
+<script src="engine.js?v=log1"></script>
 <script src="sync.js"></script>
-<script src="phq.js?v=bw1"></script>
+<script src="phq.js?v=log1"></script>
 <script>
 /* ─────────────────────────────────────────────────────────────
    relay.html — follows a game on PlayHQ's live scoring and sends it
@@ -347,11 +347,15 @@ function render() {
 }
 /* Scorecard & links: today's full scorecard (card.html with the match packed into the link, so it keeps working
    after the next game) and the overlay link for PRISM. Neither includes the scorer key, so both are safe to share. */
+function liveLink() { return `${location.origin}${location.pathname.replace(/relay\.html$/, '')}card.html?ch=${settings.ch}`; }
 function overlayLink() { return `${location.origin}${location.pathname.replace(/relay\.html$/, '')}overlay.html?ch=${settings.ch}`; }
 function linksCard() {
   return `<section class="card"><h3>Scorecard &amp; links</h3>
     <div class="row"><button class="btn" data-act="card">Open scorecard</button><button class="btn ghost" data-act="copycard">Copy scorecard link</button></div>
     <p class="muted">The full scorecard as it stands right now, to share or save as a PDF. Copy it again at the end for the final card – each link keeps that game's scorecard for good.</p>
+    <label class="muted" style="display:block;margin-top:10px">Live match centre – for people who can't watch the stream</label>
+    <div class="row"><input type="text" readonly value="${esc(liveLink())}" style="flex:1;min-width:0"><button class="btn ghost" data-act="copylive">Copy</button></div>
+    <p class="muted">Updates by itself as the game goes: live score, ball by ball and the full card. It always shows the game on your stream.</p>
     <label class="muted" style="display:block;margin-top:10px">Overlay link for PRISM</label>
     <div class="row"><input type="text" readonly value="${esc(overlayLink())}" style="flex:1;min-width:0"><button class="btn ghost" data-act="copyov">Copy</button></div></section>`;
 }
@@ -473,6 +477,7 @@ document.addEventListener('click', e => {
     catch (x) { alert("That doesn't look like the scorer's \"Score on another device\" link."); }
   }
   if (a === 'copyov') { copyText(b, overlayLink()); return; }
+  if (a === 'copylive') { copyText(b, liveLink()); return; }
   if (a === 'copycard') { copyText(b, cardURL()); return; }
   if (a === 'card') {
     if (!lastState) { flash(b, 'No score yet'); return; }
