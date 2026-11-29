@@ -144,6 +144,11 @@
   .bover { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
   .bover .chip { min-width:24px; height:24px; border-radius:12px; font-size:12.5px; }
   .bover .chip.me { box-shadow:0 0 0 2px #fff, 0 0 0 4px #1e6fe5; }
+  .themes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .thm { display:flex; flex-direction:column; align-items:flex-start; gap:2px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); border-radius:14px; padding:10px; cursor:pointer; text-align:left; }
+  .thm.on { border-color:#1e6fe5; box-shadow:0 0 0 3px rgba(30,111,229,.15); }
+  .thm .sw { width:100%; height:44px; border-radius:9px; display:grid; place-items:center; font:800 20px var(--num); margin-bottom:6px; border:1px solid rgba(0,0,0,.08); }
+  .thm small { color:var(--muted); font-size:12px; }
   /* alerts panel */
   .asheet { position:fixed; inset:0; z-index:55; background:rgba(8,10,30,.55); display:flex; align-items:flex-end; justify-content:center; }
   .abox { position:relative; background:#fff; width:100%; max-width:460px; border-radius:20px 20px 0 0; padding:20px 20px 28px; }
@@ -306,6 +311,77 @@
     .ps { display:grid; grid-template-columns:1fr 1fr; column-gap:28px; padding-bottom:10px; }
     .p { margin:2px 0; }
   }
+
+  /* ═══ themes (?theme=night | clean | team) – on screen only; the PDF keeps the printed look ═══ */
+  /* A · Night: dark sports-app look, bright numbers, one lime accent for what's live */
+  body.t-night:not(.pdf) { --ink:#eef0ff; --muted:#8b93ba; --line:rgba(255,255,255,.08); --soft:#1b2240; --bg:#0a0d1c; --card:#121833; }
+  body.t-night:not(.pdf) { background:var(--bg); color:var(--ink); }
+  body.t-night:not(.pdf) .panel, body.t-night:not(.pdf) .stat { box-shadow:none; border:1px solid rgba(255,255,255,.06); }
+  body.t-night:not(.pdf) .livep { border-color:rgba(198,255,61,.35); }
+  body.t-night:not(.pdf) .lhead { background:linear-gradient(150deg, color-mix(in srgb, var(--tc) 55%, #0a0d1c), #0a0d1c 75%); border:1px solid rgba(255,255,255,.08); box-shadow:none; }
+  body.t-night:not(.pdf) .lbadge { color:#c6ff3d; background:rgba(198,255,61,.12); } body.t-night:not(.pdf) .ldot { background:#c6ff3d; }
+  body.t-night:not(.pdf) .lsit { background:rgba(198,255,61,.1); color:#e9ffb8; }
+  body.t-night:not(.pdf) .lnum b, body.t-night:not(.pdf) td.r { color:#fff; }
+  body.t-night:not(.pdf) .lnum:first-child b { color:#c6ff3d; }
+  body.t-night:not(.pdf) .chip:not(.four):not(.six):not(.wkt):not(.extra):not(.dot):not(.slot) { background:#1f2747; color:#dfe3ff; border-color:#2c3560; }
+  body.t-night:not(.pdf) .chip.dot { background:#2a3155; color:#8b93ba; border-color:#2a3155; }
+  body.t-night:not(.pdf) .chip.slot { background:transparent; border-color:#2c3560; }
+  body.t-night:not(.pdf) .chip.extra { background:#3d3415; color:#ffd666; border-color:#5a4a16; }
+  body.t-night:not(.pdf) .oc { background:#161d3b; }
+  body.t-night:not(.pdf) .oc.now { border-color:#c6ff3d; box-shadow:0 0 0 2px rgba(198,255,61,.15); }
+  body.t-night:not(.pdf) .oc .oh i { background:#c6ff3d; }
+  body.t-night:not(.pdf) .ball { border-top-color:rgba(255,255,255,.05); } body.t-night:not(.pdf) .ball.w { background:rgba(229,56,59,.12); }
+  body.t-night:not(.pdf) .more { background:transparent; color:#c6ff3d; }
+  body.t-night:not(.pdf) svg text { fill:#8b93ba; } body.t-night:not(.pdf) svg line { stroke:rgba(255,255,255,.08); }
+  body.t-night:not(.pdf) .abox { background:#121833; color:#eef0ff; } body.t-night:not(.pdf) .ax { background:#1f2747; color:#eef0ff; }
+  body.t-night:not(.pdf) tr.top td { background:rgba(198,255,61,.06); }
+
+  /* B · Clean: light and crisp, no outlines, big black numbers, the batting team's colour as the only accent */
+  body.t-clean:not(.pdf) { --ink:#0d0f14; --muted:#6e7382; --line:#eceef2; --soft:#f4f5f7; --bg:#f2f2f6; --card:#fff; }
+  body.t-clean:not(.pdf) { background:var(--bg); }
+  body.t-clean:not(.pdf) .panel, body.t-clean:not(.pdf) .stat { box-shadow:none; border:0; border-radius:20px; }
+  body.t-clean:not(.pdf) .stat { border-top:0; }
+  body.t-clean:not(.pdf) .stat .k::before { content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--c); margin-right:6px; vertical-align:0; }
+  body.t-clean:not(.pdf) .livep { border:0; }
+  body.t-clean:not(.pdf) .lhead { background:#fff; color:var(--ink); box-shadow:none; }
+  body.t-clean:not(.pdf) .lhead::before { width:100%; height:6px; bottom:auto; }
+  body.t-clean:not(.pdf) .lhead .ib { background:#f1f2f5; color:var(--ink); }
+  body.t-clean:not(.pdf) .lhead .ib.on { background:#22c55e; color:#fff; }
+  body.t-clean:not(.pdf) .lteam { color:var(--muted); font-size:17px; margin-top:14px; }
+  body.t-clean:not(.pdf) .lscore b { font-size:60px; color:var(--ink); }
+  body.t-clean:not(.pdf) .lscore span { color:var(--muted); }
+  body.t-clean:not(.pdf) .lsit { background:color-mix(in srgb, var(--tc) 12%, #fff); color:color-mix(in srgb, var(--tc) 70%, #000); }
+  body.t-clean:not(.pdf) .lother { border-top-color:var(--line); }
+  body.t-clean:not(.pdf) .lother .tm, body.t-clean:not(.pdf) .lother .yb { color:var(--muted); } body.t-clean:not(.pdf) .lother .sc { color:var(--ink); }
+  body.t-clean:not(.pdf) .lother .sc small { color:var(--muted); }
+  body.t-clean:not(.pdf) .lbadge { background:#fdecec; color:#d92d2d; } body.t-clean:not(.pdf) .lbadge small { color:var(--muted); }
+  body.t-clean:not(.pdf) .lnum { background:var(--soft); }
+  body.t-clean:not(.pdf) .lnum b { font-size:24px; }
+  body.t-clean:not(.pdf) .chip:not(.four):not(.six):not(.wkt):not(.extra):not(.dot):not(.slot) { background:#fff; border-color:#e2e4ea; }
+  body.t-clean:not(.pdf) .chip.dot { background:#eceef2; color:#9095a3; border-color:#eceef2; }
+  body.t-clean:not(.pdf) .chip.slot { border-color:#e2e4ea; background:transparent; }
+  body.t-clean:not(.pdf) .oc { border-color:#eceef2; background:#fafbfc; }
+  body.t-clean:not(.pdf) .oc.now { border-color:var(--ink); box-shadow:none; background:#fff; }
+  body.t-clean:not(.pdf) .oc .oh i { background:#d92d2d; }
+  body.t-clean:not(.pdf) th { color:#9095a3; }
+
+  /* C · Team: bold – the header in the batting team's colours, key numbers in the team colour */
+  body.t-team:not(.pdf) { --ink:#0f1222; --muted:#646b85; --line:#e6e8ef; --soft:color-mix(in srgb, var(--tc,#1e6fe5) 9%, #fff); --bg:color-mix(in srgb, var(--tc,#1e6fe5) 7%, #eef0f5); --card:#fff; }
+  body.t-team:not(.pdf) { background:var(--bg); }
+  body.t-team:not(.pdf) .panel, body.t-team:not(.pdf) .stat { box-shadow:0 2px 10px rgba(15,18,34,.06); }
+  body.t-team:not(.pdf) .livep { border:0; }
+  body.t-team:not(.pdf) .lhead { background:linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 55%, #05070f)); box-shadow:0 10px 26px color-mix(in srgb, var(--tc) 35%, transparent); }
+  body.t-team:not(.pdf) .lhead::before { display:none; }
+  body.t-team:not(.pdf) .lscore b { font-size:58px; }
+  body.t-team:not(.pdf) .lscore span, body.t-team:not(.pdf) .lteam { color:rgba(255,255,255,.88); }
+  body.t-team:not(.pdf) .lsit { background:rgba(0,0,0,.22); }
+  body.t-team:not(.pdf) .lbadge { background:rgba(0,0,0,.25); color:#fff; } body.t-team:not(.pdf) .lbadge .ldot { background:#ff4d4f; }
+  body.t-team:not(.pdf) .lother { border-top-color:rgba(255,255,255,.2); } body.t-team:not(.pdf) .lother .tm { color:rgba(255,255,255,.8); border-left-color:rgba(255,255,255,.6); }
+  body.t-team:not(.pdf) .lnum b { color:color-mix(in srgb, var(--tc) 85%, #000); }
+  body.t-team:not(.pdf) td.r { color:color-mix(in srgb, var(--tc) 85%, #000); }
+  body.t-team:not(.pdf) .oc.now { border-color:var(--tc); box-shadow:0 0 0 2px color-mix(in srgb, var(--tc) 20%, transparent); }
+  body.t-team:not(.pdf) .oc .oh i { background:var(--tc); }
+  body.t-team:not(.pdf) .panel h3 { color:color-mix(in srgb, var(--tc) 70%, #333); }
 </style>
 </head>
 <body>
@@ -502,8 +578,9 @@ const ICON_SH = '<svg viewBox="0 0 24 24"><path d="M12 15V3.5m0 0L7.8 7.7M12 3.5
 const liveCh = () => new URLSearchParams(location.search).get('ch');
 function alertState() { try { const a = JSON.parse(localStorage.getItem('cc.card.alerts') || 'null'); return a && a.ch === liveCh() ? a : null; } catch (e) { return null; } }
 const alertBtn = () => liveCh() ? `<button class="ib ${alertState() ? 'on' : ''}" data-alerts="1" aria-label="Match alerts" title="Match alerts">${ICON_BELL}</button>` : '';
+const ICON_THEME = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>';
 function headIcons(live) {
-  return `${live ? alertBtn() + sndBtn() : ''}<button class="ib" data-act="pdf" aria-label="Download PDF" title="Download PDF">${ICON_DL}</button><button class="ib" data-act="share" aria-label="Share" title="Share">${ICON_SH}</button>`;
+  return `<button class="ib" data-theme-pick="1" aria-label="Colours" title="Colours">${ICON_THEME}</button>${live ? alertBtn() + sndBtn() : ''}<button class="ib" data-act="pdf" aria-label="Download PDF" title="Download PDF">${ICON_DL}</button><button class="ib" data-act="share" aria-label="Share" title="Share">${ICON_SH}</button>`;
 }
 function toastMsg(t) { const el = document.createElement('div'); el.className = 'toastm'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 1900); }
 async function shareLink() {
@@ -568,6 +645,28 @@ document.addEventListener('click', e => {
   const a = t.closest('[data-act]');
   if (a && a.dataset.act === 'pdf') return savePDF(a);
   if (a && a.dataset.act === 'share') return shareLink();
+});
+
+/* ── colour themes: Classic (the printed look), Night, Clean, Team – remembered on this device ── */
+function currentTheme() { return THEMES.find(t => document.body.classList.contains('t-' + t)) || 'classic'; }
+function setTheme(t) {
+  THEMES.forEach(x => document.body.classList.remove('t-' + x));
+  if (THEMES.includes(t)) document.body.classList.add('t-' + t);
+  try { localStorage.setItem('cc.card.theme', t); } catch (e) {}
+  const u = new URL(location.href); if (u.searchParams.has('theme')) { u.searchParams.delete('theme'); history.replaceState(null, '', u); }
+  if (lastData) render(lastData);
+}
+function openThemes() {
+  const cur = currentTheme(), opts = [['classic', 'Classic', 'the scorecard look', '#eceff6', '#10142e'], ['night', 'Night', 'dark, easy on the eyes', '#0a0d1c', '#c6ff3d'],
+    ['clean', 'Clean', 'light and minimal', '#f2f2f6', '#0d0f14'], ['team', 'Team', "in the batting team's colours", getComputedStyle(document.body).getPropertyValue('--tc') || '#1e6fe5', '#fff']];
+  const el = document.createElement('div'); el.className = 'asheet';
+  el.innerHTML = `<div class="abox"><button class="ax" data-aclose="1" aria-label="Close">✕</button><h4>Colours</h4>
+    <div class="themes">${opts.map(([k, l, d, bg, fg]) => `<button class="thm ${k === cur ? 'on' : ''}" data-theme-set="${k}"><span class="sw" style="background:${bg};color:${fg}">Aa</span><b>${l}</b><small>${d}</small></button>`).join('')}</div></div>`;
+  document.body.appendChild(el);
+}
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('[data-theme-pick]')) return openThemes();
+  const b = e.target.closest && e.target.closest('[data-theme-set]'); if (b) { setTheme(b.dataset.themeSet); document.querySelector('.asheet')?.remove(); }
 });
 
 /* ── tap a ball: the game as it stood after that delivery (worked out from the ball log) ── */
@@ -844,6 +943,7 @@ function render(data) {
   // for the innings in play – then the stats that don't change. Making a PDF always uses the printed layout.
   const liveNow = !document.body.classList.contains('pdf') && m.status !== 'complete' && (LIVE || m.inn.legal > 0);
   document.body.classList.toggle('livemode', !!liveNow);
+  document.body.style.setProperty('--tc', T[m.inn.bat].primary || '#1e6fe5');
   document.documentElement.style.setProperty('--a', T[first].primary);
   document.documentElement.style.setProperty('--b', T[second].primary);
   document.documentElement.style.setProperty('--a2', shade(T[first].primary, .55));
@@ -924,6 +1024,9 @@ $('#app').addEventListener('click', e => {
   render(lastData);
 });
 setInterval(() => document.querySelectorAll('.ago').forEach(el => { el.textContent = ago(+el.dataset.at); }), 20000);
+const THEMES = ['night', 'clean', 'team'];
+(() => { let t = new URLSearchParams(location.search).get('theme'); try { if (t) localStorage.setItem('cc.card.theme', t); else t = localStorage.getItem('cc.card.theme'); } catch (e) {}
+  if (THEMES.includes(t)) document.body.classList.add('t-' + t); })();
 const CH = new URLSearchParams(location.search).get('ch');
 if (CH && !/[#&]d=/.test(location.hash)) {
   // Live match centre: follows the game on this channel (no scorer key – it's what the stream shows).
