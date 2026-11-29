@@ -25,11 +25,17 @@ if ! $AWS s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
 fi
 
 PARAMS=()
+# VAPID_KEYS_FILE=<json with publicKey/privateKey> infra/deploy.sh sets the alert keys (kept on later deploys)
+if [ -n "${VAPID_KEYS_FILE:-}" ]; then
+  PARAMS=(--parameter-overrides "VapidPublicKey=$(node -p "require('$VAPID_KEYS_FILE').publicKey")" "VapidPrivateKey=$(node -p "require('$VAPID_KEYS_FILE').privateKey")")
+fi
 if ! $AWS cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then
   # first deploy only: generate the PlayHQ webhook secret (kept on later deploys)
   PARAMS=(--parameter-overrides "PlayHQWebhookSecret=$(openssl rand -hex 24)")
 fi
 
+# The function's one dependency (web-push, for alerts) goes in the package
+(cd backend && npm install --omit=dev --no-audit --no-fund --silent)
 $AWS cloudformation package --template-file infra/template.yaml --s3-bucket "$BUCKET" \
   --output-template-file infra/.packaged.yaml >/dev/null
 $AWS cloudformation deploy --template-file infra/.packaged.yaml --stack-name "$STACK" \

@@ -11,6 +11,16 @@ Parameters:
     MinLength: 24
     Description: Secret part of the PlayHQ webhook URL (/playhq/<secret>)
 
+  VapidPublicKey:
+    Type: String
+    Default: ''
+    Description: Web push (alerts) public key
+  VapidPrivateKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Web push (alerts) private key
+
 Resources:
   Table:
     Type: AWS::DynamoDB::Table
@@ -57,11 +67,14 @@ Resources:
       Handler: index.handler
       CodeUri: ../backend/
       MemorySize: 256
-      Timeout: 10
+      Timeout: 15
       Environment:
         Variables:
           TABLE: !Ref Table
           PLAYHQ_SECRET: !Ref PlayHQWebhookSecret
+          VAPID_PUBLIC: !Ref VapidPublicKey
+          VAPID_PRIVATE: !Ref VapidPrivateKey
+          PUSH_SUBJECT: https://jamiejermain.github.io/cricket-overlay/
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
       Tags: { project: cricket-live }
@@ -71,6 +84,8 @@ Resources:
         DocGet:  { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET,  Path: '/ch/{code}/doc/{path+}' } }
         DocPut:  { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: PUT,  Path: '/ch/{code}/doc/{path+}' } }
         PlayHQ:  { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/playhq/{secret}' } }
+        PushKey: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET,  Path: /push/key } }
+        PushSub: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/ch/{code}/push' } }
 
 Outputs:
   ApiUrl:
