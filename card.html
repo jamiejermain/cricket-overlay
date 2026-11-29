@@ -55,7 +55,25 @@
 
   /* live match centre (?ch=…): live panel and ball by ball – on screen only, not in the PDF */
   body.pdf .nopdf { display:none !important; }
-  .livep { border:2px solid rgba(229,56,59,.25); }
+  .livep { border:2px solid rgba(229,56,59,.22); }
+  /* live mode: pinned score header instead of the big hero (the hero stays for the PDF) */
+  .livemode .tools { position:static; }
+  .livemode .hero.livehide { display:none; }
+  body.pdf .hero.livehide { display:block; }
+  .lhead { position:sticky; top:0; z-index:6; background:linear-gradient(180deg,#141a4a,#10142e); color:#fff; border-radius:0 0 16px 16px;
+    padding:10px 14px 12px; margin:0 0 12px; box-shadow:0 6px 18px rgba(16,20,46,.28); }
+  .lhead .lt { display:flex; align-items:center; gap:8px; font-size:11px; letter-spacing:1.3px; text-transform:uppercase; color:#aab2d8; font-weight:700; margin-bottom:6px; }
+  .lrow { display:flex; align-items:baseline; gap:10px; min-width:0; }
+  .lrow .tm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:800 21px/1.25 var(--num); letter-spacing:.3px;
+    border-left:5px solid var(--tc); padding-left:8px; text-transform:uppercase; }
+  .lrow .sc { font:800 32px/1.05 var(--num); }
+  .lrow .lo { font:600 15px var(--num); color:#aab2d8; white-space:nowrap; }
+  .lrow.dim .tm { font-size:16px; color:#c9cff0; border-left-width:4px; }
+  .lrow.dim .sc { font-size:20px; color:#c9cff0; }
+  .lhead .st { margin-top:8px; background:rgba(255,255,255,.1); border-radius:9px; padding:6px 10px; font:700 16px/1.2 var(--num); letter-spacing:.3px; }
+  .livep table td, .livep table th { padding-top:7px; padding-bottom:7px; }
+  .livep .lnums { padding-top:4px; }
+  @media (max-width:640px) { .panel .lnums { grid-template-columns:repeat(3,1fr); gap:6px; } .panel .lnum { padding:7px 8px; } .panel .lnum b { font-size:19px; } .panel .lnum span { font-size:9px; } }
   .livep h3, .bbb h3 { display:flex; align-items:center; gap:8px; }
   .ldot { width:9px; height:9px; border-radius:50%; background:#e5383b; animation:lpulse 1.6s infinite; }
   @keyframes lpulse { 0% { box-shadow:0 0 0 0 rgba(229,56,59,.55); } 70% { box-shadow:0 0 0 9px rgba(229,56,59,0); } 100% { box-shadow:0 0 0 0 rgba(229,56,59,0); } }
@@ -315,24 +333,34 @@ const chipH = c => `<span class="chip ${esc(c.k || '')}">${esc(c.t || '')}</span
 const lnum = (k, v) => `<div class="lnum"><span>${k}</span><b>${v}</b></div>`;
 function livePanel(m, T) {
   if (m.status === 'complete') return '';
-  const inn = m.inn, upd = LIVE ? ` · updated <span class="ago" data-at="${LIVE.at}">${ago(LIVE.at)}</span>` : '';
-  if (m.status === 'break') return `<section class="panel livep nopdf"><h3><span class="ldot"></span>Innings break${upd}</h3>
-    <div class="lnums">${lnum('Target', m.target)}${lnum('Req. rate', (m.target / m.overs).toFixed(2))}${lnum('Overs', m.overs)}</div></section>`;
+  const inn = m.inn;
+  if (m.status === 'break') return `<section class="panel livep nopdf"><div class="lnums" style="padding-top:12px">${lnum('Target', m.target)}${lnum('Req. rate', (m.target / m.overs).toFixed(2))}${lnum('Overs', m.overs)}</div></section>`;
   const st = inn.batters[inn.striker], ns = inn.batters[inn.nonStriker], bw = inn.bowlers[inn.bowler];
   const row = (b, on) => b && b.status === 'batting' ? `<tr><td class="nm">${esc(b.name)}${on ? ' <span class="no">*</span>' : ''}</td><td class="r">${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td>${sr(b.runs, b.balls)}</td></tr>` : '';
   const cur = partnerships(inn).find(p => !p.done), lw = inn.fow[inn.fow.length - 1];
   const nums = [lnum('Run rate', rate(inn.runs, inn.legal))];
-  if (m.current === 1) {
-    const need = m.target - inn.runs, balls = m.overs * 6 - inn.legal;
-    nums.unshift(lnum('Need', `${need} <small>off ${balls}</small>`)); nums.push(lnum('Req. rate', (need / Math.max(1, balls) * 6).toFixed(2)));
-  } else if (inn.legal >= 30) nums.push(lnum('Projected', `${Math.round(inn.runs / inn.legal * m.overs * 6)} <small>at this rate</small>`));
-  if (cur) nums.push(lnum('Partnership', `${cur.runs} <small>(${cur.balls})</small>`));
-  if (lw) nums.push(lnum('Last wicket', `${esc(surname(lw.name))} <small>${lw.r}-${lw.w}</small>`));
-  return `<section class="panel livep nopdf"><h3><span class="ldot"></span>Live${upd}</h3>
-    <div class="lnums">${nums.join('')}</div>
+  if (m.current === 1) { const need = m.target - inn.runs, balls = m.overs * 6 - inn.legal; nums.push(lnum('Req. rate', (need / Math.max(1, balls) * 6).toFixed(2))); }
+  else if (inn.legal >= 30) nums.push(lnum('Projected', Math.round(inn.runs / inn.legal * m.overs * 6)));
+  if (cur) nums.push(lnum('P\'ship', `${cur.runs} <small>(${cur.balls})</small>`));
+  if (lw) nums.push(lnum('Last wkt', `${esc(surname(lw.name))} <small>${lw.r}-${lw.w}</small>`));
+  return `<section class="panel livep nopdf">
     ${st || ns ? `<table><thead><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody>${row(st, true)}${row(ns, false)}</tbody></table>` : ''}
     ${bw ? `<table><thead><tr><th>Bowling</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead><tbody><tr><td class="nm">${esc(bw.name)}</td><td>${oversStr(bw.balls)}</td><td>${bw.maidens}</td><td>${bw.runs}</td><td class="r">${bw.wkts}</td><td>${rate(bw.runs, bw.balls)}</td></tr></tbody></table>` : ''}
-    <div class="thisov"><span>This over</span><span class="chips">${list(inn.thisOver).map(chipH).join('') || 'no balls yet'}</span></div></section>`;
+    <div class="thisov"><span>This over</span><span class="chips">${list(inn.thisOver).map(chipH).join('') || 'no balls yet'}</span></div>
+    <div class="lnums">${nums.join('')}</div></section>`;
+}
+// Pinned header in live mode: who's batting, both scores, and the one line that matters.
+function liveHead(m, T, status) {
+  const cur = m.inn, other = m.innings.find(i => i !== cur);
+  const allOut = i => i.wkts >= Math.max(1, i.batters.length - 1);
+  const line = (inn, dim) => { const t = T[inn.bat];
+    return `<div class="lrow ${dim ? 'dim' : ''}" style="--tc:${esc(t.primary)}"><span class="tm">${esc(t.name)}</span><span class="sc">${inn.runs}${allOut(inn) ? '' : '/' + inn.wkts}</span><span class="lo">${oversStr(inn.legal)}${m.overs ? '/' + m.overs : ''} ov</span></div>`; };
+  const yet = k => `<div class="lrow dim" style="--tc:${esc(T[k].primary)}"><span class="tm">${esc(T[k].name)}</span><span class="lo">yet to bat</span></div>`;
+  let st = status;
+  if (m.status === 'live' && m.current === 1) { const need = m.target - cur.runs, balls = m.overs * 6 - cur.legal; st = `Need ${need} from ${balls} balls · RRR ${(need / Math.max(1, balls) * 6).toFixed(2)}`; }
+  else if (m.status === 'live' && cur.legal) st = `1st innings · Run rate ${rate(cur.runs, cur.legal)}`;
+  return `<div class="lhead nopdf"><div class="lt"><span class="ldot"></span>${m.status === 'break' ? 'Innings break' : 'Live'}${LIVE ? ` · <span class="ago" data-at="${LIVE.at}">${ago(LIVE.at)}</span>` : ''}</div>
+    ${m.status === 'break' || m.current === 1 ? line(cur) : line(cur)}${other ? line(other, true) : yet(cur.bowl)}<div class="st">${esc(st)}</div></div>`;
 }
 // Ball by ball, newest over first; the last 6 overs until "Show all".
 function bbbPanel(m, T) {
@@ -342,7 +370,7 @@ function bbbPanel(m, T) {
   const overs = [];
   for (const b of list(sel.inn.log)) { const o = parseInt(b.o, 10) || 0; let g = overs[overs.length - 1]; if (!g || g.o !== o) overs.push(g = { o, balls: [] }); g.balls.push(b); }
   overs.reverse();
-  const shown = bbbAll.has(sel.i) ? overs : overs.slice(0, 6);
+  const shown = bbbAll.has(sel.i) ? overs : overs.slice(0, LIVE ? 4 : 6);
   const tabs = inns.length > 1 ? `<div class="tabs">${inns.map(x => `<button data-bbb="${x.i}" class="${x === sel ? 'on' : ''}">${esc(T[x.inn.bat].name)}</button>`).join('')}</div>` : '';
   const ovHTML = g => {
     const runs = g.balls.reduce((a, b) => a + (+b.r || 0), 0), last = g.balls[g.balls.length - 1], who = [...new Set(g.balls.map(b => b.b).filter(Boolean))];
@@ -415,22 +443,23 @@ function render(data) {
   const legend = m.innings.map(i => `<span><i style="background:${esc(T[i.bat].primary)}"></i>${esc(T[i.bat].name)}</span>`).join('');
   document.title = `${LIVE && m.status !== 'complete' ? 'LIVE: ' : ''}${T.home.name} v ${T.away.name} – Scorecard`;
   const liveNow = m.status !== 'complete' && (LIVE || m.inn.legal > 0);
+  document.body.classList.toggle('livemode', !!liveNow);
   document.documentElement.style.setProperty('--a', T[first].primary);
   document.documentElement.style.setProperty('--b', T[second].primary);
   document.documentElement.style.setProperty('--a2', shade(T[first].primary, .55));
   document.documentElement.style.setProperty('--b2', shade(T[second].primary, .55));
   $('#app').innerHTML = `
+    ${liveNow ? liveHead(m, T, status) : ''}
     <div class="pg">
-    <section class="hero"><div class="meta">${meta}</div>
+    <section class="hero ${liveNow ? 'livehide' : ''}"><div class="meta">${meta}</div>
       <div class="vs">${side(first)}<span class="mid">V</span>${side(second)}</div>
       <div class="result">${esc(status)}</div>${mt.toss ? `<div class="toss">${esc(mt.toss)}</div>` : ''}</section>
-    ${liveNow ? livePanel(m, T) : ''}
+    ${liveNow ? livePanel(m, T) + bbbPanel(m, T) : ''}
     <div class="hl">${hl}</div>
     <div class="charts">
       <section class="panel"><h3>Score worm</h3>${wormSVG(m, T)}<div class="legend">${legend}<span>○ wicket</span></div></section>
       <section class="panel"><h3>Runs per over</h3>${manhattanSVG(m, T)}<div class="legend">${legend}<span><i style="background:#e5383b;border-radius:50%"></i>wicket</span></div></section>
     </div></div>
-    ${liveNow ? bbbPanel(m, T) : ''}
     ${m.innings.map((inn, i) => inningsHTML(m, inn, i, T)).join('')}
     ${liveNow ? '' : bbbPanel(m, T)}
     <footer>${esc(T.home.name)} v ${esc(T.away.name)}${when ? ' · ' + esc(when) : ''}</footer>`;
