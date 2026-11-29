@@ -172,7 +172,7 @@
 <div id="toast"></div>
 
 <script src="backend.js"></script>
-<script src="engine.js?v=ps1"></script>
+<script src="engine.js?v=log1"></script>
 <script src="sync.js"></script>
 <script>
 const { replay, toState, fromState, statusList, other, oversStr, list, normaliseSetup } = window.CricketEngine;
@@ -514,13 +514,17 @@ function moreSheet() {
   });
 }
 function settingsSheet() {
-  const olink = linkTo('overlay.html'), slink = linkTo('score.html', true), rlink = linkTo('relay.html', true);
+  const clink = linkTo('card.html'), olink = linkTo('overlay.html'), slink = linkTo('score.html', true), rlink = linkTo('relay.html', true);
   const where = sync.mode === 'cloud' ? 'Connected to the cricket-live server.' : 'No server set up – this device only.';
   openSheet('Settings', `
     <div class="set"><h4>Overlay link for PRISM</h4>
       <p class="hint">Paste this into PRISM's Web widget on the streaming phone. It stays the same for every match.</p>
       <div class="copy"><input readonly value="${esc(olink)}"><button class="ghost" data-act="copyo">Copy</button></div>
       <a class="link" href="${esc(olink)}" target="_blank" rel="noopener">Open overlay to check it →</a></div>
+    <div class="set"><h4>Live match centre for followers</h4>
+      <p class="hint">For people who can't watch the stream: the live score, ball by ball and the full scorecard, updating by itself. Safe to share – it has no scorer key.</p>
+      <div class="copy"><input readonly value="${esc(clink)}"><button class="ghost" data-act="copyc">Copy</button></div>
+      <a class="link" href="${esc(clink)}" target="_blank" rel="noopener">Open it →</a></div>
     <div class="set"><h4>Score from another phone or iPad</h4>
       <p class="hint">Open this link on the other device to score this same match. <b>Keep it private</b> – it includes your scorer key, so anyone with it can change the score.</p>
       <div class="copy"><input readonly value="${esc(slink)}"><button class="ghost" data-act="copys">Copy</button></div></div>
@@ -533,6 +537,7 @@ function settingsSheet() {
   async d => {
     const copy = async t => { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch (e) { toast('Copy failed – press and hold the link'); } };
     if (d.act === 'copyo') return copy(olink);
+    if (d.act === 'copyc') return copy(clink);
     if (d.act === 'copyr') return copy(rlink);
     if (d.act === 'copys') return copy(slink);
     if (d.act === 'test') {

@@ -54,7 +54,7 @@
       const batters = list(this.cfg.teams[batKey].players).map((name, i) => ({ id: i, name, runs: 0, balls: 0, fours: 0, sixes: 0, status: 'yet', how: '', bow: '' }));
       return { bat: batKey, bowl: other(batKey), runs: 0, wkts: 0, legal: 0, extras: { wd: 0, nb: 0, b: 0, lb: 0 }, batters, order: [], bowlers: [],
         striker: -1, nonStriker: -1, bowler: -1, bowlHist: [], thisOver: [], needBowler: true, overStartRuns: 0,
-        worm: [{ b: 0, r: 0 }], fow: [], pships: [], complete: false };
+        worm: [{ b: 0, r: 0 }], fow: [], pships: [], log: [], complete: false };
     }
     get inn() { return this.innings[this.current]; }
     get target() { return this.innings[0].runs + 1; }
@@ -164,6 +164,11 @@
         if (inn.wkts >= this.maxWkts() || this.available().length === 0) allOut = true;
         else this.bringIn(slot, o.next);
       }
+      // Ball by ball: over.ball (an extra keeps the next ball's number), who to whom, what happened, score after.
+      const lo = legal ? inn.legal - 1 : inn.legal;
+      if (!Array.isArray(inn.log)) inn.log = list(inn.log);
+      inn.log.push({ o: `${Math.floor(lo / 6)}.${lo % 6 + 1}`, b: bw.name, f: st.name, t: chip.t, k: chip.k, r: total, s: `${inn.runs}-${inn.wkts}`,
+        ...(wicket ? { w: `${wicket.batter.name} ${wicket.text}`.trim() } : {}) });
       addPship(inn, pairS, pairN, offBat ? runs : 0, total, legal, !!w);
       inn.thisOver.push(chip);
       inn.worm.push({ b: inn.legal, r: inn.runs });
@@ -264,7 +269,7 @@
       extras: { wd: 0, nb: 0, b: 0, lb: 0, ...(i.extras || {}) },
       batters: list(i.batters).map(b => ({ how: '', bow: '', ...b })),
       bowlers: list(i.bowlers), order: list(i.order), bowlHist: list(i.bowlHist),
-      thisOver: list(i.thisOver), worm: list(i.worm).length ? list(i.worm) : [{ b: 0, r: 0 }], fow: list(i.fow), pships: list(i.pships),
+      thisOver: list(i.thisOver), worm: list(i.worm).length ? list(i.worm) : [{ b: 0, r: 0 }], fow: list(i.fow), pships: list(i.pships), log: list(i.log),
     }));
     if (!m.innings.length) m.innings = [m.newInnings(setup.battingFirst || 'home')];
     return m;
