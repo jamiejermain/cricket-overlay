@@ -143,17 +143,18 @@
   /* over-by-over strip: one same-sized card per over, swipe back through the innings */
   .ostrip h3 { padding-bottom:0; }
   .oscroll { display:flex; gap:10px; overflow-x:auto; padding:12px 16px 14px; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
-  .oc { flex:0 0 236px; min-height:118px; border:1.5px solid var(--line); border-radius:14px; padding:10px 11px; display:flex; flex-direction:column; gap:5px; background:#fff; }
+  .oc { flex:0 0 252px; min-height:112px; border:1.5px solid var(--line); border-radius:14px; padding:10px 11px; display:flex; flex-direction:column; gap:5px; background:#fff; }
   .oc.lite { flex-basis:132px; height:auto; min-height:92px; }
   .oc.lite .chips { min-height:22px; }
   .oc.now { border-color:#e5383b; box-shadow:0 0 0 3px rgba(229,56,59,.12); }
-  .oc .oh { display:flex; align-items:baseline; justify-content:space-between; font:800 17px var(--num); }
-  .oc .oh i { font:700 10px Inter,sans-serif; font-style:normal; color:#e5383b; letter-spacing:1px; text-transform:uppercase; }
+  .oc .oh { display:flex; align-items:baseline; gap:6px; font:800 17px var(--num); min-width:0; }
+  .oc .oh .bw { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; }
+  .oc .oh i { margin-left:auto; flex:0 0 auto; font:700 10px Inter,sans-serif; font-style:normal; color:#e5383b; letter-spacing:1px; text-transform:uppercase; }
   .oc .ob { font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .oc > * { flex-shrink:0; }
-  .oc .chips { gap:3px; flex:1 1 auto; min-height:0; overflow:hidden; align-content:flex-start; }
-  .oc .chip { min-width:21px; height:22px; font-size:12.5px; padding:0 3px; border-radius:6px; border-width:1.5px; }
-  .oc .chip.extra { font-size:11px; }
+  .oc .chips { gap:4px; flex:1 1 auto; min-height:0; overflow:hidden; align-content:flex-start; padding:3px 0 2px; }
+  .oc .chip { min-width:23px; height:23px; font-size:12.5px; padding:0 4px; border-radius:12px; border-width:1.5px; }
+  .oc .chip.extra { font-size:10.5px; padding:0 5px; }
   .oc .of { display:flex; align-items:baseline; gap:4px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); padding-top:5px; }
   .oc .of b { font:800 19px var(--num); color:var(--ink); }
   .oc .of span { margin-left:auto; font:700 15px var(--num); color:var(--ink); }
@@ -446,7 +447,7 @@ function overStrip(m, T) {
     const at = o => { const pts = ci.worm.filter(p => p.b <= o * 6); return pts.length ? pts[pts.length - 1].r : 0; };
     const cards = po.map((p, i) => { const now = open && i === po.length - 1, last = i === po.length - 1;
       const r = last ? ci.runs : at(p.o), w = last ? ci.wkts : ci.fow.filter(f => f.b <= p.o * 6).length;
-      return `<div class="oc lite ${now ? 'now' : ''}"><div class="oh">Over ${p.o}${now ? '<i>● now</i>' : ''}</div>
+      return `<div class="oc lite ${now ? 'now' : ''}"><div class="oh">Over ${p.o}<span class="bw"></span>${now ? '<i>● now</i>' : ''}</div>
         <div class="chips">${'<span class="chip wkt">W</span>'.repeat(p.w)}</div>
         <div class="of"><b>${p.runs}</b>run${p.runs === 1 ? '' : 's'}${p.w ? ` · ${p.w} wkt${p.w > 1 ? 's' : ''}` : ''}<span>${r}-${w}</span></div></div>`; }).join('');
     return `<section class="panel ostrip nopdf"><h3>Over by over · ${esc(T[ci.bat].short || T[ci.bat].name)}</h3><div class="oscroll">${cards}</div></section>`;
@@ -458,7 +459,7 @@ function overStrip(m, T) {
     const runs = g.balls.reduce((a, b) => a + (+b.r || 0), 0), w = g.balls.filter(b => b.w).length, last = g.balls[g.balls.length - 1];
     const who = [...new Set(g.balls.map(b => b.b).filter(Boolean))].map(n => esc(surname(n))).join(', ');
     const now = open && i === overs.length - 1;
-    return `<div class="oc ${now ? 'now' : ''}"><div class="oh">Over ${g.o + 1}${now ? '<i>● now</i>' : ''}</div><div class="ob">${who || '&nbsp;'}</div>
+    return `<div class="oc ${now ? 'now' : ''}"><div class="oh">Over ${g.o + 1}<span class="bw">${who ? '· ' + who : ''}</span>${now ? '<i>● now</i>' : ''}</div>
       <div class="chips">${g.balls.map(chipH).join('')}</div>
       <div class="of"><b>${runs}</b>run${runs === 1 ? '' : 's'}${w ? ` · ${w} wkt${w > 1 ? 's' : ''}` : ''}<span>${esc(last.s || '')}</span></div></div>`;
   };
