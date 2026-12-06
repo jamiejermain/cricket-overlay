@@ -645,8 +645,8 @@ function wormCard() {
       g += `<g class="dotw" style="animation-delay:${1.2 + k * 0.4 + i * 0.05}s"><circle cx="${x(f.b)}" cy="${y(f.r)}" r="14" fill="${t.primary}" stroke="#fff" stroke-width="3"/>
         <text x="${x(f.b)}" y="${y(f.r) + 6}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="18" fill="${textOn(t.primary)}">${f.w}</text></g>`;
     });
-    const lp = inn.worm[inn.worm.length - 1];
-    g += `<circle class="dotw" cx="${x(lp.b)}" cy="${y(lp.r)}" r="13" fill="#fff" stroke="${t.primary}" stroke-width="6" style="animation-delay:${2 + k * 0.4}s"/>`;
+    // Nothing marks the end of the line. A ring here is the same size as a wicket dot, so on the
+    // stream it read as a wicket that hadn't happened; the worm just stops at the current score.
   });
   const bars = m.innings.map(inn => {
     const t = m.team(inn.bat), rpo = inn.legal ? (inn.runs / (inn.legal / 6)).toFixed(2) : '0.00';
