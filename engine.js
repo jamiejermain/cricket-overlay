@@ -21,6 +21,9 @@
 (function () {
   const other = k => (k === 'home' ? 'away' : 'home');
   const oversStr = b => `${Math.floor(b / 6)}.${b % 6}`;
+  // Overs as cricket writes them: 36.4 is 36 overs and 4 balls (220 balls), not 36.4 × 6. A reduced
+  // innings arrives from PlayHQ like this, and multiplying by 6 put 212.3999… balls on the stream.
+  const oversToBalls = o => { o = +o || 0; const w = Math.floor(o + 1e-9); return w * 6 + Math.round((o - w) * 10); };
   const surname = n => String(n).trim().split(/\s+/).slice(-1)[0].toUpperCase();
   const shortName = n => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? `${p[0][0]}. ${p.slice(1).join(' ')}` : String(n); };
   const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
@@ -59,6 +62,7 @@
     get inn() { return this.innings[this.current]; }
     get target() { return this.innings[0].runs + 1; }
     get overs() { return +(this.cfg.match && this.cfg.match.oversPerInnings) || 20; }
+    get maxBalls() { return oversToBalls(this.overs); }   // use this, never overs * 6 (see oversToBalls)
     get needOpeners() { return this.status === 'break' || (this.status === 'live' && this.inn.striker < 0); }
     get needBowler() { return this.status === 'live' && !this.needOpeners && this.inn.needBowler; }
     team(k) { return this.cfg.teams[k]; }
@@ -179,7 +183,7 @@
         [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
         inn.needBowler = true;
       }
-      const inningsComplete = allOut || inn.legal >= this.overs * 6 || (this.current === 1 && inn.runs >= this.target);
+      const inningsComplete = allOut || inn.legal >= this.maxBalls || (this.current === 1 && inn.runs >= this.target);
       if (inningsComplete) this.endInnings();
       const credited = offBat ? runs : 0;
       return { runs: total, extra: ex, boundary, wicket, credited, batter: { ...st }, overComplete, inningsComplete, freeHit: inn.freeHit, wasFreeHit };
@@ -196,7 +200,7 @@
       const inn = this.inn;
       const allOut = inn.wkts >= this.maxWkts(inn) && inn.order.length > 1;
       const chased = this.current === 1 && inn.runs >= this.target;
-      const reopen = !allOut && !chased && inn.legal < this.overs * 6;
+      const reopen = !allOut && !chased && inn.legal < this.maxBalls;
       if (reopen) {
         inn.complete = false; this.status = 'live';
         const atCrease = inn.batters.filter(b => b.status === 'batting').map(b => b.id);
@@ -243,7 +247,7 @@
     const f = inn.fow[inn.fow.length - 1], pr = inn.runs - (f ? f.r : 0), pb = inn.legal - (f ? f.b : 0);
     const extra = inn.legal >= 6 ? [`P'SHIP ${pr} (${pb})`] : [];
     if (m.current === 0) return ['1ST INNINGS', ...(inn.legal >= 6 ? [`RUN RATE ${(inn.runs / (inn.legal / 6)).toFixed(2)}`] : []), ...extra];
-    const need = m.target - inn.runs, balls = m.overs * 6 - inn.legal;
+    const need = m.target - inn.runs, balls = m.maxBalls - inn.legal;
     return [`NEED ${need} OFF ${balls} BALL${balls === 1 ? '' : 'S'}`, `REQ. RATE ${(need / Math.max(1, balls) * 6).toFixed(2)}`, ...extra];
   }
 
@@ -283,17 +287,18 @@
      [{ from, to, runs, wkts, balls, done }] for the blocks this innings has reached. */
   function phaseSize(overs) { return overs > 20 ? 10 : overs > 10 ? 5 : 2; }
   function phases(inn, overs) {
-    const size = phaseSize(overs), worm = list(inn.worm), fow = list(inn.fow), out = [];
+    const size = phaseSize(overs), max = oversToBalls(overs), worm = list(inn.worm), fow = list(inn.fow), out = [];
     const at = b => { let r = 0; for (const p of worm) { if (p.b <= b) r = p.r; else break; } return r; };
     for (let a = 0; a < overs; a += size) {
-      const b0 = a * 6, b1 = Math.min(overs, a + size) * 6;
+      const b0 = a * 6, b1 = Math.min(max, (a + size) * 6);
       if (a > 0 && inn.legal <= b0) break;
       const last = inn.legal <= b1, start = a ? at(b0) : 0;
-      out.push({ from: a + 1, to: b1 / 6, runs: (last ? inn.runs : at(b1)) - start,
+      out.push({ from: a + 1, to: b1 % 6 ? oversStr(b1) : b1 / 6,   // a reduced innings ends its last block at e.g. 36.4
+        runs: (last ? inn.runs : at(b1)) - start,
         wkts: fow.filter(f => (a ? f.b > b0 : f.b >= 0) && f.b <= b1).length, balls: Math.min(inn.legal, b1) - b0, done: inn.legal >= b1 || !!inn.complete });
     }
     return out;
   }
 
-  window.CricketEngine = { phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, surname, shortName, ordinal, list };
+  window.CricketEngine = { phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, oversToBalls, surname, shortName, ordinal, list };
 })();

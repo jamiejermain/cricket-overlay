@@ -375,7 +375,7 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=ph1"></script>
+<script src="engine.js?v=balls1"></script>
 <script src="sync.js?v=4f84c73"></script>
 <script>
 /* ═══════════════ helpers ═══════════════
@@ -580,7 +580,7 @@ function pshipCard(idx = m.current) {
 /* Runs by phase: even blocks of overs (10s, or 5s in a T20), a bar per innings in its team's colours,
    runs above and wickets below – how each side paced its innings, and where a chase is ahead or behind. */
 function phasesCard() {
-  const P = m.innings.map(inn => phases(inn, m.overs)), blocks = phases({ worm: [], fow: [], legal: m.overs * 6, runs: 0, complete: true }, m.overs);
+  const P = m.innings.map(inn => phases(inn, m.overs)), blocks = phases({ worm: [], fow: [], legal: m.maxBalls, runs: 0, complete: true }, m.overs);
   const W = 1320, H = 380, L = 40, R = 40, Tp = 60, B = 70, gw = (W - L - R) / blocks.length, k = m.innings.length;
   const bw = Math.min(120, (gw - 60) / k - 10), max = Math.max(10, ...P.flat().map(p => p.runs)), y = r => H - B - r / max * (H - Tp - B);
   let g = `<line class="gl" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`, i = 0;
@@ -622,14 +622,14 @@ function wormBanner() {
   if (m.status === 'complete') return m.result;
   if (m.status === 'break') return `${m.team(inn.bowl).name.toUpperCase()} NEED ${m.target} TO WIN`;
   if (m.current === 0) return `1ST INNINGS · ${oversStr(inn.legal)} OVERS`;
-  const need = m.target - inn.runs, balls = m.overs * 6 - inn.legal;
+  const need = m.target - inn.runs, balls = m.maxBalls - inn.legal;
   return `${m.team(inn.bat).name.toUpperCase()} NEED ${need} RUN${need === 1 ? '' : 'S'} OFF ${balls} BALL${balls === 1 ? '' : 'S'}`;
 }
 function wormCard() {
   const W = 1320, H = 390, L = 80, R = 30, T = 24, B = 54, maxO = m.overs;
   const maxR = Math.max(30, ...m.innings.map(i => i.runs), m.current === 1 || m.status === 'break' ? m.target : 0);
   const step = niceStep(maxR / 5), yMax = Math.ceil(maxR / step) * step;
-  const x = b => L + (b / 6) / maxO * (W - L - R), y = r => H - B - r / yMax * (H - T - B);
+  const x = b => L + b / m.maxBalls * (W - L - R), y = r => H - B - r / yMax * (H - T - B);
   let g = '';
   for (let r = 0; r <= yMax; r += step) g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(r)}" y2="${y(r)}"/><text class="ax" x="${L - 14}" y="${y(r) + 8}" text-anchor="end">${r}</text>`;
   const xs = maxO <= 20 ? 2 : 5;
@@ -1131,7 +1131,7 @@ function buildControls() {
     nb: () => sim.step(() => ({ extra: 'nb', runs: 0 })), wd: () => sim.step(() => ({ extra: 'wd', runs: 0 })),
     wkt: () => sim.step(() => ({ runs: 0, wicket: randomWicket() })),
     summ: () => runSummary(), bat: () => director.push(cards.batting(m.current)), bowl: () => director.push(cards.bowling(m.current)), worm: () => director.push(cards.worm()), pships: () => director.push(cards.pships(m.current)), phases: () => director.push(cards.phases()),
-    ff5: () => { const i = m.current, tgt = Math.min(m.overs * 6, (Math.floor(m.inn.legal / 6) + 5) * 6); sim.fastForward(() => m.current !== i || m.inn.legal >= tgt); },
+    ff5: () => { const i = m.current, tgt = Math.min(m.maxBalls, (Math.floor(m.inn.legal / 6) + 5) * 6); sim.fastForward(() => m.current !== i || m.inn.legal >= tgt); },
     ff2: () => sim.fastForward(() => m.current === 1),
     ffend: () => sim.fastForward(() => m.current === 1 && m.inn.legal >= (m.overs - 2) * 6),
     ffdone: () => { sim.fastForward(() => m.status === 'complete'); runSummary(); },

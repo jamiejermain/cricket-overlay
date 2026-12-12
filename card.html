@@ -414,7 +414,7 @@
 <body>
 <main id="app"><p class="loading">Loading scorecard…</p></main>
 <script src="backend.js"></script>
-<script src="engine.js?v=ph1"></script>
+<script src="engine.js?v=balls1"></script>
 <script src="sync.js?v=4f84c73"></script>
 <script>
 const { fromState, replay, toState, oversStr, list, ordinal, surname, phases } = window.CricketEngine;
@@ -487,7 +487,7 @@ function smoothPath(P) {
 function wormSVG(m, T) {
   const W = 420, H = 230, L = 34, R = 58, Tp = 12, B = 28;   // R: a column on the right for the score tags
   const maxO = m.overs, maxR = Math.max(10, ...m.innings.map(i => i.runs));
-  const top = Math.ceil(maxR / 20) * 20, x = b => L + b / (maxO * 6) * (W - L - R), y = r => H - B - r / top * (H - Tp - B);
+  const top = Math.ceil(maxR / 20) * 20, x = b => L + b / m.maxBalls * (W - L - R), y = r => H - B - r / top * (H - Tp - B);
   let g = '';
   const tags = [];
   for (let r = 0; r <= top; r += top / 4) g += `<line x1="${L}" x2="${W - R}" y1="${y(r)}" y2="${y(r)}" stroke="#e3e7f1" stroke-dasharray="${r ? '3 4' : ''}"/><text x="${L - 6}" y="${y(r) + 4}" text-anchor="end" font-size="10" fill="#5d6488">${r}</text>`;
@@ -529,7 +529,7 @@ function wormSVG(m, T) {
    underneath), so you can see how each side went and where a chase is ahead or behind. */
 function phasesSVG(m, T) {
   const P = m.innings.map(inn => phases(inn, m.overs)), n = Math.max(...P.map(p => p.length)); if (!n) return '';
-  const blocks = phases({ worm: [], fow: [], legal: m.overs * 6, runs: 0, complete: true }, m.overs);
+  const blocks = phases({ worm: [], fow: [], legal: m.maxBalls, runs: 0, complete: true }, m.overs);
   const W = 420, H = 210, L = 8, R = 8, Tp = 22, B = 44, gw = (W - L - R) / blocks.length, bw = Math.min(34, gw / (m.innings.length + 1.2));
   const max = Math.max(10, ...P.flat().map(p => p.runs)), y = r => H - B - r / max * (H - Tp - B);
   let out = `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#e3e7f1" stroke-width="1.5"/>`;
@@ -641,8 +641,8 @@ function livePanel(m, T) {
   const row = (b, on) => b && b.status === 'batting' ? `<tr><td class="nm">${esc(b.name)}${on ? ' <span class="no">*</span>' : ''}</td><td class="r">${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td>${sr(b.runs, b.balls)}</td></tr>` : '';
   const cur = partnerships(inn).find(p => !p.done);
   const nums = [lnum('Run rate', rate(inn.runs, inn.legal))];
-  if (m.current === 1) { const need = m.target - inn.runs, balls = m.overs * 6 - inn.legal; nums.push(lnum('Req. rate', (need / Math.max(1, balls) * 6).toFixed(2))); }
-  else if (inn.legal >= 30) nums.push(lnum('Projected', Math.round(inn.runs / inn.legal * m.overs * 6)));
+  if (m.current === 1) { const need = m.target - inn.runs, balls = m.maxBalls - inn.legal; nums.push(lnum('Req. rate', (need / Math.max(1, balls) * 6).toFixed(2))); }
+  else if (inn.legal >= 30) nums.push(lnum('Projected', Math.round(inn.runs / inn.legal * m.maxBalls)));
   if (cur) nums.push(lnum('P\'ship', `${cur.runs} <small>(${cur.balls})</small>`));
   return `<section class="panel livep nopdf">
     ${st || ns ? `<table><thead><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody>${row(st, true)}${row(ns, false)}</tbody></table>` : ''}
@@ -834,7 +834,7 @@ function openBall(ref) {
   const ov = parseInt(d.o, 10) || 0, overBalls = L.map((x, k) => ({ ...x, k2: k })).filter(x => (parseInt(x.o, 10) || 0) === ov && x.k2 <= li);
   const legalSoFar = upto.filter(isLegal).length, [runsNow, wktsNow] = String(d.s || '0-0').split('-').map(Number);
   const nums = [lnum('Score', `${runsNow}/${wktsNow}`), lnum('Overs', oversStr(legalSoFar))];
-  if (ii === 1) { const target = m.innings[0].runs + 1, need = target - runsNow, left = m.overs * 6 - legalSoFar;
+  if (ii === 1) { const target = m.innings[0].runs + 1, need = target - runsNow, left = m.maxBalls - legalSoFar;
     nums.push(need > 0 ? lnum('Needed', `${need} <small>off ${left}</small>`) : lnum('Result', 'Won')); }
   else nums.push(lnum('Run rate', rate(runsNow, legalSoFar)));
   const el = document.createElement('div'); el.className = 'asheet bsheet';
@@ -964,8 +964,8 @@ function liveHead(m, T, status) {
   const bt = T[cur.bat], ot = T[other ? other.bat : cur.bowl];
   let sit;
   if (m.status === 'break') sit = `Innings break · ${T[cur.bowl].name} need ${m.target} to win`;
-  else if (m.current === 1) { const need = m.target - cur.runs, balls = m.overs * 6 - cur.legal; sit = `Need ${need} off ${balls} ball${balls === 1 ? '' : 's'} · RRR ${(need / Math.max(1, balls) * 6).toFixed(2)}`; }
-  else sit = `Run rate ${rate(cur.runs, cur.legal)}${cur.legal >= 30 ? ` · Projected ${Math.round(cur.runs / cur.legal * m.overs * 6)}` : ''}`;
+  else if (m.current === 1) { const need = m.target - cur.runs, balls = m.maxBalls - cur.legal; sit = `Need ${need} off ${balls} ball${balls === 1 ? '' : 's'} · RRR ${(need / Math.max(1, balls) * 6).toFixed(2)}`; }
+  else sit = `Run rate ${rate(cur.runs, cur.legal)}${cur.legal >= 30 ? ` · Projected ${Math.round(cur.runs / cur.legal * m.maxBalls)}` : ''}`;
   return `<div class="lhead nopdf" style="--tc:${esc(bt.primary)};--oc:${esc(ot.primary)}">
     <div class="ltop"><span class="lbadge"><i class="ldot"></i>${m.status === 'break' ? 'BREAK' : 'LIVE'}${LIVE ? ` <small class="ago" data-at="${LIVE.at}">${ago(LIVE.at)}</small>` : ''}</span><span class="icons">${headIcons(true)}</span></div>
     <div class="lteam">${esc(bt.name)}</div>
@@ -1026,7 +1026,7 @@ function render(data) {
     return `<span class="tscore">${i.runs}${ao ? '' : '/' + i.wkts}<small>(${oversStr(i.legal)})</small></span>`; };
   const side = k => `<div class="side"><span class="logo">${logo(T[k])}</span><span class="tname">${esc(T[k].name)}</span>${scoreOf(k)}</div>`;
   const status = m.status === 'complete' ? m.result : m.status === 'break' ? `Innings break · ${T[second].name} need ${m.target}` :
-    m.current === 1 ? `${T[m.inn.bat].name} need ${m.target - m.inn.runs} from ${m.overs * 6 - m.inn.legal} balls` : m.inn.legal ? `${T[m.inn.bat].name} batting · 1st innings` : 'Match in progress';
+    m.current === 1 ? `${T[m.inn.bat].name} need ${m.target - m.inn.runs} from ${m.maxBalls - m.inn.legal} balls` : m.inn.legal ? `${T[m.inn.bat].name} batting · 1st innings` : 'Match in progress';
   const dt = mt.date ? new Date(mt.date) : null;
   const when = dt && !isNaN(dt) ? dt.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const meta = [mt.comp || mt.title, mt.venue || mt.ground, when, `${m.overs} overs`].filter(Boolean).map(esc).join(' · ');

@@ -252,7 +252,7 @@
       const overDone = legal > 0 && legal % 6 === 0 && last && last.legal;
       const closure = x.p.closureStatus;
       const target = idx === 1 ? (list[0][1].st.TOTAL_SCORE || 0) + 1 : null;
-      const complete = !!closure || legal >= overs * 6 || (inNow.length === 0 && order.length > 1 && wkts >= batters.length - 1)
+      const complete = !!closure || legal >= oversToBalls(overs) || (inNow.length === 0 && order.length > 1 && wkts >= batters.length - 1)
         || (idx === 1 && runs >= target) || final;
       return { bat, bowl, runs, wkts, legal,
         extras: { wd: st.EXTRA_WIDES || 0, nb: st.EXTRA_NO_BALLS || 0, b: st.EXTRA_BYES || 0, lb: st.EXTRA_LEG_BYES || 0 },
