@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797162422">
+<meta name="page-version" content="1797163701">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -975,7 +975,7 @@ function wrapSlides(y) {
   if (b.f4 + b.s6 >= 6) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Boundaries')}</div><div class="wr-h l">${lines([b.f4 ? `<span data-v="${b.f4}">0</span> ${b.f4 === 1 ? 'four' : 'fours'}` : '', b.s6 ? `<span data-v="${b.s6}">0</span> ${b.s6 === 1 ? 'six' : 'sixes'}` : ''].filter(Boolean), .1)}</div><p class="wr-p">${words(`That’s ${b.f4 * 4 + b.s6 * 6} runs without running a step.`, .5)}</p>` +
     (() => { const dots = [...Array(b.s6).fill(1), ...Array(b.f4).fill(0)], cols = 10, sz = 30; return chart(300, Math.ceil(dots.length / cols) * sz, dots.map((s6, i) => `<circle class="pop" style="--d:${(.6 + i * .012).toFixed(3)}s" cx="${15 + (i % cols) * sz}" cy="${15 + Math.floor(i / cols) * sz}" r="${s6 ? 12 : 8}" fill="${s6 ? THEMES[5][3] : THEMES[5][2]}"/>`).join('')); })() +
-    `<div class="rv" style="--d:1s;font:700 14px Inter;margin-top:12px;display:flex;gap:18px;align-items:center">${b.s6 ? `<span style="display:flex;gap:6px;align-items:center"><i style="width:18px;height:18px;border-radius:50%;background:${THEMES[5][3]}"></i>six</span>` : ''}${b.f4 ? `<span style="display:flex;gap:6px;align-items:center"><i style="width:13px;height:13px;border-radius:50%;background:${THEMES[5][2]}"></i>four</span>` : ''}</div>`, 5, 'flex-start']);
+    (b.s6 && b.f4 ? `<div class="rv" style="--d:1s;font:700 14px Inter;margin-top:12px;display:flex;gap:18px;align-items:center">${b.s6 ? `<span style="display:flex;gap:6px;align-items:center"><i style="width:18px;height:18px;border-radius:50%;background:${THEMES[5][3]}"></i>six</span>` : ''}${b.f4 ? `<span style="display:flex;gap:6px;align-items:center"><i style="width:13px;height:13px;border-radius:50%;background:${THEMES[5][2]}"></i>four</span>` : ''}</div>` : ''), 5, 'flex-start']);   /* no key when every dot is the same kind */
   // 7 · hottest month: twelve columns
   if (month[bmI] >= 20) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Your hottest month')}</div><div class="wr-h l">${lines([MONTHS[bmI]], .1)}</div><p class="wr-p">${words(`${month[bmI]} runs. You were seeing it like a beach ball.`, .4)}</p>` +
