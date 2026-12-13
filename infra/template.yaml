@@ -46,9 +46,13 @@ Resources:
         AllowHeaders: [content-type, x-scorer-key]
         AllowMethods: [GET, PUT, POST, OPTIONS]
         MaxAge: 600
+      # One limit shared by every channel, so it has to cover all the games on a weekend at
+      # once: each overlay polls once a second, plus scorers, relays and family on the match
+      # centre. At 25/s about ten busy games would have slowed every other game's score bar.
+      # Still a ceiling on cost if something hammers the API (a few dollars an hour flat out).
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 50
-        ThrottlingRateLimit: 25
+        ThrottlingBurstLimit: 400
+        ThrottlingRateLimit: 200
       Tags: { project: cricket-live }
 
   ApiLogs:
