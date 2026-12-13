@@ -13,6 +13,19 @@
 //                                      Alerts go out when /live gets a ball that's a wicket, boundary or milestone,
 //                                      or the end of an innings. Stored as sk = push#<hash of endpoint>.
 //
+//  POST /auth/start   { email }                 email a sign-in link + 6-digit code (always answers ok)
+//  POST /auth/finish  { token } | { email, code } → { session, email, ch, key }
+//  GET  /me                                       (x-session) → { email, ch, key }
+//  POST /me/link      { ch, key, replace? }       make this channel the account's (needs its scorer key)
+//  POST /me/signout                               end this device's session
+//  POST /me/delete                                delete the account, its sessions, and its channel's data
+//
+//  Accounts: a person signs in with their email and gets their channel – matches, saved teams and players –
+//  on any device, without ever handling the channel code or scorer key. The account holds the channel's key,
+//  encrypted with AUTH_SECRET, and hands it to the person's signed-in devices.
+//    pk = "user#<uid>" (uid = hash of the email): sk = acct | signin | sess#<hash of session secret>
+//    session token = "<uid>.<secret>"; sign-in link token = "<uid>.<secret>" too (single use, 15 minutes)
+//
 //  A channel is claimed by the first scorer key that writes to it;
 //  after that only that key can write. Everything on the stream is public to read.
 //
@@ -23,7 +36,8 @@
 // ─────────────────────────────────────────────────────────────
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, BatchGetCommand, QueryCommand, DeleteCommand } from '@aws-sdk/lib-dynamodb';
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual, randomInt, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import webpush from 'web-push';
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -211,7 +225,148 @@ async function rotateKey(pk, cur) {
       UpdateExpression: 'SET keyHash = :n, keyRotated = :now', ConditionExpression: 'keyHash = :o',
       ExpressionAttributeValues: { ':n': sha(next), ':o': sha(cur), ':now': Date.now() } }));
   } catch (e) { if (e.name === 'ConditionalCheckFailedException') return res(403, { error: 'wrong key' }); throw e; }
+  // The account that owns this channel gets the new key too, so its other devices pick it up when they next sign in.
+  const meta = await getItem(pk, 'meta');
+  if (meta && meta.owner) await db.send(new UpdateCommand({ TableName: TABLE, Key: { pk: `user#${meta.owner}`, sk: 'acct' },
+    UpdateExpression: 'SET keyBox = :k', ConditionExpression: 'ch = :c', ExpressionAttributeValues: { ':k': seal(next), ':c': pk.slice(3) } })).catch(() => {});
   return res(200, { key: next });
+}
+
+/* ── accounts: email sign-in ── */
+const ses = new SESv2Client({});
+const SITE = process.env.SITE || 'https://cricketscores.co';
+const EMAIL_RE = /^[^\s@<>"',;]{1,64}@[a-z0-9.-]{1,180}\.[a-z]{2,24}$/;
+const TOKEN_RE = /^[0-9a-f]{32}\.[a-z0-9]{32}$/;
+const SIGNIN_MS = 15 * 60_000, SENDS_PER_HOUR = 5, CODE_TRIES = 5, SESSION_DAYS = 400;
+const secret = n => Array.from({ length: n }, () => KEY_ABC[randomInt(KEY_ABC.length)]).join('');
+const uidOf = email => sha('uid:' + email).slice(0, 32);
+const normEmail = e => String(e || '').trim().toLowerCase();
+const epoch = days => Math.floor(Date.now() / 1000) + days * 86400;
+// The channel key is kept encrypted, so a copy of the table alone doesn't hand out anyone's scorer key.
+const encKey = () => createHash('sha256').update('acct-key:' + process.env.AUTH_SECRET).digest();
+function seal(text) {
+  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', encKey(), iv), ct = Buffer.concat([c.update(text, 'utf8'), c.final()]);
+  return [iv, c.getAuthTag(), ct].map(b => b.toString('base64url')).join('.');
+}
+function unseal(box) {
+  try { const [iv, tag, ct] = String(box).split('.').map(x => Buffer.from(x, 'base64url'));
+    const d = createDecipheriv('aes-256-gcm', encKey(), iv); d.setAuthTag(tag); return Buffer.concat([d.update(ct), d.final()]).toString('utf8'); }
+  catch (e) { return ''; }
+}
+const jsonBody = e => { const raw = bodyOf(e); if (Buffer.byteLength(raw) > 4000) { const err = new Error('too big'); err.status = 413; throw err; } return JSON.parse(raw || '{}') || {}; };
+const account = acct => ({ email: acct.email, ch: acct.ch || null, key: acct.keyBox ? unseal(acct.keyBox) || null : null });
+
+function signinEmail(link, code) {
+  const text = `Sign in to cricketscores.co\n\nOpen this link on the device you're scoring on:\n${link}\n\nOr type this code: ${code}\n\n` +
+    `The link and code work once, for 15 minutes. If you didn't ask to sign in, ignore this email – nothing happens.`;
+  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:460px;margin:0 auto;padding:24px;color:#040C1B">
+    <p style="font-size:20px;font-weight:800;margin:0 0 16px">cricketscores<span style="color:#809E08">.co</span></p>
+    <p style="font-size:16px;margin:0 0 20px">Tap the button on the device you're scoring on, and your matches, teams and players are there.</p>
+    <p style="margin:0 0 24px"><a href="${link}" style="display:inline-block;background:#040C1B;color:#D7F953;font-weight:700;font-size:16px;padding:14px 22px;border-radius:10px;text-decoration:none">Sign in to cricketscores.co</a></p>
+    <p style="font-size:14px;color:#545F70;margin:0 0 6px">Or type this code:</p>
+    <p style="font-size:30px;font-weight:800;letter-spacing:6px;margin:0 0 24px">${code}</p>
+    <p style="font-size:13px;color:#545F70;margin:0">The link and code work once, for 15 minutes. If you didn't ask to sign in, ignore this email – nothing happens.</p></div>`;
+  return { text, html };
+}
+
+// Always the same answer, whether or not the email has an account, so nobody can use this to check who's signed up.
+async function signinStart(event) {
+  if (!process.env.AUTH_SECRET) return res(503, { error: 'sign-in is not set up yet' });
+  const email = normEmail(jsonBody(event).email);
+  if (email.length > 254 || !EMAIL_RE.test(email)) return res(400, { error: 'that email address doesn\'t look right' });
+  const uid = uidOf(email), pk = `user#${uid}`, now = Date.now();
+  const prev = (await getItem(pk, 'signin')) || {};
+  const recent = (prev.sends || []).filter(t => now - t < 3600_000);
+  if (recent.length >= SENDS_PER_HOUR) return res(200, { ok: true });   // quietly: no mail bombing someone's inbox
+  const tok = secret(32), code = String(randomInt(1_000_000)).padStart(6, '0');
+  await db.send(new PutCommand({ TableName: TABLE, Item: { pk, sk: 'signin', email, tokHash: sha(tok), codeHash: sha(uid + code), tries: 0,
+    exp: now + SIGNIN_MS, sends: [...recent, now], ttl: epoch(1) } }));
+  const link = `${SITE}/score.html#signin=${uid}.${tok}`, m = signinEmail(link, code);
+  await ses.send(new SendEmailCommand({
+    FromEmailAddress: process.env.MAIL_FROM || 'cricketscores.co <signin@cricketscores.co>',
+    Destination: { ToAddresses: [email] },
+    Content: { Simple: { Subject: { Data: `Your cricketscores.co sign-in code: ${code}` }, Body: { Text: { Data: m.text }, Html: { Data: m.html } } } },
+  }));
+  return res(200, { ok: true });
+}
+
+async function signinFinish(event) {
+  if (!process.env.AUTH_SECRET) return res(503, { error: 'sign-in is not set up yet' });
+  const b = jsonBody(event), now = Date.now();
+  let uid, check;
+  if (b.token) {
+    if (!TOKEN_RE.test(String(b.token))) return res(400, { error: 'expired' });
+    const [u, tok] = String(b.token).split('.'); uid = u; check = it => same(it.tokHash, sha(tok));
+  } else {
+    const email = normEmail(b.email), code = String(b.code || '').replace(/\D/g, '');
+    if (!EMAIL_RE.test(email) || code.length !== 6) return res(400, { error: 'wrong code' });
+    uid = uidOf(email); check = it => same(it.codeHash, sha(uid + code));
+  }
+  const pk = `user#${uid}`, it = await getItem(pk, 'signin');
+  if (!it || !it.tokHash || it.exp < now) return res(400, { error: 'expired' });
+  if (!check(it)) {
+    if (b.token) return res(400, { error: 'expired' });
+    // Wrong code: count it, and after five the code is used up (a 6-digit code can't be guessed in five goes).
+    const tries = (it.tries || 0) + 1;
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: { pk, sk: 'signin' },
+      UpdateExpression: tries >= CODE_TRIES ? 'REMOVE tokHash, codeHash' : 'SET tries = :t', ...(tries >= CODE_TRIES ? {} : { ExpressionAttributeValues: { ':t': tries } }) }));
+    return res(400, { error: tries >= CODE_TRIES ? 'expired' : 'wrong code' });
+  }
+  // Used once: whoever removes it first wins, so a link and its code can't both sign in.
+  try {
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: { pk, sk: 'signin' }, UpdateExpression: 'REMOVE tokHash, codeHash',
+      ConditionExpression: 'tokHash = :h', ExpressionAttributeValues: { ':h': it.tokHash } }));
+  } catch (e) { if (e.name === 'ConditionalCheckFailedException') return res(400, { error: 'expired' }); throw e; }
+  let acct = await getItem(pk, 'acct');
+  if (!acct) { acct = { pk, sk: 'acct', email: it.email, created: now }; }
+  acct.lastSignin = now; acct.ttl = epoch(SESSION_DAYS);
+  await db.send(new PutCommand({ TableName: TABLE, Item: acct }));
+  const sess = secret(32);
+  await db.send(new PutCommand({ TableName: TABLE, Item: { pk, sk: `sess#${sha(sess)}`, created: now, ttl: epoch(SESSION_DAYS) } }));
+  return res(200, { session: `${uid}.${sess}`, ...account(acct) });
+}
+
+async function sessionOf(event) {
+  const t = String((event.headers || {})['x-session'] || '');
+  if (!TOKEN_RE.test(t)) return null;
+  const [uid, s] = t.split('.'), pk = `user#${uid}`, sk = `sess#${sha(s)}`;
+  const it = await getItem(pk, sk); if (!it) return null;
+  const acct = await getItem(pk, 'acct'); if (!acct) return null;
+  return { pk, sk, acct };
+}
+
+async function me(event, action) {
+  if (!process.env.AUTH_SECRET) return res(503, { error: 'sign-in is not set up yet' });
+  const s = await sessionOf(event);
+  if (!s) return res(401, { error: 'signed out' });
+  const { pk, acct } = s;
+  if (action === 'get') return res(200, account(acct));
+  if (action === 'signout') { await db.send(new DeleteCommand({ TableName: TABLE, Key: { pk, sk: s.sk } })); return res(200, { ok: true }); }
+  if (action === 'link') {
+    const b = jsonBody(event), ch = String(b.ch || '').toLowerCase(), key = String(b.key || '');
+    if (!CODE_RE.test(ch) || !KEY_RE.test(key)) return res(400, { error: 'bad channel' });
+    if (acct.ch && acct.ch !== ch && !b.replace) return res(409, { error: 'account has a channel', ch: acct.ch });
+    if (!(await keyOk(`ch#${ch}`, key, true))) return res(403, { error: 'wrong key' });
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: { pk, sk: 'acct' }, UpdateExpression: 'SET ch = :c, keyBox = :k',
+      ExpressionAttributeValues: { ':c': ch, ':k': seal(key) } }));
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: { pk: `ch#${ch}`, sk: 'meta' }, UpdateExpression: 'SET #o = :u',
+      ExpressionAttributeNames: { '#o': 'owner' }, ExpressionAttributeValues: { ':u': pk.slice(5) } }));
+    return res(200, { ok: true, ch });
+  }
+  if (action === 'delete') {
+    // Everything: the channel's matches, teams, players and alert sign-ups, then the account and its sessions.
+    for (const p of [acct.ch ? `ch#${acct.ch}` : null, pk].filter(Boolean)) {
+      let start;
+      do {
+        const r = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :p', ExpressionAttributeValues: { ':p': p },
+          ProjectionExpression: 'pk, sk', ExclusiveStartKey: start }));
+        for (const it of r.Items || []) await db.send(new DeleteCommand({ TableName: TABLE, Key: { pk: it.pk, sk: it.sk } }));
+        start = r.LastEvaluatedKey;
+      } while (start);
+    }
+    return res(200, { ok: true });
+  }
+  return res(404, { error: 'not found' });
 }
 
 async function feed(pk, q) {
@@ -251,6 +406,9 @@ export const handler = async event => {
     if (route === 'GET /health') return res(200, { ok: true });
     if (route === 'POST /playhq/{secret}') return await playhq(event, p.secret);
     if (route === 'GET /push/key') return res(200, { key: process.env.VAPID_PUBLIC || '' });
+    if (route === 'POST /auth/{action}') return p.action === 'start' ? await signinStart(event) : p.action === 'finish' ? await signinFinish(event) : res(404, { error: 'not found' });
+    if (route === 'GET /me') return await me(event, 'get');
+    if (route === 'POST /me/{action}') return ['link', 'signout', 'delete'].includes(p.action) ? await me(event, p.action) : res(404, { error: 'not found' });
     const code = String(p.code || '').toLowerCase();
     if (!CODE_RE.test(code)) return res(400, { error: 'bad channel code' });
     const pk = `ch#${code}`;

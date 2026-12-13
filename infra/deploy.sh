@@ -24,15 +24,19 @@ if ! $AWS s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
   $AWS s3api put-bucket-tagging --bucket "$BUCKET" --tagging 'TagSet=[{Key=project,Value=cricket-live}]'
 fi
 
-PARAMS=()
+OVR=()   # parameter overrides, all passed in one --parameter-overrides
 # VAPID_KEYS_FILE=<json with publicKey/privateKey> infra/deploy.sh sets the alert keys (kept on later deploys)
 if [ -n "${VAPID_KEYS_FILE:-}" ]; then
-  PARAMS=(--parameter-overrides "VapidPublicKey=$(node -p "require('$VAPID_KEYS_FILE').publicKey")" "VapidPrivateKey=$(node -p "require('$VAPID_KEYS_FILE').privateKey")")
+  OVR+=("VapidPublicKey=$(node -p "require('$VAPID_KEYS_FILE').publicKey")" "VapidPrivateKey=$(node -p "require('$VAPID_KEYS_FILE').privateKey")")
 fi
 if ! $AWS cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then
-  # first deploy only: generate the PlayHQ webhook secret (kept on later deploys)
-  PARAMS=(--parameter-overrides "PlayHQWebhookSecret=$(openssl rand -hex 24)")
+  # first deploy only: generate the PlayHQ webhook secret and the accounts secret (kept on later deploys)
+  OVR+=("PlayHQWebhookSecret=$(openssl rand -hex 24)" "AuthSecret=$(openssl rand -hex 32)")
+elif [ -z "$($AWS cloudformation describe-stacks --stack-name "$STACK" --query "Stacks[0].Parameters[?ParameterKey=='AuthSecret'].ParameterKey" --output text)" ]; then
+  # the stack predates accounts: generate their secret once (kept on later deploys, like the PlayHQ one)
+  OVR+=("AuthSecret=$(openssl rand -hex 32)")
 fi
+PARAMS=(); [ ${#OVR[@]} -gt 0 ] && PARAMS=(--parameter-overrides "${OVR[@]}")
 
 # The function's one dependency (web-push, for alerts) goes in the package
 (cd backend && npm install --omit=dev --no-audit --no-fund --silent)
