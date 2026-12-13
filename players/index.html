@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797162204">
+<meta name="page-version" content="1797162422">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -902,6 +902,15 @@ const THEMES = [
 const W_ = 360, H_ = 640;   // artwork drawn in phone proportions
 const words = (t, d0 = 0, step = .07) => t.split(' ').map((w, i) => `<span class="rv" style="--d:${(d0 + i * step).toFixed(2)}s">${w}</span>`).join(' ');
 const lines = (arr, d0 = 0, step = .12) => arr.map((l, i) => `<span class="mask"><span class="rv" style="--d:${(d0 + i * step).toFixed(2)}s">${l}</span></span>`).join('');
+function ringOrder(names, links) {
+  const pos = new Map(names.map((n, i) => [n, i])), N = names.length, order = [...names];
+  const cost = () => links.reduce((a, [x, y, w]) => { const d = Math.abs(pos.get(x) - pos.get(y)), ring = Math.min(d, N - d); return a + w * (1 - ring / (N / 2)) ** 2; }, 0);
+  let best = cost(), better = true;
+  for (let pass = 0; better && pass < 12; pass++) { better = false;   // swap any two seats while it helps (deterministic, so the ring is the same every time)
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const a = order[i], b = order[j]; order[i] = b; order[j] = a; pos.set(a, j); pos.set(b, i);
+      const c = cost(); if (c < best - 1e-9) { best = c; better = true; } else { order[i] = a; order[j] = b; pos.set(a, i); pos.set(b, j); } } }
+  return order;
+}
 const webLine = (k, x1, y1, x2, y2, a, b, v, t, attrs) => `<line ${attrs} data-k="${k}" data-a="${esc(a)}" data-b="${esc(b)}" data-v="${v}" data-t="${esc(t)}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line class="hit" data-k="${k}" data-a="${esc(a)}" data-b="${esc(b)}" data-v="${v}" data-t="${esc(t)}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="16"/>`;
 const chart = (w, h, inner, extra = '') => `<svg class="wr-chart" viewBox="0 0 ${w} ${h}" style="${extra}">${inner}</svg>`;
 const blobs = (a, b) => `<circle class="drift" cx="300" cy="90" r="150" fill="${a}" opacity=".55"/><circle class="drift" style="animation-delay:-3s" cx="40" cy="560" r="170" fill="${b}" opacity=".45"/>`;
@@ -1137,7 +1146,7 @@ function teamSlides(tk, y) {
   // the team web: everyone in a ring, joined by the runs they've added together
   const links = [...stands.reduce((m, x) => m.set(x.pair, (m.get(x.pair) || 0) + x.r), new Map())].map(([k, v]) => [k.split(' & '), v]).filter(([ps]) => ps.every(n => SQ.some(p => p.short === n)));
   if (links.length >= 5) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('The team web')}</div><div class="wr-h">${lines([`${links.length} batting pairs`], .05)}</div>` + chart(300, 300, (() => {
-    const cx = 150, cy = 150, R = 122, pos = {}; SQ.forEach((p, k) => { const a = -Math.PI / 2 + k * 2 * Math.PI / SQ.length; pos[p.short] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+    const cx = 150, cy = 150, R = 122, pos = {}; ringOrder(SQ.map(p => p.short), links.map(([ps, v]) => [ps[0], ps[1], v])).forEach((n, k) => { const a = -Math.PI / 2 + k * 2 * Math.PI / SQ.length; pos[n] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
     const lm = Math.max(...links.map(l => l[1])), top = links.reduce((a, l) => l[1] > a[1] ? l : a);
     return links.sort((a, c) => a[1] - c[1]).map(([ps, v], k) => { const [x1, y1] = pos[ps[0]], [x2, y2] = pos[ps[1]], hot = ps === top[0];
         return webLine(k, x1.toFixed(1), y1.toFixed(1), x2.toFixed(1), y2.toFixed(1), ps[0], ps[1], v, `${ps[0]} & ${ps[1]} · ${v} runs together`, `class="dash" style="--len:300;--d:${(.3 + k * .02).toFixed(2)}s" stroke="${hot ? '#D7F953' : '#fff'}" stroke-opacity="${hot ? 1 : .2 + v / lm * .5}" stroke-width="${(1 + v / lm * 6).toFixed(1)}"`); }).join('') +
@@ -1159,7 +1168,7 @@ function teamSlides(tk, y) {
   // the wicket web: bowlers and the catchers or keepers who held on for them, everyone in a ring
   const wlinks = combos.filter(c => SQ.some(p => p.short === c.b) && SQ.some(p => p.short === c.f));
   if (wlinks.length >= 5) X.push([t => `<circle class="drift" cx="330" cy="60" r="110" fill="${t[2]}" opacity=".25"/><circle class="drift" style="animation-delay:-3s" cx="20" cy="610" r="130" fill="${t[3]}" opacity=".25"/>`, `<div class="wr-k">${words('The wicket web')}</div><div class="wr-h">${lines([`${wlinks.reduce((a, c) => a + c.n, 0)} combined`], .05)}</div>` + chart(300, 300, (() => {
-    const cx = 150, cy = 150, R = 122, pos = {}; SQ.forEach((p, k) => { const a = -Math.PI / 2 + k * 2 * Math.PI / SQ.length; pos[p.short] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+    const cx = 150, cy = 150, R = 122, pos = {}; ringOrder(SQ.map(p => p.short), wlinks.map(c => [c.b, c.f, c.n])).forEach((n, k) => { const a = -Math.PI / 2 + k * 2 * Math.PI / SQ.length; pos[n] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
     const mx = Math.max(...wlinks.map(c => c.n)), top = wlinks[0];
     return [...wlinks].sort((a, c) => a.n - c.n).map((c, k) => { const [x1, y1] = pos[c.b], [x2, y2] = pos[c.f], hot = c === top; return webLine(k, x1.toFixed(1), y1.toFixed(1), x2.toFixed(1), y2.toFixed(1), c.b, c.f, c.n, `${c.b} to ${c.f} · ${pl(c.n, 'dismissal')}`, `class="dash" style="--len:300;--d:${(.3 + k * .03).toFixed(2)}s" stroke="${hot ? '#f037a5' : '#9cf0e1'}" stroke-opacity="${hot ? 1 : .25 + c.n / mx * .5}" stroke-width="${(1.2 + c.n / mx * 6).toFixed(1)}"`); }).join('') +
       SQ.map((p, k) => { const [x, y] = pos[p.short], inv = wlinks.some(c => c.b === p.short || c.f === p.short); return `<g class="pop" data-node="${esc(p.short)}" style="--d:${(.9 + k * .04).toFixed(2)}s;opacity:${inv ? 1 : .35}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" fill="${colOf(p.short)}"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#1a0f3d">${esc(ini2(p.short))}</text></g>`; }).join('');
