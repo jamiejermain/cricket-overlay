@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797164513">
+<meta name="page-version" content="1797164630">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -105,18 +105,22 @@ addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
   .pgrid button.on { background:rgba(215,249,83,.12); border-color:var(--lime); color:#fff; }
   /* the two Wrapped side by side as cards, the way a music app shows playlists */
   .wraprow { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 26px; }
-  .wtile { position:relative; overflow:hidden; aspect-ratio:1/1; border:0; border-radius:24px; padding:14px; color:#fff; text-align:left; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 14px 34px rgba(0,0,0,.3); }
-  .wtile:only-child { grid-column:1/-1; aspect-ratio:2.2/1; }
-  @media (min-width:560px) { .wtile { aspect-ratio:1.7/1; } .wtile:only-child { aspect-ratio:3.4/1; } }   /* square cards suit a phone; on an iPad or laptop they'd swallow the screen */
+  .wraphd { position:relative; font:800 12px var(--num); letter-spacing:3px; text-transform:uppercase; color:var(--lime); margin:2px 0 10px; display:flex; align-items:center; gap:10px; }
+  .wraphd::before { content:''; width:18px; height:6px; border-radius:3px; background:var(--lime); }
+  /* the words sit along the bottom next to the play button: text floating in the middle of a card looked unfinished */
+  .wtile { position:relative; overflow:hidden; aspect-ratio:1.35/1; border:0; border-radius:22px; padding:14px; color:#fff; text-align:left; cursor:pointer; display:flex; align-items:flex-end; justify-content:space-between; gap:8px; box-shadow:0 14px 34px rgba(0,0,0,.3); }
+  .wtile:only-child { grid-column:1/-1; aspect-ratio:2.6/1; }
+  @media (min-width:560px) { .wtile { aspect-ratio:2/1; } .wtile:only-child { aspect-ratio:4/1; } }   /* on an iPad or laptop the cards stay low so they don't swallow the screen */
   .wtile.me { background:linear-gradient(150deg,#ff3d7f,#7b2ff7 75%); }
   .wtile.team { background:linear-gradient(150deg,#2d46b9 10%,#1ed760 110%); }
   .wtile::before, .wtile::after { content:''; position:absolute; border-radius:50%; pointer-events:none; }
-  .wtile::before { width:120%; aspect-ratio:1; right:-62%; top:-58%; background:rgba(255,255,255,.14); }
-  .wtile::after { width:70%; aspect-ratio:1; left:-28%; bottom:-34%; background:rgba(0,0,0,.14); }
-  .wtile small { position:relative; z-index:1; font:800 11px var(--num); letter-spacing:2.5px; text-transform:uppercase; opacity:.9; }
-  .wtile b { position:relative; z-index:1; display:block; font:800 italic clamp(24px,7.4vw,34px)/.92 var(--num); text-transform:uppercase; }
-  .wtile em { position:relative; z-index:1; align-self:flex-end; width:38px; height:38px; border-radius:50%; background:#fff; display:grid; place-items:center; margin-top:-30px; }
-  .wtile em::before { content:''; border-left:12px solid #0a0f24; border-top:7px solid transparent; border-bottom:7px solid transparent; margin-left:3px; }
+  .wtile::before { width:110%; aspect-ratio:1; right:-55%; top:-75%; background:rgba(255,255,255,.14); }
+  .wtile::after { width:60%; aspect-ratio:1; left:-22%; top:-38%; background:rgba(0,0,0,.12); }
+  .wtile span { position:relative; z-index:1; min-width:0; }
+  .wtile b { display:block; font:800 italic clamp(26px,8vw,36px)/.9 var(--num); text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .wtile small { display:block; font:800 13px var(--num); letter-spacing:2px; opacity:.85; margin-top:3px; }
+  .wtile em { position:relative; z-index:1; flex:none; width:36px; height:36px; border-radius:50%; background:#fff; display:grid; place-items:center; }
+  .wtile em::before { content:''; border-left:11px solid #0a0f24; border-top:7px solid transparent; border-bottom:7px solid transparent; margin-left:3px; }
 
   .wrapothers { display:flex; gap:6px; flex-wrap:wrap; align-items:center; color:var(--muted); font-size:13px; }
   .wrapothers::before { content:'Everyone’s Wrapped:'; margin-right:4px; }
@@ -361,7 +365,7 @@ addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
     <div class="htop"><div class="eyebrow"><span class="ef">Career file ·</span><span id="span"></span></div><button class="pswitch" id="pswitch" aria-haspopup="dialog" aria-label="Switch player"></button></div>
     <h1 id="pname">Loading<span>players</span></h1>
     <div class="tags" id="tags"></div>
-    <div class="wraprow" id="wraprow"></div>
+    <div class="wraphd">Wrapped</div><div class="wraprow" id="wraprow"></div>
     <div class="big" id="big"></div>
 
   </div>
@@ -639,9 +643,9 @@ const psheet = on => $('#psheet').classList.toggle('on', on);
 $('#pswitch').onclick = () => psheet(true);
 $('#psheet').onclick = e => { if (e.target.id === 'psheet') psheet(false); };
 $('#players').querySelectorAll('button').forEach(b => b.onclick = () => { psheet(false); go(b.dataset.p); scrollTo(0, 0); });
-$('#tags').innerHTML = [[J.role, ''], [(clubOf(J) || 'Club').replace(/ (CC|Cricket Club)$/, ''), 'CC'], ['Westlake Boys', 'High School'], [`${J.games.length}`, 'scorecards on file']].map(([a, b]) => `<span class="tag"><b>${esc(a)}</b> ${b}</span>`).join('');
+$('#tags').innerHTML = [[(clubOf(J) || 'Club').replace(/ (CC|Cricket Club)$/, ''), 'CC'], ['Westlake Boys', 'High School'], [`${J.games.length}`, 'scorecards on file']].map(([a, b]) => `<span class="tag"><b>${esc(a)}</b> ${b}</span>`).join('');
 const wy = Math.max(...PKEYS.flatMap(k => PL[k].games.map(g => +(g.date || '0').slice(0, 4))));
-$('#wraprow').innerHTML = `<button class="wtile me" data-w="${J.key}"><small>${wy} · ${esc(J.short)}</small><b>My<br>Wrapped</b><em></em></button>` + Object.entries(TEAMS).filter(([k, t]) => J.games.some(g => t.test(g))).map(([k, t]) => `<button class="wtile team" data-t="${k}"><small>2026 · Team</small><b>${esc(t.name)}<br>Wrapped</b><em></em></button>`).join('');   // just this player's Wrapped and the team's: anyone else's is one tap away in the player switcher at the top
+$('#wraprow').innerHTML = `<button class="wtile me" data-w="${J.key}"><span><b${J.short.length > 7 ? ' style="font-size:clamp(18px,5.2vw,26px)"' : ''}>${esc(J.short)}</b><small>${wy}</small></span><em></em></button>` + Object.entries(TEAMS).filter(([k, t]) => J.games.some(g => t.test(g))).map(([k, t]) => `<button class="wtile team" data-t="${k}"><span><b>${esc(t.name.replace(/^Westlake /, ''))}</b><small>2026</small></span><em></em></button>`).join('');
 $('#wraprow').querySelectorAll('[data-w]').forEach(b => b.onclick = () => go(`wrapped-${b.dataset.w}-${wy}`));
 $('#wraprow').querySelectorAll('[data-t]').forEach(b => b.onclick = () => go(`team-${b.dataset.t}-2026`));
 if (scoped()) {
