@@ -9,7 +9,8 @@
 //    { t:'bowler', name, mid? }                    bowler for the new over (mid = mid-over change)
 //    { t:'ball', runs, extra?, wicket?, next? }    a delivery
 //         extra:  'wd' | 'nb' | 'b' | 'lb'
-//         wicket: { type, fielder?, out?: 'striker'|'nonStriker' }
+//         wicket: { type, fielder?, out?: 'striker'|'nonStriker', fielder2?, direct? }
+//                 run out: fielder threw it, fielder2 broke the stumps ("run out (Jones/Smith)"); direct = a direct hit
 //         next:   id of the incoming batter after a wicket
 //         bdy:    true if the runs went to the boundary (absent = old behaviour: 4 or 6 off the bat is one)
 //         ran:    runs the batters actually ran, when it differs (boundary overthrows: ran 2 + 4 = 6, not a SIX)
@@ -202,13 +203,16 @@
           case 'lbw': ob.how = 'lbw'; ob.bow = `b ${bs}`; break;
           case 'stumped': ob.how = f ? `st ${f}` : 'stumped'; ob.bow = `b ${bs}`; break;
           case 'hit wicket': ob.how = 'hit wicket'; ob.bow = `b ${bs}`; break;
-          case 'run out': ob.how = f ? `run out (${f})` : 'run out'; ob.bow = ''; break;
+          case 'run out': {   // the scorecard way: thrower/whoever broke the stumps, or one name for a direct hit
+            const f2 = w.fielder2 && w.fielder2 !== w.fielder ? shortName(w.fielder2) : '';
+            ob.how = f ? `run out (${f}${f2 ? '/' + f2 : ''})` : 'run out'; ob.bow = ''; break;
+          }
           default: ob.how = w.type; ob.bow = '';
         }
         if (BOWLER_WICKETS.includes(w.type)) bw.wkts++;
         inn.wkts++; inn.fow.push({ w: inn.wkts, r: inn.runs, b: inn.legal, name: ob.name });
         chip = { t: 'W', k: 'wkt' };
-        wicket = { type: w.type, batter: { ...ob }, text: [ob.how, ob.bow].filter(Boolean).join(' ') };
+        wicket = { type: w.type, batter: { ...ob }, text: [ob.how, ob.bow].filter(Boolean).join(' '), ...(w.direct ? { direct: true } : {}) };
         const slot = inn.striker === outId ? 'striker' : 'nonStriker';
         if (inn.wkts >= this.maxWkts() || this.available().length === 0) allOut = true;
         else { this.bringIn(slot, o.next); newId = inn[slot]; }

@@ -177,6 +177,7 @@
   .mo-l1 em.how { color:#c9cff0; font-weight:600; }   /* as a scorecard writes it: "c Hart b Shaw", not shouted */
   .mo-l2 { margin-top:7px; font-size:23px; font-weight:700; letter-spacing:2px; color:#c9cff0; white-space:nowrap; animation:fadeUp .4s .5s both; }
   .mo-l2 b { color:#fff; font-weight:800; }
+  .mo-l2 b.dh { color:#ffd54f; }   /* a direct hit is the part worth shouting about */
 
   #layer.out { animation:out .45s forwards; }
   @keyframes out { to { opacity:0; transform:scale(1.02); } }
@@ -418,7 +419,7 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=keep1"></script>
+<script src="engine.js?v=ro1"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 /* ═══════════════ helpers ═══════════════
@@ -813,7 +814,7 @@ function wicketHTML(ev) {
   if (k < 0) k = inn.fow.length - 1;
   const f = inn.fow[k], pf = inn.fow[k - 1] || { r: 0, b: 0 };
   const sr = b.balls ? Math.round(b.runs / b.balls * 100) : 0;
-  const tag = b.runs >= 100 ? 'CENTURY' : b.runs >= 50 ? 'FIFTY' : '';
+  const tag = ev.wicket.direct ? 'DIRECT HIT' : b.runs >= 100 ? 'CENTURY' : b.runs >= 50 ? 'FIFTY' : '';
   const bw = BOWLER_WKTS.includes(String(ev.wicket.type).toLowerCase()) ? inn.bowlers[inn.bowler] : null;
   const foot = [
     f ? `<span><i>${ordinal(f.w).toUpperCase()} WICKET</i>${f.r}-${f.w} <i>(${oversStr(f.b)} OV)</i></span>` : '',
@@ -855,7 +856,7 @@ function wicketMoment(ev) {
   if (k < 0) k = inn.fow.length - 1;
   const f = inn.fow[k], pf = inn.fow[k - 1] || { r: 0, b: 0 };
   const bw = BOWLER_WKTS.includes(String(ev.wicket.type).toLowerCase()) ? inn.bowlers[inn.bowler] : null;
-  const bits = [f ? `<b>${ordinal(f.w).toUpperCase()} WICKET</b> AT ${f.r}` : '', f ? `PARTNERSHIP ${f.r - pf.r} (${f.b - pf.b})` : '',
+  const bits = [ev.wicket.direct ? '<b class="dh">DIRECT HIT</b>' : '', f ? `<b>${ordinal(f.w).toUpperCase()} WICKET</b> AT ${f.r}` : '', f ? `PARTNERSHIP ${f.r - pf.r} (${f.b - pf.b})` : '',
     bw ? `${esc(surname(bw.name))} ${bw.wkts}-${bw.runs}` : ''].filter(Boolean).join(' · ');
   return momentHTML('wkt', 'WICKET!', `${esc(b.name.toUpperCase())}<em>${b.runs} (${b.balls})</em><em class="how">${esc(String(ev.wicket.text || ''))}</em>`, bits);
 }
@@ -1261,8 +1262,14 @@ function buildControls() {
 /* ═══════════════ boot ═══════════════ */
 const stage = document.getElementById('stage');
 function fit() {
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px,${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+  // The embedded demo (?demo&embed, on the front page) fills its frame edge to edge: in a frame wider than 16:9
+  // (a phone held sideways is ~19.5:9) the stage gets wider instead of being letterboxed with bars down the
+  // sides. Cards are centred and the score bar is anchored to both edges, so they sit right on a wider stage.
+  // A real stream keeps the fixed 1920×1080 stage.
+  const W = EMBED ? Math.max(1920, Math.round(1080 * innerWidth / innerHeight)) : 1920;
+  stage.style.width = W + 'px';
+  const s = Math.min(innerWidth / W, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - W * s) / 2}px,${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
 }
 addEventListener('resize', fit); fit();
 setInterval(rotateStatus, CFG.statusRotateMs || 6000);

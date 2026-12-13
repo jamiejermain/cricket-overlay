@@ -193,6 +193,7 @@
   .bseg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; padding:4px; border-radius:14px; background:#eef1f7; margin-bottom:4px; }
   .bseg button { border:0; border-radius:10px; padding:11px 6px; background:transparent; font-weight:700; font-size:15px; color:var(--muted); }
   .bseg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(16,20,46,.14); }
+  .bseg button:disabled { opacity:.35; text-decoration:line-through; }
   .rgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
   .rgrid button { border:1.5px solid var(--line); background:#fff; border-radius:14px; min-height:54px; font:800 26px var(--num); color:var(--ink); }
   .rgrid button.on { background:var(--ink); border-color:var(--ink); color:#fff; }
@@ -207,7 +208,33 @@
   .wchips button.on { background:var(--wkt); border-color:var(--wkt); color:#fff; }
   .wchips button[data-wk=""].on { background:var(--ink); border-color:var(--ink); }
   .bsum { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:16px 0 10px; padding:12px 14px; border-radius:14px; background:#f3f5fa; font-size:15px; }
-  .bsum em { font-style:normal; font-weight:800; font-family:var(--num); font-size:18px; white-space:nowrap; color:var(--ink); }
+  /* the key number: what this ball adds to the score, in the cricketscores.co ink and lime */
+  .bsum em.tot { flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:76px; padding:6px 12px;
+    border-radius:12px; background:#040C1B; color:#D7F953; font-style:normal; line-height:1; }
+  .bsum em.tot b { font:800 30px var(--num); }
+  .bsum em.tot small { margin-top:3px; font:600 10.5px -apple-system,sans-serif; letter-spacing:.4px; color:#D1D4D9; text-transform:uppercase; }
+  .wnote { margin:8px 2px 0 !important; font-size:12.5px; }
+  /* wicket sheet */
+  .wwho { margin:-4px 0 14px; font-size:15px; color:var(--muted); } .wwho b { color:var(--ink); }
+  .wgrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .wtile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:96px; padding:12px 6px; border:0; border-radius:16px;
+    background:#f3f5fa; color:var(--ink); font-weight:700; font-size:16px; transition:background .12s, transform .06s; }
+  .wtile svg { color:var(--wkt); }
+  .wtile small { margin-top:-4px; font-size:11.5px; font-weight:500; color:var(--muted); }
+  .wtile:active { transform:scale(.97); background:#fde9e8; }
+  @media (hover:hover) { .wtile:hover { background:#fdeeed; } }
+  .wrare button { padding:8px 13px; font-size:13.5px; }
+  .wextra { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; margin-top:16px; padding:12px 14px; text-align:left;
+    border:1.5px dashed var(--line); border-radius:14px; background:#fff; color:var(--ink); }
+  .wextra b { display:block; font-size:15px; } .wextra small { font-size:12.5px; color:var(--muted); } .wextra i { font-style:normal; font-size:24px; color:var(--muted); }
+  /* run out by… */
+  .rchips { display:flex; flex-wrap:wrap; gap:6px; }
+  .rchip { display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--line); background:#fff; border-radius:99px; padding:8px 13px; font-weight:650; font-size:14px; }
+  .rchip em { font-style:normal; font-size:10.5px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; color:var(--blue); background:#e8f0fe; border-radius:6px; padding:1px 5px; }
+  .rchip.on { background:var(--ink); border-color:var(--ink); color:#fff; } .rchip.on em { background:#D7F953; color:#040C1B; }
+  .rchip:disabled { opacity:.3; }
+  .rsep { flex-basis:100%; height:0; }
+  .primary.big:disabled { opacity:.4; }
   .fhtag { margin-left:6px; padding:2px 8px; border-radius:6px; background:#7b1fa2; color:#fff; font-size:11px; letter-spacing:1px; }
   .pad.blocked .k:not(.util) { opacity:.3; pointer-events:none; }
   details summary { font-weight:700; cursor:pointer; padding:4px 0; }
@@ -255,7 +282,7 @@
 <div id="toast"></div>
 
 <script src="backend.js"></script>
-<script src="engine.js?v=keep1"></script>
+<script src="engine.js?v=ro1"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 const { replay, toState, fromState, statusList, other, oversStr, oversToBalls, list, normaliseSetup } = window.CricketEngine;
@@ -559,13 +586,17 @@ function bowlerSheet(mid) {
 }
 /* ── Any delivery, built up on one screen: what kind of ball, how many runs and how they came, the rare
    bits (to the rope, overthrows, one short) and a wicket if there was one. The everyday balls stay one tap
-   on the keypad; Wide, No ball, Bye, Leg bye and "Other ball…" open this, preset. Only the dismissals the
+   on the keypad; Wide, No ball, Bye, Leg bye and "More" open this, preset. Only the dismissals the
    Laws allow for that delivery are offered (see wicketsFor() in engine.js), so a free hit can't be "bowled". ── */
 const W_LABEL = { bowled: 'Bowled', caught: 'Caught', lbw: 'LBW', 'run out': 'Run out', stumped: 'Stumped', 'hit wicket': 'Hit wicket',
   'obstructing the field': 'Obstructing', 'hit the ball twice': 'Hit ball twice' };
-function allowedWickets(ex) {
-  const fh = !!m.inn.freeHit, list_ = window.CricketEngine.wicketsFor(ex || null, false);
-  return fh ? list_.filter(t => window.CricketEngine.wicketsFor(null, true).includes(t)) : list_;
+// ranRuns: runs were scored on this ball (run, overthrows or to the rope). Then the batters were running, so
+// the only ways out are run out or obstructing – nobody is stumped, bowled or caught off a ball that went for 4.
+const WHILE_RUNNING = ['run out', 'obstructing the field'];
+function allowedWickets(ex, ranRuns) {
+  const fh = !!m.inn.freeHit; let list_ = window.CricketEngine.wicketsFor(ex || null, false);
+  if (fh) list_ = list_.filter(t => window.CricketEngine.wicketsFor(null, true).includes(t));
+  return ranRuns ? list_.filter(t => WHILE_RUNNING.includes(t)) : list_;
 }
 function ballSheet(preset = {}) {
   const b = { ex: '', how: 'bat', runs: 0, bdy: false, ot: false, ran: 0, short: false, wkt: '', ...preset };
@@ -575,19 +606,33 @@ function ballSheet(preset = {}) {
   const draw = () => {
     if (wd()) b.how = 'bat';
     if (!canRope()) b.bdy = false;
-    if (b.wkt && !allowedWickets(b.ex).includes(b.wkt)) b.wkt = '';
-    const seg = (key, items, cur) => `<div class="seg bseg">${items.map(([v, l]) => `<button data-${key}="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const ranRuns = total() > 0 || b.bdy || b.ot;
+    if (b.wkt && !allowedWickets(b.ex, ranRuns).includes(b.wkt)) b.wkt = '';
+    const seg = (key, items, cur, off = []) => `<div class="seg bseg">${items.map(([v, l]) => `<button data-${key}="${v}" class="${String(cur) === String(v) ? 'on' : ''}" ${off.includes(v) ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
+    // Byes or leg byes mean it can't be a wide: leg byes touched the batter (which stops a wide being called),
+    // and on a wide anything they run is scored as wides, not byes.
+    const noWide = !wd() && b.how !== 'bat';
     const tog = (key, label, sub, on, show = true) => show ? `<button class="btog ${on ? 'on' : ''}" data-tog="${key}"><i></i><span>${label}<small>${sub}</small></span></button>` : '';
-    const wTypes = allowedWickets(b.ex);
+    const wTypes = allowedWickets(b.ex, ranRuns);
     const pen = wd() ? +(game.setup.match.wideRuns ?? 1) : b.ex === 'nb' ? +(game.setup.match.noBallRuns ?? 1) : 0;
     const scored = Math.max(0, total() - (b.short ? 1 : 0)), toTotal = pen + scored;
     const howWord = b.how === 'b' ? (scored === 1 ? 'bye' : 'byes') : b.how === 'lb' ? (scored === 1 ? 'leg bye' : 'leg byes') : (scored === 1 ? 'run' : 'runs');
-    const what = wd() ? `Wide${scored ? ` + ${scored} more` : ''}` : b.ex === 'nb' ? `No ball${scored ? ` + ${scored} ${b.how === 'bat' ? 'off the bat' : howWord}` : ''}`
-      : scored ? `${scored} ${howWord}${b.bdy ? ' (boundary)' : ''}` : 'Dot ball';
-    const summary = `${what}${b.ot ? ' · overthrows' : ''}${b.short ? ' · one short' : ''}${b.wkt ? ` · <b>${W_LABEL[b.wkt]}</b>` : ''}`;
+    // The sum, term by term: "1 wide + 2 run + 4 overthrows − 1 short". A wide or no-ball is already a run (or
+    // whatever the match setup says) before anything is run, which is the part that's easy to miss.
+    const word = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const kind = b.how === 'b' ? ['bye', 'byes'] : b.how === 'lb' ? ['leg bye', 'leg byes'] : wd() ? ['wide run', 'wide runs'] : ['run', 'runs'];
+    const terms = [];
+    if (pen) terms.push(word(pen, wd() ? 'wide' : 'no ball', wd() ? 'wides' : 'no balls'));
+    if (b.ot) { if (b.ran) terms.push(word(b.ran, ...(wd() ? ['run', 'run'] : kind))); terms.push('4 overthrows'); }
+    else if (total()) terms.push(b.bdy ? (b.how === 'bat' && !wd() ? (total() === 6 ? 'SIX' : 'FOUR') : `${total()} ${wd() ? 'to the rope' : kind[1] + ' to the rope'}`) : word(total(), ...(wd() ? ['run', 'run'] : kind)));
+    let sum = terms.join(' + ') || 'Dot ball';
+    if (b.short && total()) sum += ' − 1 short';
+    if (b.ex === 'nb' && total() && !b.ot && b.how === 'bat' && !b.bdy) sum += ' off the bat';
+    const summary = `${sum}${b.wkt ? ` · <b>${W_LABEL[b.wkt]}</b>` : ''}`;
     openSheet(preset.title || 'Ball', `
       <p class="lbl">Delivery${m.inn.freeHit ? ' <span class="fhtag">FREE HIT</span>' : ''}</p>
-      ${seg('ex', [['', 'Legal'], ['wd', 'Wide'], ['nb', 'No ball']], b.ex)}
+      ${seg('ex', [['', 'Legal'], ['wd', 'Wide'], ['nb', 'No ball']], b.ex, noWide ? ['wd'] : [])}
+      ${noWide ? `<p class="hint wnote">Not a wide: ${b.how === 'lb' ? 'leg byes mean the ball hit the batter' : 'runs on a wide count as wides, not byes'}.</p>` : ''}
       ${wd() ? '' : `<p class="lbl">Runs from</p>${seg('how', [['bat', 'The bat'], ['b', 'Byes'], ['lb', 'Leg byes']], b.how)}`}
       <p class="lbl">${b.ot ? 'Runs they ran before the overthrow went to the rope' : wd() ? 'Runs they ran (or 4 if it went to the rope)' : 'Runs'}</p>
       <div class="rgrid">${(b.ot ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5, 6, 7]).map(v => `<button data-run="${v}" class="${(b.ot ? b.ran : b.runs) === v ? 'on' : ''}">${v}</button>`).join('')}</div>
@@ -598,14 +643,15 @@ function ballSheet(preset = {}) {
       </div>
       <p class="lbl">Wicket</p>
       <div class="wchips"><button data-wk="" class="${b.wkt ? '' : 'on'}">No wicket</button>${wTypes.map(t => `<button data-wk="${t}" class="${b.wkt === t ? 'on' : ''}">${W_LABEL[t]}</button>`).join('')}</div>
-      <div class="bsum"><span>${summary}</span><em>${toTotal} to the total</em></div>
+      ${ranRuns ? '<p class="hint wnote">With runs scored, only run out or obstructing are possible.</p>' : ''}
+      <div class="bsum"><span>${summary}</span><em class="tot"><b>+${toTotal}</b><small>to the total</small></em></div>
       <button class="primary big" data-act="record">${b.wkt ? 'Next: wicket details' : 'Record ball'}</button>`,
     d => {
-      if (d.ex != null) { b.ex = d.ex; return draw(); }
+      if (d.ex != null) { if (d.ex === 'wd' && b.how !== 'bat') return; b.ex = d.ex; return draw(); }
       if (d.how) { b.how = d.how; return draw(); }
       if (d.run != null) { if (b.ot) b.ran = +d.run; else { b.runs = +d.run; b.bdy = canRope() && (b.runs === 6 || (b.runs === 4 && !wd())) ? true : b.bdy && canRope(); } return draw(); }
       if (d.tog) { if (d.tog === 'ot') { b.ot = !b.ot; b.bdy = false; } else b[d.tog] = !b[d.tog]; return draw(); }
-      if (d.wk != null) { b.wkt = d.wk; return draw(); }
+      if (d.wk != null) { b.wkt = d.wk; if (d.wk && !WHILE_RUNNING.includes(d.wk)) { b.runs = 0; b.ran = 0; b.ot = false; b.bdy = false; b.short = false; } return draw(); }
       if (d.act === 'record') {
         const a = { t: 'ball', runs: total(), bdy: !!b.bdy };
         if (b.ot) a.ran = b.ran;
@@ -626,13 +672,29 @@ function extraSheet(x) {
   if (x === 'nb') return ballSheet({ ex: 'nb', title: 'No ball' });
   return ballSheet({ how: x, runs: 1, title: x === 'b' ? 'Byes' : 'Leg byes' });
 }
-/* Wicket: how out (only what's possible off this ball), then just the questions that dismissal needs. */
+/* Wicket: how out (only what's possible off this ball), then just the questions that dismissal needs.
+   The five you'll use all season as big tiles, the rare ones as small chips, and the wide / no-ball case as a link
+   to the ball builder. Who's facing is said once at the top rather than on every option. */
+const W_ICON = {
+  bowled: '<path d="M7 21V9M12 21V9M17 21V9"/><path d="M6 7h5"/><path d="M14 5.5l5-2"/><circle cx="19.5" cy="9" r="1.6" fill="currentColor" stroke="none"/>',
+  caught: '<circle cx="12" cy="6" r="2.6"/><path d="M4 11c0 5 3.6 9 8 9s8-4 8-9"/><path d="M4 11h3M17 11h3"/>',
+  lbw: '<path d="M9 3h6v11l2.5 6.5h-11L9 14z"/><path d="M9 7.5h6M9 11h6"/><circle cx="19" cy="6" r="1.8" fill="currentColor" stroke="none"/>',
+  'run out': '<path d="M3 12h11"/><path d="M10 7l5 5-5 5"/><path d="M19 4v16M21.5 4v16"/>',
+  stumped: '<path d="M11 21V9M15 21V9M19 21V9"/><path d="M3 14c1.5-3 4-4.5 7-4.5"/><path d="M3 18h5"/>',
+  'hit wicket': '<path d="M5 21V10M9 21V10M13 21V10"/><path d="M21 3l-6 10"/><path d="M15 13l-1.2 2"/><path d="M12 15.5l1.5 1"/>',
+};
 function wicketSheet() {
-  const types = allowedWickets('');
-  openSheet('Wicket! How out?', opts(types.map(t => opt(t, W_LABEL[t], t === 'run out' ? 'either batter' : t === 'obstructing the field' ? 'either batter' : (m.inn.batters[m.inn.striker] || {}).name || '')).join('') +
-    opt('more', 'Off a wide or no ball…', 'stumped off a wide, run out off a no ball')) +
-    (m.inn.freeHit ? '<p class="hint" style="margin-top:10px">Free hit: only run out, obstructing or hitting the ball twice.</p>' : ''),
-  d => { if (d.v === 'more') return ballSheet({ ex: 'wd', title: 'Ball' }); wicketFlow({ t: 'ball', runs: 0 }, d.v, false); });
+  const inn = m.inn, st = inn.batters[inn.striker] || {}, bw = inn.bowlers[inn.bowler] || {};
+  const allowed = allowedWickets(''), main = ['bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket'].filter(t => allowed.includes(t));
+  const rare = allowed.filter(t => !main.includes(t));
+  const tile = t => `<button class="wtile" data-v="${t}"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${W_ICON[t] || ''}</svg><span>${W_LABEL[t]}</span>${t === 'run out' ? '<small>either batter</small>' : ''}</button>`;
+  openSheet('Wicket! How out?', `
+    <p class="wwho"><b>${esc(st.name || 'Striker')}</b> on strike${bw.name ? ` · ${esc(bw.name)} bowling` : ''}${inn.freeHit ? ' <span class="fhtag">FREE HIT</span>' : ''}</p>
+    <div class="wgrid">${main.map(tile).join('')}</div>
+    ${rare.length ? `<p class="lbl">Less common</p><div class="wchips wrare">${rare.map(t => `<button data-v="${t}">${W_LABEL[t]}</button>`).join('')}</div>` : ''}
+    ${inn.freeHit ? '<p class="hint wnote">Free hit: the batter can only be out run out, obstructing or hitting the ball twice.</p>' : ''}
+    <button class="wextra" data-v="more"><span><b>Off a wide or a no ball?</b><small>stumped off a wide, run out off a no ball</small></span><i>›</i></button>`,
+  d => { if (d.v === 'more') return ballSheet({ ex: 'wd', title: 'Ball' }); if (d.v) wicketFlow({ t: 'ball', runs: 0 }, d.v, false); });
 }
 function wicketFlow(base, type, runsKnown) {
   const inn = m.inn, st = inn.batters[inn.striker], ns = inn.batters[inn.nonStriker], bw = inn.bowlers[inn.bowler];
@@ -651,7 +713,7 @@ function wicketFlow(base, type, runsKnown) {
     if (eitherEnd && w.out === undefined) return openSheet('Who is out?', opts(opt('striker', st.name, 'on strike') + (ns ? opt('nonStriker', ns.name, 'non-striker') : '')), d => { w.out = d.v; step(); });
     if (type === 'run out' && !runsKnown && base.runs === 0 && w.runs === undefined)
       return openSheet('Runs completed before the run out', opts([0, 1, 2, 3].map(v => opt(v, String(v))).join('')), d => { w.runs = +d.v; step(); });
-    if (type === 'run out' && w.fielder === undefined) return openSheet('Run out by…', opts(fielders.map(n => opt(n, n)).join('')) + skip, d => { w.fielder = d.act === 'skip' ? '' : d.v; step(); });
+    if (type === 'run out' && w.fielder === undefined) return runOutBy(w, fielders, keeper, bw, step);
     const avail = m.available(), lastOne = inn.wkts + 1 >= m.maxWkts() || !avail.length;
     if (!lastOne && w.next === undefined)
       return openSheet('Next batter in', opts(avail.map(b => opt(b.id, b.name, b.status === 'retired' ? 'retired – coming back' : '')).join('')), d => { w.next = +d.v; step(); });
@@ -662,7 +724,8 @@ function wicketFlow(base, type, runsKnown) {
         d => { w.onStrike = d.v; step(); });
     }
     closeSheet();
-    commit({ ...base, ...(w.runs != null ? { runs: w.runs } : {}), wicket: { type, ...(w.fielder ? { fielder: w.fielder } : {}), ...(w.out ? { out: w.out } : {}) },
+    commit({ ...base, ...(w.runs != null ? { runs: w.runs } : {}), wicket: { type, ...(w.fielder ? { fielder: w.fielder } : {}), ...(w.out ? { out: w.out } : {}),
+        ...(w.fielder2 ? { fielder2: w.fielder2 } : {}), ...(w.direct ? { direct: true } : {}) },
       ...(w.next != null ? { next: w.next } : {}), ...(w.onStrike ? { onStrike: w.onStrike } : {}), ...(w.kp ? { kp: w.kp } : {}) });
   };
   step();
@@ -674,6 +737,37 @@ function keeperSheet() {
   openSheet(`${team(inn.bowl).name} – who's keeping now?`, opts(list(team(inn.bowl).players).map(n =>
     opt(n, n, n === cur ? 'keeping now' : list(inn.keepers).includes(n) ? 'kept earlier' : '', n === cur || (bw && n === bw.name) ? 'disabled' : '')).join('')),
   d => { closeSheet(); commit({ t: 'keeper', name: d.v }); });
+}
+/* Run out by…: a direct hit is one name; a throw is "thrower/whoever broke the stumps" (usually the keeper or the
+   bowler, so they're offered first). The preview shows how it will read on the scorecard. */
+function runOutBy(w, fielders, keeper, bw, done) {
+  const r = { mode: 'throw', a: '', b: '' };
+  const tagOf = n => (n === keeper ? 'keeper' : n === (bw && bw.name) ? 'bowler' : '');
+  const chip = (key, n, on, extra = '') => `<button class="rchip ${on ? 'on' : ''}" data-${key}="${esc(n)}" ${extra}>${esc(n)}${tagOf(n) ? `<em>${tagOf(n)}</em>` : ''}</button>`;
+  const draw = () => {
+    const direct = r.mode === 'direct', takers = [keeper, bw && bw.name].filter(Boolean).filter((n, i, a) => a.indexOf(n) === i);
+    const others = fielders.filter(n => !takers.includes(n));
+    const ready = direct ? !!r.a : !!(r.a && r.b);
+    const sn = n => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? `${p[0][0]}. ${p.slice(1).join(' ')}` : n; };
+    const preview = r.a ? `run out (${sn(r.a)}${!direct && r.b ? '/' + sn(r.b) : ''})` : 'run out (…)';
+    openSheet('Run out', `
+      <div class="seg bseg"><button data-mode="throw" class="${direct ? '' : 'on'}">Thrown in</button><button data-mode="direct" class="${direct ? 'on' : ''}">Direct hit 🎯</button></div>
+      <p class="lbl">${direct ? 'Who hit the stumps?' : 'Who threw it?'}</p>
+      <div class="rchips">${fielders.map(n => chip('ra', n, r.a === n)).join('')}</div>
+      ${direct ? '' : `<p class="lbl">Who broke the stumps?</p>
+      <div class="rchips">${takers.map(n => chip('rb', n, r.b === n, n === r.a ? 'disabled' : '')).join('')}${others.length ? '<span class="rsep"></span>' : ''}${others.map(n => chip('rb', n, r.b === n, n === r.a ? 'disabled' : '')).join('')}</div>`}
+      <div class="bsum"><span>${esc(preview)}${direct && r.a ? ' · <b>DIRECT HIT</b>' : ''}</span></div>
+      <button class="primary big" data-act="ok" ${ready ? '' : 'disabled'}>Next</button>
+      <div class="sheet-foot"><button class="ghost" data-act="skip">Not sure – skip</button></div>`,
+    d => {
+      if (d.mode) { r.mode = d.mode; if (r.mode === 'direct') r.b = ''; return draw(); }
+      if (d.ra != null) { r.a = d.ra; if (r.b === r.a) r.b = ''; return draw(); }
+      if (d.rb != null) { r.b = d.rb; return draw(); }
+      if (d.act === 'skip') { w.fielder = ''; return done(); }
+      if (d.act === 'ok' && ready) { w.fielder = r.a; if (r.mode === 'direct') w.direct = true; else w.fielder2 = r.b; done(); }
+    });
+  };
+  draw();
 }
 /* Penalty runs (Law 41): 5 to either side, for the times the umpires award them. */
 function penaltySheet() {
@@ -709,10 +803,9 @@ function retireSheet() {
 }
 function moreSheet() {
   const live = game && m.status === 'live' && !m.needOpeners;
-  openSheet('More', opts(
+  openSheet('Menu', opts(
     opt('retire', 'Retire batter', 'retired not out', live ? '' : 'disabled') +
     opt('bowler', 'Change bowler', 'injury / mid-over', live ? '' : 'disabled') +
-    opt('ball', 'Other ball…', 'overthrows, 5+, one short, anything unusual', live && !m.needBowler ? '' : 'disabled') +
     opt('keeper', 'Change wicketkeeper', game && m.inn && m.inn.keeper ? `${m.inn.keeper} keeping now` : 'nobody set yet', live ? '' : 'disabled') +
     opt('pen', 'Penalty runs', '5 to either side', live ? '' : 'disabled') +
     opt('out', 'Out without a ball', 'timed out, retired out, backing up', live ? '' : 'disabled') +
@@ -729,7 +822,7 @@ function moreSheet() {
     opt('settings', 'Settings', 'overlay link & database')), d => {
     closeSheet();
     ({
-      retire: retireSheet, bowler: () => bowlerSheet(true), keeper: keeperSheet, ball: () => ballSheet({ title: 'Other ball' }), pen: penaltySheet, out: outSheet,
+      retire: retireSheet, bowler: () => bowlerSheet(true), keeper: keeperSheet, pen: penaltySheet, out: outSheet,
       end: () => confirmSheet('End this innings now?', () => commit({ t: 'end' })),
       newmatch: () => confirmSheet('Start a new match? This one stays saved under Past matches.', newMatch),
       settings: settingsSheet, past: pastSheet,
@@ -1299,7 +1392,7 @@ function renderScore() {
         <button class="k ex" data-x="b">Bye</button><button class="k ex" data-x="lb">Leg bye</button>
         <button class="k wkt" data-act="wicket">WICKET</button>
         <button class="k util" data-act="undo">↶ Undo</button><button class="k util" data-act="swap">⇄ Swap</button>
-        <button class="k util span2 other" data-act="other">Other ball…<small>overthrows · 5+ · one short</small></button>
+        <button class="k util span2 other" data-act="other">More<small>overthrows · 5+ · one short</small></button>
       </section>
       ${streamCard()}
     </div>
@@ -1364,7 +1457,7 @@ app.addEventListener('click', e => {
   if (d.x) return extraSheet(d.x);
   if (d.cmd) return sendCmd(d.cmd, b.textContent);
   ({
-    wicket: wicketSheet, undo, more: moreSheet, other: () => ballSheet({ title: 'Other ball' }), break: toggleBreak, openers: openersSheet, bowler: () => bowlerSheet(),
+    wicket: wicketSheet, undo, more: moreSheet, other: () => ballSheet({ title: 'More' }), break: toggleBreak, openers: openersSheet, bowler: () => bowlerSheet(),
     swap: () => commit({ t: 'swap' }), card: openCard,
     newmatch: () => confirmSheet('Start a new match? This one stays saved under Past matches.', newMatch),
   })[d.act]?.();
