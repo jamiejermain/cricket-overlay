@@ -856,7 +856,7 @@ function leaders() {
 /* ---------- Wrapped: a year in a story ---------- */
 const wrapYears = () => uniq(J.games.map(g => g.date && g.date.slice(0, 4)).filter(Boolean)).sort().reverse();
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const pl = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + 's')}`;
+const pl = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + (/(ch|sh|s|x)$/.test(w) ? 'es' : 's'))}`;   // catch → catches
 let wrapTimer = null, wrapI = 0, wrapN = 0, wrapYear = null, wrapT0 = 0, wrapLeft = 0, wrapHold = false;
 const SLIDE_MS = 6500;
 // colour pairs: background, ink, and two accents for the artwork
