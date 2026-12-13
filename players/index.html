@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797193150">
+<meta name="page-version" content="1797193658">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -1525,14 +1525,17 @@ function drawMap(quick) {
   // biggest first underneath, so a small ground next door is never hidden behind a big one
   const rad = e => e.v ? 3 + 12 * Math.sqrt(e.v / mx) : 3, seen = mapG.filter(e => e.xy[0] > mapVB[0] - 40 * px && e.xy[0] < mapVB[0] + mapVB[2] + 40 * px && e.xy[1] > mapVB[1] - 40 * px && e.xy[1] < mapVB[1] + mapVB[3] + 40 * px);
   // name the biggest few in view, skipping any that would land on top of one already named
+  // until a ground is tapped, his best ground pulses with a note on it, so there's somewhere obvious to start
+  const star = !mapSel && mapG[0] && mapG[0].v && seen.includes(mapG[0]) ? mapG[0] : null, hot = e => e.name === mapSel || e === star;
   const named = [];
-  [...seen].sort((a, b) => (b.name === mapSel) - (a.name === mapSel) || b.v - a.v).forEach(e => { if (named.length >= 5 && e.name !== mapSel) return; if (!e.v && e.name !== mapSel) return; if (named.some(n => Math.abs(n.xy[0] - e.xy[0]) < 140 * px && Math.abs(n.xy[1] - e.xy[1]) < 26 * px)) return; named.push(e); });
-  $('#mapDots').innerHTML = [...seen].sort((a, b) => b.v - a.v).map(e => { const [x, y] = e.xy, rr = rad(e) * px, on = e.name === mapSel;
+  [...seen].sort((a, b) => hot(b) - hot(a) || b.v - a.v).forEach(e => { if (named.length >= 5 && !hot(e)) return; if (!e.v && !hot(e)) return; if (named.some(n => Math.abs(n.xy[0] - e.xy[0]) < (n === star ? 170 : 140) * px && Math.abs(n.xy[1] - e.xy[1]) < (n === star ? 44 : 26) * px)) return; named.push(e); });
+  $('#mapDots').innerHTML = [...seen].sort((a, b) => b.v - a.v).map(e => { const [x, y] = e.xy, rr = rad(e) * px, on = hot(e);
     return (e.v ? `<circle cx="${x}" cy="${y}" r="${rr * 1.6}" fill="#D7F953" opacity="${on ? .28 : .1}"/><circle cx="${x}" cy="${y}" r="${rr}" fill="#D7F953" stroke="${on ? '#fff' : '#060b16'}" stroke-width="${(on ? 2.5 : 1) * px}"/>`
       : `<circle cx="${x}" cy="${y}" r="${rr}" fill="none" stroke="#fff" stroke-opacity="${on ? 1 : .5}" stroke-width="${1.5 * px}"/>`) +
       (on ? `<circle cx="${x}" cy="${y}" r="${rr}" fill="none" stroke="#fff" stroke-width="${1.5 * px}" style="--r0:${rr}px;--r1:${rr + 18 * px}px;animation:mappulse 1.6s ease-out infinite"/>` : ''); }).join('') +
     named.map(e => { const [x, y] = e.xy, rr = rad(e) * px, half = (e.name.length * 3.6 + 18) * px, lx = Math.min(Math.max(x, mapVB[0] + half + 6 * px), mapVB[0] + mapVB[2] - half - 6 * px);   // centred above its own dot, nudged in from the edges
-    return `<text x="${lx}" text-anchor="middle" y="${y - rr - 7 * px}" font-size="${12 * px}" stroke-width="${3 * px}" fill="#fff">${esc(e.name)}<tspan fill="#D7F953" dx="${5 * px}">${fmt(e.v)}</tspan></text>`; }).join('');
+    return `<text x="${lx}" text-anchor="middle" y="${y - rr - 7 * px}" font-size="${12 * px}" stroke-width="${3 * px}" fill="#fff">${esc(e.name)}<tspan fill="#D7F953" dx="${5 * px}">${fmt(e.v)}</tspan></text>` +
+      (e === star ? `<text x="${lx}" text-anchor="middle" y="${y - rr - 22 * px}" font-size="${9.5 * px}" stroke-width="${3 * px}" fill="#D7F953" letter-spacing="${1.4 * px}">${({ runs: 'MOST RUNS', wkts: 'MOST WICKETS', games: 'MOST GAMES' })[mapMetric]}</text>` : ''); }).join('');
   if (!svg.dataset.bound) { svg.dataset.bound = 1; mapInteract(svg); }
 }
 // what's under the tap: the nearest ground within reach of a fingertip
