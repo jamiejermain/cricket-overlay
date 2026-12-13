@@ -572,14 +572,14 @@ if (scoped()) {
   const I = IS(), S = SS(), b = batStats(I), w = S.reduce((a, x) => a + x.w, 0), G = GS(), kd = G.reduce((a, g) => a + g.fld.cwk + g.fld.st, 0);
   const best = [...S].sort((a, x) => x.w - a.w || a.r - x.r)[0];
   const B2 = [['Runs', b.runs, 'hl'], ['Innings', b.n], ['Average', b.avg, '', 1], ['Strike rate', b.sr, '', 0], ['Highest', b.hs], ['Sixes', b.s6], ['Wickets', w, 'hl'], ['Best', best ? `${best.w}/${best.r}` : '–'], ['Keeper dismissals', kd, 'hl'], ['Games', G.length]];
-  $('#big').innerHTML = B2.map(([l, v, c, d]) => `<div class="bigc ${c || ''}"><div class="num" ${typeof v === 'number' ? `data-v="${v}" data-d="${d || 0}"` : ''}>${typeof v === 'number' ? 0 : esc(v)}</div><div class="lab">${l}</div></div>`).join('');
+  $('#big').innerHTML = B2.filter(nonZero).map(([l, v, c, d]) => `<div class="bigc ${c || ''}"><div class="num" ${typeof v === 'number' ? `data-v="${v}" data-d="${d || 0}"` : ''}>${typeof v === 'number' ? 0 : esc(v)}</div><div class="lab">${l}</div></div>`).join('');
   return;
 }
 const keepD = C.fld.cwk + C.fld.st;
 const BIG = [['Runs', C.bat.r, 'hl', '#batting'], ['Innings', C.bat.inn, '', '#batting'], ['Average', C.bat.r / Math.max(1, C.bat.inn - C.bat.no), '', '#batting', 1],
   ['Highest', C.bat.hs, '', '#batting'], ['Fifties', C.bat.c50, '', '#batting'], ['Sixes', C.bat.s6, '', '#batting'],
   ['Wickets', C.bowl.w, 'hl', '#bowling'], ['Best', C.bowl.best, '', '#bowling'], ['Keeper dismissals', keepD, 'hl', '#keeping'], ['Catches', C.fld.c, '', '#keeping']];
-$('#big').innerHTML = BIG.map(([l, v, c, h, d]) => `<a class="bigc ${c}" href="${h}"><div class="num" ${typeof v === 'number' ? `data-v="${v}" data-d="${d || 0}"` : ''}>${typeof v === 'number' ? 0 : esc(v)}</div><div class="lab">${l}</div></a>`).join('');
+$('#big').innerHTML = BIG.filter(nonZero).map(([l, v, c, h, d]) => `<a class="bigc ${c}" href="${h}"><div class="num" ${typeof v === 'number' ? `data-v="${v}" data-d="${d || 0}"` : ''}>${typeof v === 'number' ? 0 : esc(v)}</div><div class="lab">${l}</div></a>`).join('');
 }
 function countUp(root) {
   root.querySelectorAll('[data-v]').forEach(el => {
@@ -714,8 +714,8 @@ function batting() {
   $('#tlLegend').innerHTML = uniq(L.map(i => i.type)).map(t => `<span><i style="background:${(HOW[t] || HOW.other)[1]}"></i>${(HOW[t] || HOW.other)[0]}</span>`).join('') + '<span><i style="background:#fff;height:2px;vertical-align:3px"></i>Average, last 5</span>';
   $('#batNumSub').textContent = `${L.length} innings under the current filters`;
   const KV = [['Runs', S.runs], ['Innings', S.n], ['Not outs', S.n - S.outs], ['Average', S.avg, 1], ['Strike rate', S.sr, 1], ['High score', S.hs],
-    ['50s', L.filter(i => i.r >= 50).length], ['30s', L.filter(i => i.r >= 30 && i.r < 50).length], ['Fours', S.f4], ['Sixes', S.s6], ['Ducks', L.filter(i => i.r === 0 && i.out).length], ['Balls a boundary', S.balls && (S.f4 + S.s6) ? S.balls / (S.f4 + S.s6) : null, 1]];
-  $('#batKV').innerHTML = KV.map(([l, v, d]) => `<div><div class="num">${fmt(v, d || 0)}</div><span>${l}</span></div>`).join('');
+    ['50s', L.filter(i => i.r >= 50).length], ['30s', L.filter(i => i.r >= 30 && i.r < 50).length], ['Fours', S.f4], ['Sixes', S.s6], ['Balls a boundary', S.balls && (S.f4 + S.s6) ? S.balls / (S.f4 + S.s6) : null, 1]];
+  $('#batKV').innerHTML = KV.filter(nonZero).map(([l, v, d]) => `<div><div class="num">${fmt(v, d || 0)}</div><span>${l}</span></div>`).join('');
   $('#topInn').innerHTML = [...L].sort((a, b) => b.r - a.r || (a.b || 99) - (b.b || 99)).slice(0, 6).map(i => `<div class="inn" data-g="${i.g.id}"><div class="num">${i.r}<small>${i.out ? '' : '*'}</small></div><div class="d"><b>v ${esc(i.g.opp)}</b><br>${i.b ?? '?'} balls · ${i.f4} fours · ${i.s6} sixes · batting ${i.pos}<br><em>${dateStr(i.g.date)} · ${esc(i.g.comp)}</em></div></div>`).join('') || '<div class="sub">None here.</div>';
   $('#topInn').querySelectorAll('.inn').forEach(el => el.onclick = () => openGame(el.dataset.g));
   $('#outs').innerHTML = donut(['caught', 'bowled', 'lbw', 'runout', 'stumped', 'hitwicket', 'other', 'notout'].map(t => ({ l: HOW[t][0], c: HOW[t][1], v: L.filter(i => (t === 'notout' ? !i.out : i.type === t)).length })), L.length, 'innings');
@@ -813,7 +813,8 @@ function leaders() {
     ['Wickets', x => x.s.w], ['Economy (lowest)', x => x.s.econ == null ? null : -x.s.econ, 2, x => fmt(x.s.econ, 2)], ['Best bowling', x => x.s.best ? x.s.best[0] * 1000 - x.s.best[1] : null, 0, x => x.s.best ? x.s.best.join('/') : '–'],
     ['Catches', x => x.s.c], ['Stumpings', x => x.s.st], ['Games', x => x.s.games]];
   $('#ld').innerHTML = cats.map(([t, f, d, show]) => {
-    const rows = P.map(x => ({ x, v: f(x) })).filter(r => r.v != null && isFinite(r.v)).sort((a, b) => b.v - a.v);
+    const rows = P.map(x => ({ x, v: f(x) })).filter(r => r.v != null && isFinite(r.v) && (r.v > 0 || t.includes('lowest'))).sort((a, b) => b.v - a.v);
+    if (!rows.length) return '';
     const max = Math.max(...rows.map(r => Math.abs(r.v)), 1), lowGood = t.includes('lowest') || t.includes('Best bowling');
     const shown = rows.slice(0, 5);   // top five only: fun and competitive, never a list of who's at the bottom
     return `<div class="card ldc"><h3>${esc(t)}</h3>${shown.map((r) => { const i = rows.indexOf(r); return `<div class="row ${i === 0 && rows.length > 1 && r.v !== rows[1].v ? 'first' : ''}" style="${r.x.p === J ? 'outline:1px solid rgba(215,249,83,.5);border-radius:8px' : ''}"><span class="nm">${i + 1}. ${esc(r.x.p.short)}</span><span class="v">${show ? esc(show(r.x)) : fmt(r.v, d || 0)}</span><div class="bar"><i style="width:${lowGood ? Math.max(12, 100 - i * (80 / Math.max(1, rows.length - 1))) : Math.max(4, r.v / max * 100)}%"></i></div></div>`; }).join('')}</div>`;
@@ -856,6 +857,7 @@ function leaders() {
 /* ---------- Wrapped: a year in a story ---------- */
 const wrapYears = () => uniq(J.games.map(g => g.date && g.date.slice(0, 4)).filter(Boolean)).sort().reverse();
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const nonZero = ([l, v]) => l === 'Games' || (v != null && v !== '–' && v !== 0 && !(typeof v === 'number' && !isFinite(v)));   // zero stats are left out, never displayed
 const pl = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + (/(ch|sh|s|x)$/.test(w) ? 'es' : 's'))}`;   // catch → catches
 let wrapTimer = null, wrapI = 0, wrapN = 0, wrapYear = null, wrapT0 = 0, wrapLeft = 0, wrapHold = false;
 const SLIDE_MS = 6500;
@@ -1004,7 +1006,7 @@ function wrapSlides(y) {
     `<div class="wr-k">${words('Your cricket personality')}</div><div class="holo rv" style="--d:.3s"><div class="wr-k" style="opacity:.7">${esc(J.name)} · ${y}</div><div class="wr-h" style="font-size:clamp(40px,11vw,54px)">${pt.replace('The ', 'The<br>')}</div><p class="wr-p" style="margin:0">${pd}</p></div>`, 2]);
   // 15 · the share card
   X.push([t => `${blobs(t[2], t[3])}<circle class="spin" cx="300" cy="560" r="90" fill="none" stroke="${t[1]}" stroke-dasharray="3 9" stroke-width="3" opacity=".5"/>`,
-    `<div class="wr-k">${words(`${J.name} · ${y}`)}</div><div class="wr-h l">${lines(['Cricket', 'Wrapped'], .1)}</div><div class="share">${[[b.runs, 'Runs'], [hs ? hs.r + (hs.out ? '' : '*') : '–', 'Top score'], [w, 'Wickets'], [tot, 'Dismissals'], [G.length, 'Games'], [b.s6, 'Sixes']].map((x, i) => `<div class="rv" style="--d:${(.35 + i * .07).toFixed(2)}s"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div><p class="wr-p rv" style="--d:.9s;font-size:13px;opacity:.85">${esc(pt)} · cricketscores.co</p>`, 3, 'flex-start']);
+    `<div class="wr-k">${words(`${J.name} · ${y}`)}</div><div class="wr-h l">${lines(['Cricket', 'Wrapped'], .1)}</div><div class="share">${[[b.runs, 'Runs'], [hs ? hs.r + (hs.out ? '' : '*') : '–', 'Top score'], [w, 'Wickets'], [tot, 'Dismissals'], [G.length, 'Games'], [b.s6, 'Sixes']].filter(x => x[0] && x[0] !== '–').map((x, i) => `<div class="rv" style="--d:${(.35 + i * .07).toFixed(2)}s"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div><p class="wr-p rv" style="--d:.9s;font-size:13px;opacity:.85">${esc(pt)} · cricketscores.co</p>`, 3, 'flex-start']);
   return X.map(([art, html, ti, j]) => { const t = T(ti); return { t, html: `<svg class="wr-art" viewBox="0 0 ${W_} ${H_}" preserveAspectRatio="xMidYMid slice">${art(t)}</svg><div class="wr-grain"></div><div class="wr-cnt" style="--j:${j || 'center'}">${html}</div>` }; });
 }
 // ---------- the team Wrapped: one season of one school side, everyone in it together ----------
