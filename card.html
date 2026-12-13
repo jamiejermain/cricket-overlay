@@ -421,7 +421,7 @@
 <body>
 <main id="app"><p class="loading">Loading scorecard…</p></main>
 <script src="backend.js"></script>
-<script src="engine.js?v=ro1"></script>
+<script src="engine.js?v=two1"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 const { fromState, replay, toState, oversStr, list, ordinal, surname, phases } = window.CricketEngine;
@@ -494,8 +494,8 @@ function smoothPath(P) {
 // Score worm: each innings as a smooth curve through the score at the end of every over (and at each wicket).
 function wormSVG(m, T) {
   const W = 420, H = 230, L = 34, R = 58, Tp = 12, B = 28;   // R: a column on the right for the score tags
-  const maxO = m.overs, maxR = Math.max(10, ...m.innings.map(i => i.runs));
-  const top = Math.ceil(maxR / 20) * 20, x = b => L + b / m.maxBalls * (W - L - R), y = r => H - B - r / top * (H - Tp - B);
+  const maxO = m.scaleOvers, maxR = Math.max(10, ...m.innings.map(i => i.runs));
+  const top = Math.ceil(maxR / 20) * 20, x = b => L + b / m.scaleBalls * (W - L - R), y = r => H - B - r / top * (H - Tp - B);
   let g = '';
   const tags = [];
   for (let r = 0; r <= top; r += top / 4) g += `<line x1="${L}" x2="${W - R}" y1="${y(r)}" y2="${y(r)}" stroke="#e3e7f1" stroke-dasharray="${r ? '3 4' : ''}"/><text x="${L - 6}" y="${y(r) + 4}" text-anchor="end" font-size="10" fill="#5d6488">${r}</text>`;
@@ -536,8 +536,8 @@ function wormSVG(m, T) {
 /* Runs by phase: even blocks of overs, a bar per innings in its team's colours (runs on top, wickets
    underneath), so you can see how each side went and where a chase is ahead or behind. */
 function phasesSVG(m, T) {
-  const P = m.innings.map(inn => phases(inn, m.overs)), n = Math.max(...P.map(p => p.length)); if (!n) return '';
-  const blocks = phases({ worm: [], fow: [], legal: m.maxBalls, runs: 0, complete: true }, m.overs);
+  const P = m.innings.map(inn => phases(inn, m.scaleOvers)), n = Math.max(...P.map(p => p.length)); if (!n) return '';
+  const blocks = phases({ worm: [], fow: [], legal: m.scaleBalls, runs: 0, complete: true }, m.scaleOvers);
   const W = 420, H = 210, L = 8, R = 8, Tp = 22, B = 44, gw = (W - L - R) / blocks.length, bw = Math.min(34, gw / (m.innings.length + 1.2));
   const max = Math.max(10, ...P.flat().map(p => p.runs)), y = r => H - B - r / max * (H - Tp - B);
   let out = `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#e3e7f1" stroke-width="1.5"/>`;
@@ -556,7 +556,7 @@ function phasesSVG(m, T) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Runs by phase">${out}</svg>`;
 }
 function manhattanSVG(m, T) {
-  const W = 420, H = 230, L = 30, R = 10, Tp = 16, B = 28, n = m.overs;
+  const W = 420, H = 230, L = 30, R = 10, Tp = 16, B = 28, n = m.scaleOvers;
   const data = m.innings.map(inn => perOver(inn)), maxR = Math.max(6, ...data.flat().map(d => d.runs));
   const top = Math.ceil(maxR / 4) * 4, slot = (W - L - R) / n, k = m.innings.length, bw = Math.max(2, slot / k - 1.5);
   const y = r => H - B - r / top * (H - Tp - B);
@@ -641,15 +641,34 @@ function thisOverHTML(inn, ii) {
   const n = Math.max(6, to.length + (6 - done));
   return `<div class="thisov" style="--n:${n}">${to.map(chipH).join('')}${'<span class="chip slot"></span>'.repeat(n - to.length)}</div>`;
 }
+// Two innings each: where the match stands, in words – the lead or deficit, or what the last innings needs.
+function twoSit(m, T, short) {
+  const nm = k => (short ? T[k].short || T[k].name : T[k].name), inn = m.inn, I = m.innings;
+  const lead = k => { const l = m.leadOf(k); return l > 0 ? `${nm(k)} lead by ${l}` : l < 0 ? `${nm(k)} trail by ${-l}` : 'Scores level'; };
+  const day = m.stumps ? `Stumps, day ${m.day || 1}` : m.day > 1 ? `Day ${m.day}` : '';
+  let s;
+  if (m.status === 'complete') return m.result;
+  if (m.status === 'break') s = `End of the ${ordinal(I.length)} innings · ${I.length === 3 ? `${nm(m.nextBat())} need ${m.target} to win` : lead(I[0].bat)}`;
+  else if (m.chasing) { const need = m.target - inn.runs, balls = m.maxBalls - inn.legal; s = `${nm(inn.bat)} need ${need}${Number.isFinite(balls) ? ` off ${balls} ball${balls === 1 ? '' : 's'}` : ' to win'}`; }
+  else s = m.current ? `${lead(inn.bat)}${inn.followOn ? ' · following on' : ''}` : `${nm(inn.bat)} batting · 1st innings`;
+  return [day, s].filter(Boolean).join(' · ');
+}
+// A side's innings so far, the scorecard way: "143 & 87/3", "287/7d".
+function twoScore(m, k) {
+  const ii = m.innings.filter(i => i.bat === k);
+  return ii.map(i => `${i.runs}${i.wkts >= m.maxWkts(i) ? '' : '/' + i.wkts}${i.declared ? 'd' : ''}`).join(' & ');
+}
 function livePanel(m, T) {
   if (m.status === 'complete') return '';
   const inn = m.inn;
+  if (m.status === 'break' && m.twoInnings) return `<section class="panel livep nopdf"><div class="lnums" style="padding-top:12px">${lnum(m.innings.length === 3 ? 'Target' : 'Lead', m.innings.length === 3 ? m.target : Math.abs(m.leadOf(m.innings[0].bat)))}${lnum('Next in', esc(T[m.nextBat()].short || T[m.nextBat()].name))}</div></section>`;
   if (m.status === 'break') return `<section class="panel livep nopdf"><div class="lnums" style="padding-top:12px">${lnum('Target', m.target)}${lnum('Req. rate', (m.target / m.overs).toFixed(2))}${lnum('Overs', m.overs)}</div></section>`;
   const st = inn.batters[inn.striker], ns = inn.batters[inn.nonStriker], bw = inn.bowlers[inn.bowler];
   const row = (b, on) => b && b.status === 'batting' ? `<tr><td class="nm">${esc(b.name)}${on ? ' <span class="no">*</span>' : ''}</td><td class="r">${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td>${sr(b.runs, b.balls)}</td></tr>` : '';
   const cur = partnerships(inn).find(p => !p.done);
   const nums = [lnum('Run rate', rate(inn.runs, inn.legal))];
-  if (m.current === 1) { const need = m.target - inn.runs, balls = m.maxBalls - inn.legal; nums.push(lnum('Req. rate', (need / Math.max(1, balls) * 6).toFixed(2))); }
+  if (m.twoInnings) { if (m.chasing) nums.push(lnum('Need', m.target - inn.runs)); else if (m.current) { const l = m.leadOf(inn.bat); nums.push(lnum(l >= 0 ? 'Lead' : 'Trail', Math.abs(l))); } }
+  else if (m.current === 1) { const need = m.target - inn.runs, balls = m.maxBalls - inn.legal; nums.push(lnum('Req. rate', (need / Math.max(1, balls) * 6).toFixed(2))); }
   else if (inn.legal >= 30) nums.push(lnum('Projected', Math.round(inn.runs / inn.legal * m.maxBalls)));
   if (cur) nums.push(lnum('P\'ship', `${cur.runs} <small>(${cur.balls})</small>`));
   return `<section class="panel livep nopdf">
@@ -842,8 +861,8 @@ function openBall(ref) {
   const ov = parseInt(d.o, 10) || 0, overBalls = L.map((x, k) => ({ ...x, k2: k })).filter(x => (parseInt(x.o, 10) || 0) === ov && x.k2 <= li);
   const legalSoFar = upto.filter(isLegal).length, [runsNow, wktsNow] = String(d.s || '0-0').split('-').map(Number);
   const nums = [lnum('Score', `${runsNow}/${wktsNow}`), lnum('Overs', oversStr(legalSoFar))];
-  if (ii === 1) { const target = m.innings[0].runs + 1, need = target - runsNow, left = m.maxBalls - legalSoFar;
-    nums.push(need > 0 ? lnum('Needed', `${need} <small>off ${left}</small>`) : lnum('Result', 'Won')); }
+  if (ii === m.lastIdx) { const target = m.target, need = target - runsNow, left = m.maxBalls - legalSoFar;
+    nums.push(need > 0 ? lnum('Needed', `${need}${Number.isFinite(left) ? ` <small>off ${left}</small>` : ''}`) : lnum('Result', 'Won')); }
   else nums.push(lnum('Run rate', rate(runsNow, legalSoFar)));
   const el = document.createElement('div'); el.className = 'asheet bsheet';
   el.innerHTML = `<div class="abox"><button class="ax" data-aclose="1" aria-label="Close">✕</button>
@@ -886,10 +905,12 @@ function moments(setup, state) {
     for (const b of B) { const r0 = was.runs[b.id] || 0;
       for (const ms of [50, 100]) if (r0 < ms && b.runs >= ms) out.push({ kind: 'mile', team: bat, kick: 'Milestone', big: ms === 100 ? 'CENTURY!' : 'FIFTY!', sub: line(b) }); }
   });
-  if (prev.status !== 'break' && state.status === 'break') { const i0 = inns[0], t = T[i0.bat] || {}; out.push({ kind: 'brk', team: t, kick: 'Innings break', big: `${i0.runs}-${i0.wkts}`, sub: `${esc((T[i0.bowl] || {}).name || '')} need ${i0.runs + 1}` }); }
+  if (prev.status !== 'break' && state.status === 'break') { const two = setup.match && setup.match.format === 'two', iL = inns[inns.length - 1], i0 = two ? iL : inns[0], t = T[i0.bat] || {};
+    let sub = `${esc((T[i0.bowl] || {}).name || '')} need ${i0.runs + 1}`; try { if (two) sub = esc(twoSit(fromState(setup, state), T)); } catch (e) {}
+    out.push({ kind: 'brk', team: t, kick: 'Innings break', big: `${i0.runs}-${i0.wkts}${i0.declared ? ' dec' : ''}`, sub }); }
   if (prev.status !== 'complete' && state.status === 'complete') {
     try { const m = fromState(setup, state); if (!m.result) m.computeResult(); const t = m.winner ? T[m.winner] : T[inns[0].bat];
-      out.push({ kind: 'end', team: t || {}, kick: 'Match result', big: m.winner ? 'WIN!' : 'TIED', sub: esc(m.result || '') }); } catch (e) {}
+      out.push({ kind: 'end', team: t || {}, kick: 'Match result', big: m.winner ? 'WIN!' : /DRAWN/.test(m.result || '') ? 'DRAWN' : 'TIED', sub: esc(m.result || '') }); } catch (e) {}
   }
   return out;
 }
@@ -906,6 +927,7 @@ function liveTitle(m, T) {
   const vs = `${nm(T.home)} v ${nm(T.away)}`;
   if (m.status === 'complete') return `${m.result || 'Result'} · ${vs}`;
   if (!LIVE && !inn.legal) return `${T.home.name} v ${T.away.name} · cricketscores.co`;
+  if (m.twoInnings) return `${nm(bat)} ${twoScore(m, inn.bat)} · ${twoSit(m, T, true)} · ${vs}`;
   if (m.status === 'break') return `Innings break · ${nm(T[inn.bowl])} need ${m.target} · ${vs}`;
   const score = `${nm(bat)} ${inn.runs}/${inn.wkts} (${oversStr(inn.legal)})`;
   if (m.current === 1) { const need = m.target - inn.runs, balls = m.maxBalls - inn.legal; return `${score} · need ${need} off ${balls}`; }
@@ -999,21 +1021,23 @@ function sound(kind) {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-snd]')) toggleSound(); });
 
+const other_k = i => (i.bat === 'home' ? 'away' : 'home');
 // Pinned header in live mode: who's batting, both scores, and the one line that matters.
 function liveHead(m, T, status) {
   const cur = m.inn, other = m.innings.find(i => i !== cur);
   const allOut = i => i.wkts >= Math.max(1, i.batters.length - 1), sc = i => `${i.runs}${allOut(i) ? '' : '/' + i.wkts}`;
   const bt = T[cur.bat], ot = T[other ? other.bat : cur.bowl];
   let sit;
-  if (m.status === 'break') sit = `Innings break · ${T[cur.bowl].name} need ${m.target} to win`;
+  if (m.twoInnings) sit = twoSit(m, T);
+  else if (m.status === 'break') sit = `Innings break · ${T[cur.bowl].name} need ${m.target} to win`;
   else if (m.current === 1) { const need = m.target - cur.runs, balls = m.maxBalls - cur.legal; sit = `Need ${need} off ${balls} ball${balls === 1 ? '' : 's'} · RRR ${(need / Math.max(1, balls) * 6).toFixed(2)}`; }
   else sit = `Run rate ${rate(cur.runs, cur.legal)}${cur.legal >= 30 ? ` · Projected ${Math.round(cur.runs / cur.legal * m.maxBalls)}` : ''}`;
   return `<div class="lhead nopdf" style="--tc:${esc(bt.primary)};--oc:${esc(ot.primary)}">
     <div class="ltop"><span class="lbadge"><i class="ldot"></i>${m.status === 'break' ? 'BREAK' : 'LIVE'}${LIVE ? ` <small class="ago" data-at="${Number(LIVE.at) || 0}">${ago(LIVE.at)}</small>` : ''}</span><span class="icons">${headIcons(true)}</span></div>
     <div class="lteam">${esc(bt.name)}</div>
-    <div class="lscore"><b>${sc(cur)}</b><span>${oversStr(cur.legal)}${m.overs ? '/' + m.overs : ''} ov</span></div>
+    <div class="lscore"><b>${m.twoInnings ? twoScore(m, cur.bat) : sc(cur)}</b><span>${oversStr(cur.legal)}${Number.isFinite(m.overs) ? '/' + m.overs : ''} ov</span></div>
     <div class="lsit">${esc(sit)}</div>
-    <div class="lother"><span class="tm">${esc(ot.name)}</span>${other ? `<span class="sc">${sc(other)}<small>(${oversStr(other.legal)})</small></span>` : '<span class="yb">yet to bat</span>'}</div></div>`;
+    <div class="lother"><span class="tm">${esc(ot.name)}</span>${m.twoInnings && m.innings.some(i => i.bat === other_k(cur)) ? `<span class="sc">${twoScore(m, other_k(cur))}</span>` : other ? `<span class="sc">${sc(other)}<small>(${oversStr(other.legal)})</small></span>` : '<span class="yb">yet to bat</span>'}</div></div>`;
 }
 // Ball by ball, newest over first; the last 6 overs until "Show all".
 function bbbPanel(m, T) {
@@ -1024,7 +1048,7 @@ function bbbPanel(m, T) {
   list(sel.inn.log).forEach((b, li) => { const o = parseInt(b.o, 10) || 0; let g = overs[overs.length - 1]; if (!g || g.o !== o) overs.push(g = { o, balls: [] }); g.balls.push({ ...b, _ref: `${sel.i}:${li}` }); });
   overs.reverse();
   const shown = bbbAll.has(sel.i) ? overs : overs.slice(0, LIVE ? 4 : 6);
-  const tabs = inns.length > 1 ? `<div class="tabs">${inns.map(x => `<button data-bbb="${x.i}" class="${x === sel ? 'on' : ''}">${esc(T[x.inn.bat].short || T[x.inn.bat].name)} innings</button>`).join('')}</div>` : '';
+  const tabs = inns.length > 1 ? `<div class="tabs">${inns.map(x => `<button data-bbb="${x.i}" class="${x === sel ? 'on' : ''}">${esc(T[x.inn.bat].short || T[x.inn.bat].name)} ${m.twoInnings ? ordinal(m.innings.filter((j, k) => j.bat === x.inn.bat && k <= x.i).length) + ' ' : ''}innings</button>`).join('')}</div>` : '';
   const ovHTML = g => {
     const runs = g.balls.reduce((a, b) => a + (+b.r || 0), 0), last = g.balls[g.balls.length - 1], who = [...new Set(g.balls.map(b => b.b).filter(Boolean))];
     return `<div class="ov"><div class="ovh"><b>Over ${g.o + 1}</b><span>${esc(who.join(', '))} · ${runs} run${runs === 1 ? '' : 's'} · ${esc(last.s || '')}</span><span class="chips">${g.balls.map(chipH).join('')}</span></div>
@@ -1065,14 +1089,15 @@ function render(data) {
   for (const k of ['home', 'away']) { const col = window.CricketEngine.colour; T[k].primary = col(T[k].primary, k === 'home' ? '#1e6fe5' : '#f47b20'); T[k].accent = col(T[k].accent, '#ffd166'); }
   const first = m.innings[0].bat, second = first === 'home' ? 'away' : 'home';
   const innOf = k => m.innings.find(i => i.bat === k);
-  const scoreOf = k => { const i = innOf(k); if (!i) return '<span class="tscore">–</span>'; const ao = i.wkts >= Math.max(1, i.batters.length - 1);
+  const scoreOf = k => { const i = innOf(k); if (!i) return '<span class="tscore">–</span>';
+    if (m.twoInnings) return `<span class="tscore">${twoScore(m, k)}</span>`; const ao = i.wkts >= Math.max(1, i.batters.length - 1);
     return `<span class="tscore">${i.runs}${ao ? '' : '/' + i.wkts}<small>(${oversStr(i.legal)})</small></span>`; };
   const side = k => `<div class="side"><span class="logo">${logo(T[k])}</span><span class="tname">${esc(T[k].name)}</span>${scoreOf(k)}</div>`;
-  const status = m.status === 'complete' ? m.result : m.status === 'break' ? `Innings break · ${T[second].name} need ${m.target}` :
+  const status = m.twoInnings ? twoSit(m, T) : m.status === 'complete' ? m.result : m.status === 'break' ? `Innings break · ${T[second].name} need ${m.target}` :
     m.current === 1 ? `${T[m.inn.bat].name} need ${m.target - m.inn.runs} from ${m.maxBalls - m.inn.legal} balls` : m.inn.legal ? `${T[m.inn.bat].name} batting · 1st innings` : 'Match in progress';
   const dt = mt.date ? new Date(mt.date) : null;
   const when = dt && !isNaN(dt) ? dt.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  const meta = [mt.comp || mt.title, mt.venue || mt.ground, when, `${m.overs} overs`].filter(Boolean).map(esc).join(' · ');
+  const meta = [mt.comp || mt.title, mt.venue || mt.ground, when, m.twoInnings ? `Two innings${Number.isFinite(m.overs) ? ` · ${m.overs} overs each` : ''}` : `${m.overs} overs`].filter(Boolean).map(esc).join(' · ');
 
   // Highlights across the match.
   const allBat = m.innings.flatMap(i => i.batters.filter(b => b.status !== 'yet').map(b => ({ ...b, team: i.bat })));

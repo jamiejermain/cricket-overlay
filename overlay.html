@@ -76,6 +76,7 @@
   .team .score { flex:1; height:100%; display:flex; align-items:center; justify-content:center; font-size:46px; font-weight:800;
     background:linear-gradient(180deg,var(--p),var(--pd)); color:var(--pt); }
   .team .score.flash { animation:flash .9s; }
+  .team .score small.prev { font-size:26px; font-weight:700; opacity:.75; margin-right:8px; }
   .team .ovs { padding:0 16px; font-size:28px; color:#aeb6e6; min-width:62px; text-align:center; white-space:nowrap; }
   .team .ovs i { font-style:normal; font-size:20px; opacity:.65; margin-left:1px; }
   /* innings break: top scorers and best bowling in place of the batters and the last over */
@@ -419,7 +420,7 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=ro1"></script>
+<script src="engine.js?v=two1"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 /* ═══════════════ helpers ═══════════════
@@ -498,6 +499,13 @@ const sub = (...parts) => parts.filter(Boolean).join(' · ');
 const bugEl = document.getElementById('bug');
 let lastScore = '', lastStrikerId = null;
 const BAT_ICON = '<svg viewBox="0 0 24 24" aria-label="on strike"><g transform="rotate(40 12 12)"><rect x="10.7" y="0.5" width="2.6" height="7.5" rx="1.2"/><path d="M8.4 8h7.2v13.1a1.9 1.9 0 0 1-1.9 1.9h-3.4a1.9 1.9 0 0 1-1.9-1.9z"/></g></svg>';
+// Two innings each: the batting side's earlier innings in front of the score, as TV does it – "143 & 87-3".
+function prevInn(inn) {
+  const before = m.innings.slice(0, m.innings.indexOf(inn)).filter(i => i.bat === inn.bat);
+  // the scorecard way: all out is just the total; declared shows it ("287-7d"); anything else runs-wickets
+  const fmt = i => (i.wkts >= m.maxWkts(i) ? `${i.runs}` : `${i.runs}-${i.wkts}${i.declared ? 'd' : ''}`);
+  return before.length ? `<small class="prev">${before.map(fmt).join(' & ')} &amp;</small>` : '';
+}
 function renderBug() {
   if (!hasGame) return;
   const inn = m.inn, bat = m.team(inn.bat), bowl = m.team(inn.bowl);
@@ -526,7 +534,7 @@ function renderBug() {
     bugEl.innerHTML = `
     ${logoPanel(bat, 'left')}
     <div class="seg team" style="${teamVars(bat)}">
-      <div class="r1"><span class="code">${esc(bat.short)}</span><span class="score">${score}</span><span class="ovs">${oversStr(inn.legal)}${m.overs ? `<i>/${m.overs}</i>` : ''}</span></div>
+      <div class="r1"><span class="code">${esc(bat.short)}</span><span class="score">${prevInn(inn)}${score}</span><span class="ovs">${oversStr(inn.legal)}${Number.isFinite(m.overs) ? `<i>/${m.overs}</i>` : ''}</span></div>
       <div class="r2 ${st.length > 20 ? 'long' : ''}" id="status"><span class="st">${esc(st)}</span></div>
     </div>
     <div class="seg bat" style="${teamVars(bat)}">
@@ -545,7 +553,7 @@ function renderBug() {
   bugEl.innerHTML = `
     ${logoPanel(bat, 'left')}
     <div class="seg team" style="${teamVars(bat)}">
-      <div class="r1"><span class="code">${esc(bat.short)}</span><span class="score ${flash}">${score}</span><span class="ovs">${oversStr(inn.legal)}${m.overs ? `<i>/${m.overs}</i>` : ''}</span></div>
+      <div class="r1"><span class="code">${esc(bat.short)}</span><span class="score ${flash}">${prevInn(inn)}${score}</span><span class="ovs">${oversStr(inn.legal)}${Number.isFinite(m.overs) ? `<i>/${m.overs}</i>` : ''}</span></div>
       <div class="r2 ${st.length > 20 ? 'long' : ''}" id="status"><span class="st">${esc(st)}</span></div>
     </div>
     <div class="seg bat" style="${teamVars(bat)}">
@@ -629,7 +637,7 @@ function pshipCard(idx = m.current) {
 /* Runs by phase: even blocks of overs (10s, or 5s in a T20), a bar per innings in its team's colours,
    runs above and wickets below – how each side paced its innings, and where a chase is ahead or behind. */
 function phasesCard() {
-  const P = m.innings.map(inn => phases(inn, m.overs)), blocks = phases({ worm: [], fow: [], legal: m.maxBalls, runs: 0, complete: true }, m.overs);
+  const P = m.innings.map(inn => phases(inn, m.scaleOvers)), blocks = phases({ worm: [], fow: [], legal: m.scaleBalls, runs: 0, complete: true }, m.scaleOvers);
   const W = 1320, H = 380, L = 40, R = 40, Tp = 60, B = 70, gw = (W - L - R) / blocks.length, k = m.innings.length;
   const bw = Math.min(120, (gw - 60) / k - 10), max = Math.max(10, ...P.flat().map(p => p.runs)), y = r => H - B - r / max * (H - Tp - B);
   let g = `<line class="gl" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`, i = 0;
@@ -669,22 +677,25 @@ function niceStep(v) { const p = 10 ** Math.floor(Math.log10(v)); const n = v / 
 function wormBanner() {
   const inn = m.inn;
   if (m.status === 'complete') return m.result;
+  if (m.twoInnings) return statusList(m).find(x => !/^(DAY|STUMPS)/.test(x)) || '';
   if (m.status === 'break') return `${m.team(inn.bowl).name.toUpperCase()} NEED ${m.target} TO WIN`;
   if (m.current === 0) return `1ST INNINGS · ${oversStr(inn.legal)} OVERS`;
   const need = m.target - inn.runs, balls = m.maxBalls - inn.legal;
   return `${m.team(inn.bat).name.toUpperCase()} NEED ${need} RUN${need === 1 ? '' : 'S'} OFF ${balls} BALL${balls === 1 ? '' : 'S'}`;
 }
 function wormCard() {
-  const W = 1320, H = 390, L = 80, R = 30, T = 24, B = 54, maxO = m.overs;
-  const maxR = Math.max(30, ...m.innings.map(i => i.runs), m.current === 1 || m.status === 'break' ? m.target : 0);
+  const W = 1320, H = 390, L = 80, R = 30, T = 24, B = 54, maxO = m.scaleOvers;
+  // The target line only means something in the innings being chased (one innings each: from the break on).
+  const showT = m.twoInnings ? m.chasing || (m.status === 'break' && m.innings.length === m.lastIdx) : (m.innings.length > 1 || m.status === 'break');
+  const maxR = Math.max(30, ...m.innings.map(i => i.runs), showT ? m.target : 0);
   const step = niceStep(maxR / 5), yMax = Math.ceil(maxR / step) * step;
-  const x = b => L + b / m.maxBalls * (W - L - R), y = r => H - B - r / yMax * (H - T - B);
+  const x = b => L + b / m.scaleBalls * (W - L - R), y = r => H - B - r / yMax * (H - T - B);
   let g = '';
   for (let r = 0; r <= yMax; r += step) g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(r)}" y2="${y(r)}"/><text class="ax" x="${L - 14}" y="${y(r) + 8}" text-anchor="end">${r}</text>`;
   const xs = maxO <= 20 ? 2 : 5;
   for (let o = xs; o <= maxO; o += xs) g += `<text class="ax" x="${x(o * 6)}" y="${H - 14}" text-anchor="middle">${o}</text>`;
   g += `<text class="ax" x="${L}" y="${H - 14}" text-anchor="middle">0</text>`;
-  if (m.innings.length > 1 || m.status === 'break') g += `<line x1="${L}" x2="${W - R}" y1="${y(m.target)}" y2="${y(m.target)}" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="10 8"/>
+  if (showT) g += `<line x1="${L}" x2="${W - R}" y1="${y(m.target)}" y2="${y(m.target)}" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="10 8"/>
     <text class="ax" x="${W - R}" y="${y(m.target) - 10}" text-anchor="end" fill="#fff">TARGET ${m.target}</text>`;
   m.innings.forEach((inn, k) => {
     const t = m.team(inn.bat);
@@ -978,7 +989,8 @@ function onBall(ev) {
   }
   if (ev.inningsComplete) {
     const bat = m.team(inn.bat);
-    if (m.status === 'break') items.push({ ms: 6000, render: () => bannerHTML(bat, `${bat.short} ${inn.runs}-${inn.wkts} (${oversStr(inn.legal)})`, 'INNINGS BREAK', `${m.team(inn.bowl).name.toUpperCase()} NEED ${m.target} TO WIN`) });
+    if (m.status === 'break') items.push({ ms: 6000, render: () => bannerHTML(bat, `${bat.short} ${inn.runs}-${inn.wkts}${inn.declared ? ' DEC' : ''} (${oversStr(inn.legal)})`, 'INNINGS BREAK',
+      m.twoInnings ? (statusList(m)[1] || '') : `${m.team(inn.bowl).name.toUpperCase()} NEED ${m.target} TO WIN`) });
     else if (!prefs.autoCards) items.push(resultBanner());
     if (m.status === 'complete' && prefs.autoCards) {
       // Let the last ball's screens play, then roll the end-of-match summary.
@@ -990,7 +1002,7 @@ function onBall(ev) {
     if (prefs.autoCards) items.push(cards.batting(m.current), cards.bowling(m.current), cards.worm(12000));
   } else if (ev.overComplete && prefs.autoCards) {
     // Every few overs the worm; from the 10th over, partnerships halfway between worms.
-    const n = inn.legal / 6, W = T.wormEvery || 5, PS = phaseSize(m.overs);
+    const n = inn.legal / 6, W = T.wormEvery || 5, PS = phaseSize(m.scaleOvers);
     // At the end of each block of overs (every 10th over in a T20), runs by phase instead of the worm.
     if (n % W === 0 && n % PS === 0 && n % (2 * W) === 0 && n < m.overs) items.push(cards.phases());
     else if (n % W === 0) items.push(cards.worm());

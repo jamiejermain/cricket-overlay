@@ -128,7 +128,10 @@
     const firstOf = key => (evs(key)[0] || {}).ts || Infinity;
     list.sort((a, b) => PERIODS.indexOf(a[1].period) - PERIODS.indexOf(b[1].period)
       || ((a[1].st.TARGET_SCORE ? 1 : 0) - (b[1].st.TARGET_SCORE ? 1 : 0)) || firstOf(a[0]) - firstOf(b[0]));
-    list = list.slice(0, 2);
+    // Two innings each when PlayHQ has a SECOND_INNINGS period for either side (it lists them from the start
+    // of a two-day game); then up to 4 innings, otherwise the first 2 as always.
+    const two = Object.values(per).some(x => x.period === 'SECOND_INNINGS');
+    list = list.slice(0, two ? 4 : 2);
     let battingFirst = list.length ? list[0][1].side : null;
     if (!battingFirst) {                                   // nothing bowled yet: go by the toss
       const S = g.statistics || {};
@@ -140,7 +143,8 @@
     // a 40-over game came back as OVER_LIMIT 36.4), which cut the chase to 220 balls. The latest
     // innings also carries a genuinely reduced chase limit when there is one.
     const lim = x => +(x && x.st.OVER_LIMIT) || 0;
-    const overs = lim(list.length && list[list.length - 1][1]) || Math.max(0, ...Object.values(per).map(lim)) || 20;
+    // (Two innings each: no limit is normal, so blank rather than the 20-over default.)
+    const overs = lim(list.length && list[list.length - 1][1]) || Math.max(0, ...Object.values(per).map(lim)) || (two ? '' : 20);
     const byId = {};
     for (const k of ['home', 'away']) for (const p of (g.statistics && g.statistics[k] && g.statistics[k].players) || []) byId[p.id] = p;
     const final = /FINAL|COMPLETE|RESULT/i.test(g.status || '');
@@ -255,9 +259,13 @@
       if (bowler < 0 && last) { const mid = bowlers.map((b, i) => i).filter(i => bowlers[i].balls % 6); if (mid.length === 1) bowler = mid[0]; }
       const overDone = legal > 0 && legal % 6 === 0 && last && last.legal;
       const closure = x.p.closureStatus;
-      const target = idx === 1 ? (list[0][1].st.TOTAL_SCORE || 0) + 1 : null;
-      const complete = !!closure || legal >= oversToBalls(overs) || (inNow.length === 0 && order.length > 1 && wkts >= batters.length - 1)
-        || (idx === 1 && runs >= target) || final;
+      // Only the last innings chases: the 2nd of a one-innings match; the 4th of a two-innings one, needing
+      // everything the other side made, less this side's 1st innings, plus one.
+      const tot = (side, upto) => list.slice(0, upto).filter(([, y]) => y.side === side).reduce((a, [, y]) => a + (y.st.TOTAL_SCORE || 0), 0);
+      const target = !two ? (idx === 1 ? (list[0][1].st.TOTAL_SCORE || 0) + 1 : null) : idx === 3 ? tot(other(bat), 4) - tot(bat, 3) + 1 : null;
+      const complete = !!closure || (overs ? legal >= oversToBalls(overs) : false) ||   // no limit (two-day): never ends on overs
+        (inNow.length === 0 && order.length > 1 && wkts >= batters.length - 1)
+        || (target != null && runs >= target) || final;
       return { bat, bowl, runs, wkts, legal,
         extras: { wd: st.EXTRA_WIDES || 0, nb: st.EXTRA_NO_BALLS || 0, b: st.EXTRA_BYES || 0, lb: st.EXTRA_LEG_BYES || 0 },
         batters, order, bowlers, striker, nonStriker, bowler, bowlHist: bowlers.map(b => b.name), thisOver,
@@ -267,12 +275,19 @@
 
     let status = 'live', current = Math.max(0, innings.length - 1);
     if (!innings.length) innings.push(emptyInnings(battingFirst, teams));
-    if (final || (innings.length === 2 && innings[1].complete)) status = 'complete';
+    const lastInn = innings[innings.length - 1];
+    if (two) {
+      // the 3rd innings is the follow-on when the side that batted 2nd bats again
+      if (innings[2] && innings[2].bat === innings[1].bat) innings[2].followOn = true;
+      if (final || (innings.length === 4 && lastInn.complete)) status = 'complete';
+      else if (lastInn.complete) status = 'break';
+    }
+    else if (final || (innings.length === 2 && innings[1].complete)) status = 'complete';
     else if (innings.length === 1 && innings[0].complete) status = 'break';
 
     const setup = {
       id: meta.setupId, source: 'playhq', game: meta.gameId,
-      match: { title: meta.title || '', oversPerInnings: overs, wideRuns: 1, noBallRuns: 1, ...(meta.info || {}), toss: tossText(g, teams) },
+      match: { title: meta.title || '', oversPerInnings: overs, wideRuns: 1, noBallRuns: 1, ...(two ? { format: 'two' } : {}), ...(meta.info || {}), toss: tossText(g, teams) },
       teams: {
         home: { ...teams.home, players: playersOf(g, 'home') },
         away: { ...teams.away, players: playersOf(g, 'away') },

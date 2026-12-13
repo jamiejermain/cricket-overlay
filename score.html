@@ -235,6 +235,8 @@
   .rchip:disabled { opacity:.3; }
   .rsep { flex-basis:100%; height:0; }
   .primary.big:disabled { opacity:.4; }
+  .fmtseg { margin-bottom:12px; } .fmtseg button { display:flex; flex-direction:column; align-items:center; gap:2px; line-height:1.2; }
+  .fmtseg small { font-weight:500; font-size:12px; color:var(--muted); }
   .fhtag { margin-left:6px; padding:2px 8px; border-radius:6px; background:#7b1fa2; color:#fff; font-size:11px; letter-spacing:1px; }
   .pad.blocked .k:not(.util) { opacity:.3; pointer-events:none; }
   details summary { font-weight:700; cursor:pointer; padding:4px 0; }
@@ -282,7 +284,7 @@
 <div id="toast"></div>
 
 <script src="backend.js"></script>
-<script src="engine.js?v=ro1"></script>
+<script src="engine.js?v=two1"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 const { replay, toState, fromState, statusList, other, oversStr, oversToBalls, list, normaliseSetup } = window.CricketEngine;
@@ -355,6 +357,26 @@ function save() { LS.set('cc.game', game); keepLocal(); }
    Each match is kept under its own id, so a new match never wipes an old one:
      this device: cc.m.<id> (the match) + cc.matches (the list)
      server:      m-<id> (the match)    + matches/<id> (the list) – private, needs the scorer key */
+/* Two innings each, in the scorer's words (full team names): the day, where the match stands, the innings. */
+function twoStatus() {
+  const inn = m.inn, nm = k => team(k).name, ord = ['1st', '2nd', '3rd', '4th'];
+  if (m.status === 'complete') return m.result;
+  const leadTxt = k => { const l = m.leadOf(k); return l > 0 ? `${nm(k)} lead by ${l}` : l < 0 ? `${nm(k)} trail by ${-l}` : 'Scores level'; };
+  const day = m.stumps ? `Stumps, day ${m.day || 1}` : `Day ${m.day || 1}`;
+  if (m.status === 'break') return `${day} · end of the ${ord[m.innings.length - 1]} innings · ${m.innings.length === 3 ? `${nm(m.nextBat())} need ${m.target} to win` : leadTxt(m.innings[0].bat)}`;
+  if (m.chasing) { const need = m.target - inn.runs, balls = m.maxBalls - inn.legal; return `${day} · need ${need}${Number.isFinite(balls) ? ` off ${balls}` : ' to win'} · target ${m.target}`; }
+  return `${day} · ${ord[m.current]} innings${inn.followOn ? ' (follow-on)' : ''}${m.current ? ` · ${leadTxt(inn.bat)}` : ''}`;
+}
+/* Two innings each: what the break is, and the choice that comes with it (the follow-on after the 2nd innings). */
+function breakBanner() {
+  const I = m.innings, n = I.length, nm = k => team(k).name, lead = m.leadOf(I[0].bat), ord = ['1st', '2nd', '3rd'][n - 1];
+  const where = n === 3 ? `${nm(m.nextBat())} need ${m.target} to win.` : lead > 0 ? `${nm(I[0].bat)} lead by ${lead}.` : lead < 0 ? `${nm(I[0].bat)} trail by ${-lead}.` : 'Scores level.';
+  if (n === 2 && m.canFollowOn)
+    return `<div class="banner"><b>End of the ${ord} innings – ${esc(where)} ${esc(nm(I[0].bat))} can enforce the follow-on.</b>
+      <button class="ghost" data-act="openers">${esc(nm(I[0].bat))} bat again</button><button class="primary" data-act="followon">Enforce follow-on</button></div>`;
+  return `<div class="banner"><b>End of the ${ord} innings – ${esc(where)}</b><button class="ghost" data-act="backup">Download backup</button>
+    <button class="primary" data-act="openers">Start ${['2nd', '3rd', '4th'][n - 1]} innings</button></div>`;
+}
 function matchSummary() {
   const s = game.setup, T = s.teams, nm = t => t.short || t.name;
   return { id: s.id, home: T.home.name, away: T.away.name, title: s.match.title || '', date: s.match.date || '', created: s.created || 0, updated: Date.now(),
@@ -431,7 +453,9 @@ function publish(kind, ev, full) {
   keepOnline(full);
 }
 function commit(a) {
-  if (a.t !== 'open' && (m.status !== 'live' || (a.t === 'ball' && (m.needOpeners || m.needBowler)))) return toast(m.status === 'complete' ? 'Match is over – Undo to change it' : 'Finish the prompt first');
+  if (m.stumps && (a.t === 'ball' || a.t === 'out')) return toast(`Stumps – start day ${(m.day || 1) + 1} first`);
+  const anyTime = ['open', 'draw', 'stumps', 'resume'].includes(a.t);   // these work during a break too
+  if (!anyTime && (m.status !== 'live' || (a.t === 'ball' && (m.needOpeners || m.needBowler)))) return toast(m.status === 'complete' ? 'Match is over – Undo to change it' : 'Finish the prompt first');
   game.actions.push(a); game.seq = (game.seq || 0) + 1;
   rebuild(); save();
   const isBall = a.t === 'ball' || a.t === 'pen' || a.t === 'out';   // pen / out change the score or wickets like a ball does
@@ -449,6 +473,10 @@ function undo() {
 }
 function describe(a) {
   if (!a) return '';
+  if (a.t === 'declare') return 'Declared';
+  if (a.t === 'stumps') return 'Stumps';
+  if (a.t === 'resume') return 'Play resumed';
+  if (a.t === 'draw') return 'Match drawn';
   if (a.t === 'keeper') return `${a.name} keeping wicket`;
   if (a.t === 'pen') return `5 penalty runs to the ${a.side === 'field' ? 'fielding' : 'batting'} side`;
   if (a.t === 'out') return `Out – ${a.type}`;
@@ -556,8 +584,9 @@ function autoPrompt() {
   if (m.status === 'live' && m.needOpeners) openersSheet();
   else if (m.needBowler) bowlerSheet();
 }
-function openersSheet() {
-  const brk = m.status === 'break', batKey = brk ? other(m.inn.bat) : m.inn.bat, bowlKey = other(batKey);
+function openersSheet(followOn) {
+  followOn = followOn === true;
+  const brk = m.status === 'break', batKey = brk ? m.nextBat(followOn) : m.inn.bat, bowlKey = other(batKey);
   const bat = list(team(batKey).players), bowl = list(team(bowlKey).players), p = {};
   const step = () => {
     if (p.striker == null) return openSheet(`${team(batKey).name} – who's on strike?`, opts(bat.map((n, i) => opt(i, n)).join('')), d => { p.striker = +d.v; step(); });
@@ -567,7 +596,7 @@ function openersSheet() {
     if (team(bowlKey).keeper == null && p.keeper === undefined)
       return openSheet(`${team(bowlKey).name} – who's keeping wicket?`, opts(bowl.map(n => opt(n, n, '', n === p.bowler ? 'disabled' : '')).join('')) +
         `<div class="sheet-foot"><button class="ghost" data-act="skip">Skip – add later</button></div>`, d => { p.keeper = d.act === 'skip' ? '' : d.v; step(); });
-    closeSheet(); commit({ t: 'open', striker: p.striker, nonStriker: p.nonStriker, bowler: p.bowler, ...(p.keeper ? { keeper: p.keeper } : {}) });
+    closeSheet(); commit({ t: 'open', striker: p.striker, nonStriker: p.nonStriker, bowler: p.bowler, ...(p.keeper ? { keeper: p.keeper } : {}), ...(followOn ? { followOn: true } : {}) });
   };
   step();
 }
@@ -806,6 +835,9 @@ function moreSheet() {
   openSheet('Menu', opts(
     opt('retire', 'Retire batter', 'retired not out', live ? '' : 'disabled') +
     opt('bowler', 'Change bowler', 'injury / mid-over', live ? '' : 'disabled') +
+    (game && m.twoInnings ? opt('declare', 'Declare', 'end this innings now', live ? '' : 'disabled') +
+      opt('stumps', m.stumps ? `Start day ${(m.day || 1) + 1}` : 'Stumps', m.stumps ? 'carry on the match' : `close of play, day ${m.day || 1}`, game && m.status !== 'complete' ? '' : 'disabled') +
+      opt('draw', 'Match drawn', 'time has run out', game && m.status !== 'complete' ? '' : 'disabled') : '') +
     opt('keeper', 'Change wicketkeeper', game && m.inn && m.inn.keeper ? `${m.inn.keeper} keeping now` : 'nobody set yet', live ? '' : 'disabled') +
     opt('pen', 'Penalty runs', '5 to either side', live ? '' : 'disabled') +
     opt('out', 'Out without a ball', 'timed out, retired out, backing up', live ? '' : 'disabled') +
@@ -822,7 +854,10 @@ function moreSheet() {
     opt('settings', 'Settings', 'overlay link & database')), d => {
     closeSheet();
     ({
-      retire: retireSheet, bowler: () => bowlerSheet(true), keeper: keeperSheet, pen: penaltySheet, out: outSheet,
+      retire: retireSheet, bowler: () => bowlerSheet(true), keeper: keeperSheet,
+      declare: () => confirmSheet(`${team(m.inn.bat).name} declare at ${m.inn.runs}-${m.inn.wkts}?`, () => commit({ t: 'declare' })),
+      stumps: () => commit({ t: m.stumps ? 'resume' : 'stumps' }),
+      draw: () => confirmSheet('End the match as a draw?', () => commit({ t: 'draw' })), pen: penaltySheet, out: outSheet,
       end: () => confirmSheet('End this innings now?', () => commit({ t: 'end' })),
       newmatch: () => confirmSheet('Start a new match? This one stays saved under Past matches.', newMatch),
       settings: settingsSheet, past: pastSheet,
@@ -1166,7 +1201,12 @@ function renderSetup() {
     <section class="card"><h2>New match</h2>
       <label>Match title <span class="hint">shown on the stream</span><input data-m="title" value="${esc(d.match.title)}" placeholder="Premier Men · Round 5"></label>
       <label>Ground <span class="hint">optional, shown on the match summary</span><input data-m="venue" value="${esc(d.match.venue || '')}" placeholder="Main Oval"></label>
-      <div class="row3"><label>Overs<input type="number" inputmode="numeric" data-m="oversPerInnings" value="${d.match.oversPerInnings}"></label>
+      <p class="lbl">Format</p>
+      <div class="seg fmtseg">${[['', 'One innings each', 'limited overs'], ['two', 'Two innings each', 'two-day or multi-day']].map(([v, l, h]) =>
+        `<button data-fmt="${v}" class="${(d.match.format || '') === v ? 'on' : ''}">${l}<small>${h}</small></button>`).join('')}</div>
+      ${d.match.format === 'two' ? `<div class="row2"><label>Overs per innings <span class="hint">blank for no limit</span><input type="number" inputmode="numeric" data-m="oversPerInnings" value="${d.match.oversPerInnings ?? ''}" placeholder="No limit"></label>
+        <label>Follow-on at <span class="hint">runs ahead</span><input type="number" inputmode="numeric" data-m="followOn" value="${d.match.followOn ?? ''}" placeholder="100"></label></div>` : ''}
+      <div class="row3">${d.match.format === 'two' ? '' : `<label>Overs<input type="number" inputmode="numeric" data-m="oversPerInnings" value="${d.match.oversPerInnings}"></label>`}
         <label>Wide runs<input type="number" inputmode="numeric" data-m="wideRuns" value="${d.match.wideRuns}"></label>
         <label>No-ball runs<input type="number" inputmode="numeric" data-m="noBallRuns" value="${d.match.noBallRuns}"></label></div>
     </section>
@@ -1333,7 +1373,9 @@ function startMatch() {
     if (!t.short) t.short = t.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
   }
   if (!tossDone(draft)) { document.getElementById('bfline')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast('Pick who won the toss and what they chose'); }
-  draft.match.oversPerInnings = Math.max(1, +draft.match.oversPerInnings || 20);
+  // One innings each always has an overs limit; two innings each may have none (blank).
+  if (draft.match.format === 'two') draft.match.oversPerInnings = +draft.match.oversPerInnings > 0 ? +draft.match.oversPerInnings : '';
+  else draft.match.oversPerInnings = Math.max(1, +draft.match.oversPerInnings || 20);
   const now = new Date(); draft.match.date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   draft.match.wideRuns = +draft.match.wideRuns || 0; draft.match.noBallRuns = +draft.match.noBallRuns || 0;
   const ts = draft.toss || {};   // same wording as the PlayHQ relay sends, so every reader of match.toss works
@@ -1351,14 +1393,17 @@ function renderScore() {
   const st = inn.batters[inn.striker], ns = inn.batters[inn.nonStriker], bw = inn.bowlers[inn.bowler];
   const rate = (r, b) => (b ? (r / (b / 6)).toFixed(2) : '0.00');
   let status;
-  if (m.status === 'complete') status = m.result;
+  if (m.twoInnings) status = twoStatus();
+  else if (m.status === 'complete') status = m.result;
   else if (m.status === 'break') status = `Innings break · ${team(inn.bowl).name} need ${m.target} to win`;
   else if (m.current === 0) status = `1st innings · Run rate ${rate(inn.runs, inn.legal)}`;
   else { const need = m.target - inn.runs, balls = m.maxBalls - inn.legal; status = `Need ${need} off ${balls} · Req. rate ${(need / Math.max(1, balls) * 6).toFixed(2)} · Target ${m.target}`; }
 
   let prompt = '', blocked = true;
   if (m.status === 'complete') prompt = `<div class="banner"><b>🏆 ${esc(m.result)}</b><button class="primary" data-act="pdf">Download PDF</button><button class="ghost" data-act="card">Share scorecard</button><button class="ghost" data-act="backup">Download backup</button><button class="ghost" data-act="newmatch">New match</button></div>`;
+  else if (m.status === 'break' && m.twoInnings) prompt = breakBanner();
   else if (m.status === 'break') prompt = `<div class="banner"><b>Innings break – ${esc(team(inn.bowl).name)} need ${m.target} to win.</b><button class="ghost" data-act="backup">Download backup</button><button class="primary" data-act="openers">Start 2nd innings</button></div>`;
+  else if (m.stumps) prompt = `<div class="banner"><b>Stumps – end of day ${m.day || 1}. ${esc(team(inn.bat).name)} ${inn.runs}-${inn.wkts}${m.current ? `, ${m.leadOf(inn.bat) >= 0 ? 'lead' : 'trail'} by ${Math.abs(m.leadOf(inn.bat))}` : ''}.</b><button class="primary" data-act="resume">Start day ${(m.day || 1) + 1}</button></div>`;
   else if (m.needOpeners) prompt = `<div class="banner"><b>Pick the opening batters and bowler.</b><button class="primary" data-act="openers">Choose openers</button></div>`;
   else if (m.needBowler) prompt = `<div class="banner"><b>End of the over – who's bowling next?</b><button class="primary" data-act="bowler">Choose bowler</button></div>`;
   else blocked = false;
@@ -1447,6 +1492,7 @@ app.addEventListener('click', e => {
     else if (d.pdel) { const k = d.pdel, t = draft.teams[k], i = +d.pi;
       t.players.splice(i, 1); remapRoles(t, j => (j === i ? -1 : j > i ? j - 1 : j)); saveDraft(); redrawPlayers(k); }
     else if (d.paste) pasteSheet(d.paste);
+    else if (d.fmt != null) { draft.match.format = d.fmt; if (d.fmt === 'two' && +draft.match.oversPerInnings === 20) draft.match.oversPerInnings = ''; if (d.fmt === '' && !(+draft.match.oversPerInnings)) draft.match.oversPerInnings = 20; saveDraft(); renderSetup(); }
     else if (d.save) { const t = draft.teams[d.save]; tidyPlayers(t); if (!t.name) return toast('Name the team first'); library[t.name] = deep(t); LS.set('cc.library', library); sync.put('library', library); toast(`Saved ${t.name}`); renderSetup(); }
     else if (d.act === 'start') startMatch();
     else if (d.act === 'copylink' || d.act === 'sharelink') saveLink(d.act === 'sharelink' ? 'share' : 'copy');
@@ -1457,7 +1503,7 @@ app.addEventListener('click', e => {
   if (d.x) return extraSheet(d.x);
   if (d.cmd) return sendCmd(d.cmd, b.textContent);
   ({
-    wicket: wicketSheet, undo, more: moreSheet, other: () => ballSheet({ title: 'More' }), break: toggleBreak, openers: openersSheet, bowler: () => bowlerSheet(),
+    wicket: wicketSheet, undo, more: moreSheet, other: () => ballSheet({ title: 'More' }), break: toggleBreak, openers: () => openersSheet(false), followon: () => openersSheet(true), resume: () => commit({ t: 'resume' }), bowler: () => bowlerSheet(),
     swap: () => commit({ t: 'swap' }), card: openCard,
     newmatch: () => confirmSheet('Start a new match? This one stays saved under Past matches.', newMatch),
   })[d.act]?.();

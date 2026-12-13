@@ -20,6 +20,14 @@
 //                                                     fielding side's innings (now, or when it bats)
 //    { t:'keeper', name }                          the fielding side's wicketkeeper from now on (keepers change;
 //                                                  earlier balls keep theirs). A ball can carry kp: name to set it first.
+//    { t:'declare' }                               the batting side declares (its innings ends)
+//    { t:'stumps' } / { t:'resume' }               close of play for the day / start of the next day (two-innings matches)
+//    { t:'draw' }                                  the match ends drawn (time ran out)
+//    open with followOn: true                      3rd innings: the side that just batted bats again (follow-on enforced)
+//
+//  Formats (setup.match.format): '' = one innings each (limited overs, as always); 'two' = two innings each
+//  (two-day / multi-day): up to 4 innings, overs per innings optional (blank = no limit), declarations,
+//  follow-on, stumps, and results by an innings, by runs, by wickets, drawn or tied.
 //    { t:'out', type, who: 'striker'|'nonStriker', next? }  out without a delivery: timed out, retired out,
 //                                                     run out backing up before the ball, obstructing
 //    { t:'swap' }                                  change strike
@@ -90,9 +98,25 @@
       if (name && !inn.keepers.includes(name)) inn.keepers.push(name);
     }
     get inn() { return this.innings[this.current]; }
-    get target() { return this.innings[0].runs + 1; }
-    get overs() { return +(this.cfg.match && this.cfg.match.oversPerInnings) || 20; }
-    get maxBalls() { return oversToBalls(this.overs); }   // use this, never overs * 6 (see oversToBalls)
+    get twoInnings() { return !!(this.cfg.match && this.cfg.match.format === 'two'); }
+    get lastIdx() { return this.twoInnings ? 3 : 1; }
+    // The innings being chased: the last one (2nd of a one-innings match, 4th of a two-innings one).
+    get chasing() { return this.current === this.lastIdx; }
+    teamRuns(k, upto = this.innings.length) { return this.innings.slice(0, upto).filter(i => i.bat === k).reduce((s, i) => s + i.runs, 0); }
+    // What the side batting last needs: everything the other side made, less its own earlier innings, plus one.
+    // (One innings each: the 1st innings + 1, as it always was – also during the break, before the chase starts.)
+    get target() {
+      if (!this.twoInnings) return this.innings[0].runs + 1;
+      const k = this.innings[this.lastIdx] ? this.innings[this.lastIdx].bat : this.nextBat();
+      return this.teamRuns(other(k)) - this.teamRuns(k, Math.min(this.innings.length, this.lastIdx)) + 1;
+    }
+    // Lead (positive) or deficit (negative) of team k over the other, on everything batted so far.
+    leadOf(k) { return this.teamRuns(k) - this.teamRuns(other(k)); }
+    get overs() { const o = +(this.cfg.match && this.cfg.match.oversPerInnings); return o > 0 ? o : this.twoInnings ? Infinity : 20; }
+    get maxBalls() { return Number.isFinite(this.overs) ? oversToBalls(this.overs) : Infinity; }   // use this, never overs * 6 (see oversToBalls)
+    // For charts: the overs limit, or (no limit) the longest innings so far rounded up to a block of 10.
+    get scaleOvers() { return Number.isFinite(this.overs) ? this.overs : Math.max(10, Math.ceil(Math.max(0, ...this.innings.map(i => i.legal || 0)) / 60) * 10); }
+    get scaleBalls() { return Number.isFinite(this.overs) ? this.maxBalls : this.scaleOvers * 6; }
     get needOpeners() { return this.status === 'break' || (this.status === 'live' && this.inn.striker < 0); }
     get needBowler() { return this.status === 'live' && !this.needOpeners && this.inn.needBowler; }
     team(k) { return this.cfg.teams[k]; }
@@ -113,16 +137,36 @@
       if (!mid) { inn.bowlHist.push(name); inn.overStartRuns = inn.bowlers[i].runs; inn.thisOver = []; }
       inn.needBowler = false;
     }
-    startSecondInnings() {
-      const inn = this.newInnings(other(this.innings[0].bat));
-      // Penalty runs given to this side while it fielded in the 1st innings are added to its own innings now.
-      if (this.penNext) { inn.extras.pen += this.penNext; inn.runs += this.penNext; inn.worm[0] = { b: 0, r: inn.runs }; this.penNext = 0; }
-      this.innings.push(inn); this.current = 1; this.status = 'live';
+    // Who bats in the next innings: the other side, except the 3rd innings, where it's the side that batted first
+    // – or, with the follow-on enforced, the side that just batted.
+    nextBat(followOn) {
+      const n = this.innings.length, I = this.innings;
+      if (n === 1) return other(I[0].bat);
+      if (n === 2) return followOn ? I[1].bat : I[0].bat;
+      return other(I[2].bat);
+    }
+    // The follow-on can be enforced when the side batting first leads by at least this much after two innings
+    // (Law 14: 200 in a 5-day match, 150 in 3–4 days, 100 in 2 days, 75 in 1 day). The setup can set its own.
+    get followOnMargin() { const f = +(this.cfg.match && this.cfg.match.followOn); return f > 0 ? f : 100; }
+    get canFollowOn() { return this.twoInnings && this.innings.length === 2 && this.status === 'break' && this.leadOf(this.innings[0].bat) >= this.followOnMargin; }
+    startSecondInnings(followOn) {   // (the next innings, whichever it is – the name is from one-innings days)
+      const bat = this.nextBat(followOn), inn = this.newInnings(bat);
+      if (followOn) inn.followOn = true;
+      // Penalty runs given to this side while it fielded before it had batted are added to its own innings now.
+      const pn = this.penNext && typeof this.penNext === 'object' ? this.penNext[bat] : this.penNext;
+      if (pn) { inn.extras.pen += pn; inn.runs += pn; inn.worm[0] = { b: 0, r: inn.runs };
+        if (typeof this.penNext === 'object') this.penNext[bat] = 0; else this.penNext = 0; }
+      this.innings.push(inn); this.current = this.innings.length - 1; this.status = 'live'; this.stumps = false;
     }
     endInnings() {
       const inn = this.inn; if (inn.complete) return;
       inn.complete = true;
-      if (this.current === 0) this.status = 'break'; else { this.status = 'complete'; this.computeResult(); }
+      if (!this.twoInnings) { if (this.current === 0) this.status = 'break'; else { this.status = 'complete'; this.computeResult(); } return; }
+      // Two innings each: a break after each of the first three, unless the 3rd leaves the side that batted in it
+      // still behind on both of its innings – then the other side has won by an innings and doesn't need to bat.
+      if (this.current === 2 && this.leadOf(inn.bat) < 0) { this.status = 'complete'; this.computeResult(); return; }
+      if (this.current >= this.lastIdx) { this.status = 'complete'; this.computeResult(); return; }
+      this.status = 'break';
     }
 
     apply(a) {
@@ -130,7 +174,7 @@
       const inn = this.inn;
       switch (a.t) {
         case 'open':
-          if (this.status === 'break') this.startSecondInnings();
+          if (this.status === 'break') this.startSecondInnings(!!a.followOn && this.canFollowOn);
           this.bringIn('striker', a.striker); this.bringIn('nonStriker', a.nonStriker);
           if (a.bowler) this.setBowler(a.bowler);
           if (a.keeper) this.setKeeper(a.keeper);
@@ -143,6 +187,10 @@
           this.bringIn(slot, a.next); return null;
         }
         case 'end': this.endInnings(); return null;
+        case 'declare': this.inn.declared = true; this.endInnings(); return null;
+        case 'stumps': this.stumps = true; this.day = (this.day || 1); return null;
+        case 'resume': if (this.stumps) { this.stumps = false; this.day = (this.day || 1) + 1; } return null;
+        case 'draw': this.status = 'complete'; this.winner = null; this.result = 'MATCH DRAWN'; this.inn.complete = true; return null;
         case 'load': this.load(a.state); return null;
         case 'rename': (a.list ? list(a.list) : [a]).forEach(r => this.rename(r)); return null;
         case 'ball': return this.status === 'live' ? this.bowl(a) : null;
@@ -237,7 +285,7 @@
         const wantNew = o.onStrike === 'new', newOnStrike = inn.striker === newId;
         if (wantNew !== newOnStrike) [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
       }
-      const inningsComplete = allOut || inn.legal >= this.maxBalls || (this.current === 1 && inn.runs >= this.target);
+      const inningsComplete = allOut || inn.legal >= this.maxBalls || (this.chasing && inn.runs >= this.target);
       if (inningsComplete) this.endInnings();
       const credited = offBat ? runs : 0;
       return { runs: total, extra: ex, boundary, wicket, credited, batter: { ...st }, overComplete, inningsComplete, freeHit: inn.freeHit, wasFreeHit };
@@ -250,7 +298,10 @@
       const inn = this.inn, n = Math.max(0, +o.runs || 5), lo = inn.legal;
       const note = { o: `${Math.floor(lo / 6)}.${lo % 6}`, b: '', f: '', t: `${n} pen`, k: 'extra', r: 0, pen: n, side: o.side === 'field' ? 'field' : 'bat', why: String(o.why || '') };
       if (o.side === 'field') {
-        if (this.current === 1) { const i0 = this.innings[0]; i0.extras.pen = (i0.extras.pen || 0) + n; i0.runs += n; }
+        // Law 41.17: to the fielding side's most recently completed innings, or its next one if it hasn't batted.
+        const theirs = this.innings.slice(0, this.current).filter(i => i.bat === inn.bowl).pop();
+        if (theirs) { theirs.extras.pen = (theirs.extras.pen || 0) + n; theirs.runs += n; }
+        else if (this.twoInnings) { this.penNext = typeof this.penNext === 'object' && this.penNext ? this.penNext : {}; this.penNext[inn.bowl] = (this.penNext[inn.bowl] || 0) + n; }
         else this.penNext = (this.penNext || 0) + n;
         note.s = `${inn.runs}-${inn.wkts}`; if (!Array.isArray(inn.log)) inn.log = list(inn.log); inn.log.push(note);
         return { runs: 0, extra: 'pen', boundary: null, wicket: null, credited: 0, batter: { ...(inn.batters[inn.striker] || {}) }, overComplete: false, inningsComplete: false, freeHit: inn.freeHit, wasFreeHit: false };
@@ -259,7 +310,7 @@
       if (!Array.isArray(inn.log)) inn.log = list(inn.log);
       note.r = n; note.s = `${inn.runs}-${inn.wkts}`; inn.log.push(note); inn.worm.push({ b: inn.legal, r: inn.runs });
       const p = inn.pships && inn.pships[inn.pships.length - 1]; if (p && !p.done) p.runs += n;
-      const inningsComplete = this.current === 1 && inn.runs >= this.target;
+      const inningsComplete = this.chasing && inn.runs >= this.target;
       if (inningsComplete) this.endInnings();
       return { runs: n, extra: 'pen', boundary: null, wicket: null, credited: 0, batter: { ...(inn.batters[inn.striker] || {}) }, overComplete: false, inningsComplete, freeHit: inn.freeHit, wasFreeHit: false };
     }
@@ -288,10 +339,10 @@
       this.innings = f.innings; this.current = Math.min(f.current, f.innings.length - 1);
       this.status = f.status; this.result = ''; this.winner = null;
       // An empty 2nd innings (opened but nobody batted yet) goes back to the innings break.
-      if (this.current === 1 && !this.inn.legal && !this.inn.order.length) { this.innings.pop(); this.current = 0; }
+      if (this.current > 0 && !this.inn.legal && !this.inn.order.length) { this.innings.pop(); this.current--; }
       const inn = this.inn;
       const allOut = inn.wkts >= this.maxWkts(inn) && inn.order.length > 1;
-      const chased = this.current === 1 && inn.runs >= this.target;
+      const chased = this.chasing && inn.runs >= this.target;
       const reopen = !allOut && !chased && inn.legal < this.maxBalls;
       if (reopen) {
         inn.complete = false; this.status = 'live';
@@ -300,7 +351,7 @@
         if (!atCrease.includes(inn.nonStriker)) inn.nonStriker = atCrease.find(id => id !== inn.striker) ?? -1;
         inn.needBowler = inn.bowler < 0 || !!inn.needBowler || (inn.legal > 0 && inn.legal % 6 === 0);
         if (!inn.needBowler) inn.overStartRuns = inn.bowlers[inn.bowler].runs;
-      } else { inn.complete = true; inn.freeHit = false; if (this.current === 0) this.status = 'break'; else { this.status = 'complete'; this.computeResult(); } }
+      } else { inn.complete = false; inn.freeHit = false; this.endInnings(); }
     }
 
     // Fix a player's name mid-match. Batters are matched by id in the current innings (PlayHQ can have
@@ -324,12 +375,29 @@
     }
 
     computeResult() {
+      if (this.twoInnings) return this.computeResult2();
       const a = this.innings[0], b = this.innings[1], A = this.team(a.bat), B = this.team(b.bat);
       if (b.runs >= this.target) { const w = this.maxWkts(b) - b.wkts; this.winner = b.bat; this.result = `${B.name.toUpperCase()} WIN BY ${w} WICKET${w === 1 ? '' : 'S'}`; }
       else if (b.runs === a.runs) { this.winner = null; this.result = 'MATCH TIED'; }
       else { const r = a.runs - b.runs; this.winner = a.bat; this.result = `${A.name.toUpperCase()} WIN BY ${r} RUN${r === 1 ? '' : 'S'}`; }
     }
   }
+
+  // Two innings each: by an innings, by runs, by wickets, tied – or drawn when the last innings simply stopped.
+  Match.prototype.computeResult2 = function () {
+    const I = this.innings, last = I[I.length - 1], N = k => this.team(k).name.toUpperCase(), s = n => (n === 1 ? '' : 'S');
+    if (I.length === 3 && this.leadOf(I[2].bat) < 0) {   // the side batting 3rd is still behind on both innings
+      const w = other(I[2].bat), by = -this.leadOf(I[2].bat); this.winner = w; this.result = `${N(w)} WIN BY AN INNINGS AND ${by} RUN${s(by)}`; return;
+    }
+    if (I.length < 4) { this.winner = null; this.result = 'MATCH DRAWN'; return; }
+    const k = last.bat, tgt = this.target;
+    if (last.runs >= tgt) { const w = this.maxWkts(last) - last.wkts; this.winner = k; this.result = `${N(k)} WIN BY ${w} WICKET${s(w)}`; return; }
+    if (last.wkts >= this.maxWkts(last)) {
+      if (last.runs === tgt - 1) { this.winner = null; this.result = 'MATCH TIED'; return; }
+      const r = tgt - 1 - last.runs; this.winner = other(k); this.result = `${N(other(k))} WIN BY ${r} RUN${s(r)}`; return;
+    }
+    this.winner = null; this.result = 'MATCH DRAWN';   // not all out, not chased: time (or overs) ran out
+  };
 
   // The toss, for the rotating status in the first innings: "ECB WON THE TOSS, CHOSE TO BAT". match.toss is
   // the sentence the scorer and the PlayHQ relay both write; the team's short code keeps it on one line.
@@ -343,13 +411,34 @@
   function statusList(m) {
     const inn = m.inn;
     if (m.status === 'complete') return [m.result];
+    if (m.twoInnings) return statusList2(m);
     if (m.status === 'break') return [`TARGET ${m.target}`, 'INNINGS BREAK'];
     const f = inn.fow[inn.fow.length - 1], pr = inn.runs - (f ? f.r : 0), pb = inn.legal - (f ? f.b : 0);
     const extra = inn.legal >= 6 ? [`P'SHIP ${pr} (${pb})`] : [];
     if (m.current === 0) return ['1ST INNINGS', ...tossLine(m), ...(inn.legal >= 6 ? [`RUN RATE ${(inn.runs / (inn.legal / 6)).toFixed(2)}`] : []), ...extra];
     const need = m.target - inn.runs, balls = m.maxBalls - inn.legal;
     return [`NEED ${need} OFF ${balls} BALL${balls === 1 ? '' : 'S'}`, `REQ. RATE ${(need / Math.max(1, balls) * 6).toFixed(2)}`, ...extra];
+  }  // Two innings each: where the match stands – lead or trail, the target in the last innings, stumps, breaks.
+  function statusList2(m) {
+    const inn = m.inn, short = k => m.team(k).short || m.team(k).name, I = m.innings;
+    const leadLine = k => { const l = m.leadOf(k); return l > 0 ? `${short(k)} LEAD BY ${l}` : l < 0 ? `${short(k)} TRAIL BY ${-l}` : 'SCORES LEVEL'; };
+    if (m.status === 'complete') return [m.result];
+    if (m.status === 'break') {
+      const done = I.length, label = ['1ST', '2ND', '3RD'][done - 1] || '';
+      const next = m.nextBat(), fo = done === 2 && m.leadOf(I[0].bat) >= m.followOnMargin;
+      return [`END OF ${label} INNINGS`, done === 3 ? `${short(next)} NEED ${m.target} TO WIN` : leadLine(I[0].bat), ...(fo ? ['FOLLOW-ON AVAILABLE'] : [])];
+    }
+    const f = inn.fow[inn.fow.length - 1], pr = inn.runs - (f ? f.r : 0), pb = inn.legal - (f ? f.b : 0);
+    const extra = inn.legal >= 6 ? [`P'SHIP ${pr} (${pb})`] : [];
+    const day = m.stumps ? [`STUMPS · DAY ${m.day || 1}`] : m.day > 1 ? [`DAY ${m.day}`] : [];
+    if (m.current === 0) return [...day, '1ST INNINGS', ...tossLine(m), ...(inn.legal >= 6 ? [`RUN RATE ${(inn.runs / (inn.legal / 6)).toFixed(2)}`] : []), ...extra];
+    if (m.chasing) {
+      const need = m.target - inn.runs, balls = m.maxBalls - inn.legal;
+      return [...day, Number.isFinite(balls) ? `NEED ${need} OFF ${balls} BALL${balls === 1 ? '' : 'S'}` : `NEED ${need} TO WIN`, ...extra];
+    }
+    return [...day, leadLine(inn.bat), `${['1ST', '2ND', '3RD', '4TH'][m.current]} INNINGS${inn.followOn ? ' · FOLLOW-ON' : ''}`, ...extra];
   }
+
 
   function replay(setup, actions) {
     const m = new Match(setup); let ev = null;
@@ -362,12 +451,14 @@
   // The scorer app produces it from its actions; a PlayHQ webhook
   // receiver will produce the same thing from PlayHQ's data.
   function toState(m) {
-    return { v: 1, innings: m.innings, current: m.current, status: m.status, result: m.result, winner: m.winner };
+    return { v: 1, innings: m.innings, current: m.current, status: m.status, result: m.result, winner: m.winner,
+      ...(m.twoInnings ? { day: m.day || 1, stumps: !!m.stumps } : {}) };
   }
   function fromState(setup, s) {
     const m = Object.create(Match.prototype);
     m.cfg = setup;
     m.current = s.current || 0; m.status = s.status || 'live'; m.result = s.result || ''; m.winner = s.winner || null;
+    m.day = s.day || 1; m.stumps = !!s.stumps;
     m.innings = list(s.innings).map(i => ({
       ...i,
       extras: { wd: 0, nb: 0, b: 0, lb: 0, pen: 0, ...(i.extras || {}) },
@@ -388,6 +479,8 @@
      [{ from, to, runs, wkts, balls, done }] for the blocks this innings has reached. */
   function phaseSize(overs) { return overs > 20 ? 10 : overs > 10 ? 5 : 2; }
   function phases(inn, overs) {
+    // No overs limit (two-innings matches): blocks up to the length of this innings, rounded up to a block.
+    if (!Number.isFinite(overs)) overs = Math.max(10, Math.ceil((inn.legal || 0) / 60) * 10);
     const size = phaseSize(overs), max = oversToBalls(overs), worm = list(inn.worm), fow = list(inn.fow), out = [];
     const at = b => { let r = 0; for (const p of worm) { if (p.b <= b) r = p.r; else break; } return r; };
     for (let a = 0; a < overs; a += size) {
