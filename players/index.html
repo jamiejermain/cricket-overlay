@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797161896">
+<meta name="page-version" content="1797162008">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -186,6 +186,12 @@
   .wr-tap { position:absolute; inset:70px 0 76px; display:grid; grid-template-columns:1fr 2fr; z-index:4; }
   .wr-tip { position:absolute; z-index:6; pointer-events:none; padding:8px 13px; border-radius:99px; background:#0d0d12; color:#fff; border:1.5px solid #D7F953; font:800 13px Inter; white-space:nowrap; box-shadow:0 8px 24px rgba(0,0,0,.45); opacity:0; transform:translateY(6px); transition:opacity .15s, transform .15s; }
   .wr-tip.on { opacity:1; transform:none; }
+  svg.wr-chart line[data-k] { transition:opacity .3s ease, stroke-width .3s ease; }
+  svg.wr-chart [data-node] { transition:filter .3s ease; }
+  .webl { animation:webIn .35s cubic-bezier(.16,1,.3,1) both; transform-box:fill-box; transform-origin:center; pointer-events:none; }
+  .webl.bye { animation:webOut .2s ease forwards; }
+  @keyframes webIn { from { opacity:0; transform:translateY(4px) scale(.8); } to { opacity:1; transform:none; } }
+  @keyframes webOut { to { opacity:0; transform:scale(.85); } }
   .tipon { filter:brightness(1.35) drop-shadow(0 0 6px rgba(255,255,255,.7)); }
   .wr-tap button { background:none; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .wr-foot { position:absolute; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); left:0; right:0; display:flex; justify-content:center; z-index:6; }
@@ -1285,14 +1291,16 @@ function webTap(e) {
   const at = document.elementsFromPoint(e.clientX, e.clientY), svg = at.find(x => x.matches && x.matches('.wr-slide.on svg.wr-chart') && x.querySelector('[data-k]'));
   if (!svg) return false;
   const NS = 'http://www.w3.org/2000/svg', vis = [...svg.querySelectorAll('line[data-k]:not(.hit)')];
-  svg.querySelectorAll('.webl').forEach(x => x.remove()); vis.forEach(l => { l.style.opacity = ''; l.style.strokeWidth = ''; }); svg.querySelectorAll('[data-node]').forEach(n => n.style.filter = '');
-  const label = (l, text, f = .5, fromB) => { const [ax, ay, bx, by] = ['x1', 'y1', 'x2', 'y2'].map(k => +l.getAttribute(k)), [sx, sy, ex, ey] = fromB ? [bx, by, ax, ay] : [ax, ay, bx, by], x = sx + (ex - sx) * f, y = sy + (ey - sy) * f, g = document.createElementNS(NS, 'g'), vb = svg.viewBox.baseVal;
-    g.setAttribute('class', 'webl'); const w = text.length * 6.4 + 16, cx = Math.max(w / 2 + 2, Math.min(vb.width - w / 2 - 2, x));
-    g.innerHTML = `<rect x="${cx - w / 2}" y="${y - 12}" width="${w}" height="22" rx="11" fill="#0d0d12" stroke="#D7F953" stroke-width="1.5"/><text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${text}</text>`; svg.appendChild(g); };
+  svg.querySelectorAll('.webl').forEach(x => { x.classList.add('bye'); setTimeout(() => x.remove(), 200); }); vis.forEach(l => { l.style.opacity = ''; l.style.strokeWidth = ''; }); svg.querySelectorAll('[data-node]').forEach(n => n.style.filter = '');
+  // a label on a line: subtle (a small number on a faint chip) for a player's lines, a slim caption for a single line; both float in
+  const label = (l, text, f = .5, fromB, big, delay = 0) => { const [ax, ay, bx, by] = ['x1', 'y1', 'x2', 'y2'].map(k => +l.getAttribute(k)), [sx, sy, ex, ey] = fromB ? [bx, by, ax, ay] : [ax, ay, bx, by], x = sx + (ex - sx) * f, y = sy + (ey - sy) * f, g = document.createElementNS(NS, 'g'), vb = svg.viewBox.baseVal;
+    const fs = big ? 10.5 : 8.5, h = big ? 19 : 13, w = String(text).length * fs * .62 + (big ? 14 : 8), cx = Math.max(w / 2 + 2, Math.min(vb.width - w / 2 - 2, x));
+    g.setAttribute('class', 'webl'); g.style.animationDelay = delay + 's';
+    g.innerHTML = `<rect x="${cx - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${big ? 'rgba(13,13,18,.88)' : 'rgba(13,13,18,.55)'}" ${big ? 'stroke="rgba(215,249,83,.7)" stroke-width="1"' : ''}/><text x="${cx}" y="${y + fs * .36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#fff" fill-opacity="${big ? 1 : .9}">${text}</text>`; svg.appendChild(g); };
   const hit = at.find(x => x.matches && x.matches('line.hit')), node = at.map(x => x.closest && x.closest('[data-node]')).find(Boolean);
   if (node) { const n = node.dataset.node, mine = vis.filter(l => l.dataset.a === n || l.dataset.b === n); if (!mine.length) return true;
-    vis.forEach(l => l.style.opacity = mine.includes(l) ? '1' : '.07'); mine.forEach(l => { l.style.strokeWidth = (parseFloat(l.getAttribute('stroke-width')) + 1.5) + 'px'; label(l, l.dataset.v, .7, l.dataset.b === n); });   /* each number sits beside the partner's badge */ node.style.filter = 'drop-shadow(0 0 8px #fff)'; }
-  else if (hit) { const l = vis.find(v => v.dataset.k === hit.dataset.k); vis.forEach(v => v.style.opacity = v === l ? '1' : '.07'); l.style.strokeWidth = (parseFloat(l.getAttribute('stroke-width')) + 2) + 'px'; label(l, l.dataset.t); }
+    vis.forEach(l => l.style.opacity = mine.includes(l) ? '1' : '.07'); mine.forEach((l, k) => { l.style.strokeWidth = (parseFloat(l.getAttribute('stroke-width')) + 1) + 'px'; label(l, l.dataset.v, .6, l.dataset.b === n, false, k * .03); });   /* small numbers a little past halfway along each line, floating in one after another */ node.style.filter = 'drop-shadow(0 0 8px #fff)'; }
+  else if (hit) { const l = vis.find(v => v.dataset.k === hit.dataset.k); vis.forEach(v => v.style.opacity = v === l ? '1' : '.07'); l.style.strokeWidth = (parseFloat(l.getAttribute('stroke-width')) + 2) + 'px'; label(l, l.dataset.t, .5, false, true); }
   return true;
 }
 function closeWrap() { clearTimeout(wrapTimer); const el = $('#wrapped'); if (!el.classList.contains('on')) return; el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); el.innerHTML = ''; document.body.style.overflow = ''; }
