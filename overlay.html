@@ -115,32 +115,26 @@
   @keyframes pop { from { transform:scale(0); } to { transform:scale(1); } }
   @keyframes flash { 0%{filter:brightness(2.2)} 100%{filter:brightness(1)} }
 
-  /* ── pre-game screen (relay, before PlayHQ scoring starts) ── */
-  #pre { position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; background:rgba(5,8,30,.35); }
-  #pre.hidden { display:none; }
-  .pg { width:1500px; animation:cardIn .6s cubic-bezier(.2,.9,.2,1) both; filter:drop-shadow(0 20px 40px rgba(0,0,0,.5)); }
-  .pg-top { height:84px; display:flex; align-items:center; justify-content:center; gap:22px; color:#fff; font-size:44px; font-weight:800; letter-spacing:6px;
-    background:linear-gradient(90deg,#0b0e2c,var(--navy2),#0b0e2c); clip-path:polygon(3% 0,97% 0,100% 100%,0 100%); }
-  .pg-top i { width:16px; height:16px; border-radius:50%; background:#ff3b3b; box-shadow:0 0 14px #ff3b3b; animation:blink 1.6s infinite; }
-  @keyframes blink { 50% { opacity:.35; } }
-  .pg-teams { display:grid; grid-template-columns:1fr 150px 1fr; height:340px; }
-  .pg-t { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--pt);
-    background:linear-gradient(180deg,var(--p),var(--pd)); border-bottom:8px solid var(--a); }
-  .pg-t .crest-b img, .pg-t .crest-b svg { display:block; }
-  .pg-t .nm { font-size:64px; font-weight:900; letter-spacing:1px; text-transform:uppercase; text-align:center; line-height:1; padding:0 24px; }
-  .pg-v { display:flex; align-items:center; justify-content:center; background:var(--navy); color:#fff; font-size:76px; font-weight:900; font-style:italic; }
-  .pg-info { background:#f6f7fb; color:var(--ink); text-align:center; padding:18px 30px; font-size:34px; font-weight:800; letter-spacing:2px; text-transform:uppercase; }
-  .pg.xi .pg-teams { height:auto; min-height:270px; }
-  .pg.xi .pg-t { padding:20px 0; gap:10px; }
-  .pg.xi .crest-b svg, .pg.xi .crest-b img { width:130px; height:auto; }
-  .pg-xi { display:grid; grid-template-columns:1fr 150px 1fr; background:#fff; padding:18px 0 20px; border-top:1px solid #e3e6f0; }
-  .pg-xi ol { margin:0; padding:0 44px; list-style:none; columns:2; column-gap:28px; font-size:27px; font-weight:700; color:var(--ink); line-height:1.4; counter-reset:n; }
-  .pg-xi li { break-inside:avoid; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .pg-xi li::before { counter-increment:n; content:counter(n); display:inline-block; width:1.7em; color:#8a90b0; font-weight:800; }
-  .pg-toss { background:#0b0e2c; color:#fff; text-align:center; padding:16px 30px; font-size:38px; font-weight:800; letter-spacing:1px; text-transform:uppercase; }
-  .pg-toss b { color:#ffd166; }
-  .pg-open { background:linear-gradient(180deg,var(--navy2),var(--navy)); color:#fff; display:flex; align-items:center; justify-content:center; gap:26px; padding:16px 30px; font-size:40px; font-weight:800; text-transform:uppercase; }
-  .pg-open span { font-size:26px; letter-spacing:3px; color:#9aa3d6; }
+  /* ── pre-game strip (relay, before PlayHQ scoring starts) ──
+     Where the score bar will be (there's no bar before the first ball), the same shape as FOUR!/WICKET!, but calm:
+     it can be up for half an hour before the start, so it must NOT have the moment strip's energy – no slam, no
+     racing streaks, no sheen. A steady PRE-GAME tag, facts fading slowly one into the next, a slow rise and fall. */
+  #pre { position:absolute; left:70px; right:70px; bottom:46px; height:100px; z-index:4; overflow:hidden; pointer-events:none; }
+  #pre .mo { transition:transform 1.6s cubic-bezier(.25,.8,.25,1); }
+  #pre.on .mo { transform:translateY(0); }
+  #pre .mo-tag { background:linear-gradient(135deg,var(--navy2),#040C1B); }
+  #pre .mo-tag .streaks { animation:streak 40s linear infinite; opacity:.5; }   /* a slow drift, barely moving */
+  #pre .mo-word { font-size:56px; letter-spacing:3px; animation:none; }
+  #pre .mo-main { padding:0; border-top-color:var(--edge); transition:border-top-color 2s; }
+  #pre .mo-main::after { display:none; }
+  #pre .mo-l1, #pre .mo-l2 { animation:none; }
+  .pf { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; padding:0 40px 0 64px;
+    opacity:0; transform:translateY(10px); transition:opacity 1.4s ease, transform 1.8s ease; }
+  .pf.show { opacity:1; transform:none; }
+  .pf .mo-l1 { display:flex; align-items:center; }
+  .pf-crest { display:inline-flex; margin-right:20px; } .pf-crest svg { width:44px; height:auto; }
+  .mo-l1 em.v { color:#D7F953; font-style:italic; margin:0 18px; }
+  .pf .mo-l2 b { color:#D7F953; }
 
   /* ── full-screen takeovers ── */
   #layer { position:absolute; inset:0; z-index:10; pointer-events:none; }
@@ -414,7 +408,7 @@
   <div class="live" id="live"></div>
   <div class="bug" id="bug"></div>
   <div id="moment"></div>
-  <div id="pre" class="hidden"></div>
+  <div id="pre"></div>
   <div id="layer"></div>
 </div>
 
@@ -889,8 +883,7 @@ function bannerHTML(t, kicker, big, sub) {
     <div class="kicker">${esc(kicker)}</div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;
 }
 
-/* Long team names: shrink text until it fits (card titles on one line, banners within the screen,
-   pre-game names in two lines). Sizes are measured before the slam-in animations, which only scale. */
+/* Long team names: shrink text until it fits (card titles on one line, banners within the screen). Sizes are measured before the slam-in animations, which only scale. */
 function fitText(root) {
   const shrink = (el, fits, min) => {
     let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
@@ -900,8 +893,6 @@ function fitText(root) {
   root.querySelectorAll('.card-head').forEach(el => shrink(el, e => e.scrollWidth <= e.clientWidth, 30));
   root.querySelectorAll('.hype .big').forEach(el => { el.style.whiteSpace = 'nowrap'; shrink(el, e => e.scrollWidth <= room(e), 80); });
   root.querySelectorAll('.hype .sub, .hype .kicker').forEach(el => shrink(el, e => e.scrollWidth <= room(e), 26));
-  root.querySelectorAll('.pg-t .nm').forEach(el => shrink(el, e => e.scrollHeight <= parseFloat(getComputedStyle(e).fontSize) * 2.15 && e.scrollWidth <= e.clientWidth, 30));
-  root.querySelectorAll('.pg-toss, .pg-info, .pg-open').forEach(el => { el.style.whiteSpace = 'nowrap'; shrink(el, e => e.scrollWidth <= e.clientWidth, 20); });
 }
 
 /* ═══════════════ director: queues full-screen graphics one after another ═══════════════ */
@@ -1049,28 +1040,69 @@ function startLive() {
     seenCmd = id; handleCmd(c.kind);
   });
 }
-/* Pre-game screen: sent by the PlayHQ relay until the first ball is scored. */
-let preJson = '';
+/* Pre-game: sent by the PlayHQ relay until the first ball is scored. NOT a full screen: PlayHQ only updates
+   after the first ball, so a full-screen board stayed up over ball one and the stream missed it. Instead a strip
+   sits where the score bar will be, with a steady PRE-GAME tag, and the facts – teams, line-ups, the toss, the
+   openers – fade slowly one into the next. After each round it sinks away and leaves the picture clear for a
+   while. It may be up for half an hour, so everything is unhurried: it must not look like a FOUR! or WICKET!. */
+const preEl = document.getElementById('pre');
+let preJson = '', preTok = 0;
 function showPre(p) {
-  const el = document.getElementById('pre');
-  if (!p) { if (preJson) { el.classList.add('hidden'); el.innerHTML = ''; preJson = ''; } return; }
+  if (!p) {
+    if (preJson) { preJson = ''; preTok++; preDown().then(() => { if (!preJson) preEl.innerHTML = ''; }); }
+    return;
+  }
   const j = JSON.stringify({ ...p, at: 0 }); if (j === preJson) return; preJson = j;
-  const { home, away } = p.teams, i = p.info || {};
+  preLoop(preSlides(p), ++preTok);
+}
+const preDown = async () => { if (preEl.classList.contains('on')) { preEl.className = ''; await sleep(1700); } };
+async function preLoop(facts, tok) {
+  const hold = T.preFact || 12000, rest = T.preRest || 45000;
+  const alive = () => tok === preTok;
+  await preDown(); if (!alive()) return;
+  while (alive()) {
+    if (hiddenByCmd) { await sleep(1000); continue; }   // overlay hidden from the scorer: show nothing
+    preEl.innerHTML = `<div class="mo pre"><div class="mo-tag"><div class="streaks"></div><span class="mo-word">PRE-GAME</span></div>
+      <div class="mo-main">${facts.map(f => `<div class="pf">${f.html}</div>`).join('')}</div></div>`;
+    preFit();
+    const mo = preEl.querySelector('.mo'), pf = [...preEl.querySelectorAll('.pf')];
+    const edge = i => mo.style.setProperty('--edge', facts[i].edge || '#D7F953');
+    edge(0); pf[0].classList.add('show'); void preEl.offsetWidth; preEl.className = 'on';
+    await sleep(1600 + hold);
+    for (let i = 1; i < pf.length && alive() && !hiddenByCmd; i++) {
+      pf[i - 1].classList.remove('show'); pf[i].classList.add('show'); edge(i);
+      await sleep(hold);
+    }
+    if (!alive()) return;
+    await preDown(); if (!alive()) return;
+    for (let t = 0; t < rest && alive() && !hiddenByCmd; t += 1000) await sleep(1000);
+  }
+}
+// Shrink any fact that's too wide (every fact is laid out at once, stacked, so they can all be measured).
+function preFit() {
+  preEl.querySelectorAll('.pf .mo-l1, .pf .mo-l2').forEach(el => {
+    const box = el.parentElement.clientWidth - 104;
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (el.scrollWidth > box && n++ < 40 && fs > 14) { fs *= 0.93; el.style.fontSize = fs.toFixed(1) + 'px'; }
+  });
+}
+function preSlides(p) {
+  const { home, away } = p.teams, i = p.info || {}, up = s => esc(String(s).toUpperCase());
   let date = ''; try { if (i.date) date = new Date(i.date + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) {}
-  const info = [...new Set([p.title && !/ v /.test(p.title) ? p.title : '', i.comp, i.venue, date].filter(Boolean))].join('  ·  ');
-  const side = t => `<div class="pg-t" style="${teamVars(t)}"><div class="crest-b">${badge(t, 170)}</div><div class="nm">${esc(t.name)}</div></div>`;
-  const toss = p.toss ? p.toss.replace(/^(.*?) won the toss/i, (_, n) => `<b>${esc(n)}</b> won the toss`) : '';
-  const opens = String(p.openers || '').split(/\s*(?:&|,|\band\b|\+|\/)\s*/i).filter(Boolean).map(esc).join(' &nbsp;&amp;&nbsp; ');
+  const where = [...new Set([p.title && !/ v /.test(p.title) ? p.title : '', i.comp, i.venue, date].filter(Boolean))].map(up).join(' · ');
+  const fact = (l1, l2, t) => ({ html: `<div class="mo-l1">${l1}</div>${l2 ? `<div class="mo-l2">${l2}</div>` : ''}`, edge: t ? colour(t.primary) : '' });
   const L = p.lineups || {}, names = k => (Array.isArray(L[k]) ? L[k] : []).filter(Boolean).slice(0, 16);
-  const xi = names('home').length || names('away').length
-    ? `<div class="pg-xi">${['home', 'away'].map(k => `<ol>${names(k).map(n => `<li>${esc(n)}</li>`).join('')}</ol>`).join('<div></div>')}</div>` : '';
-  el.innerHTML = `<div class="pg${xi ? ' xi' : ''}">
-    <div class="pg-top"><i></i>COMING UP<i></i></div>
-    <div class="pg-teams">${side(home)}<div class="pg-v">V</div>${side(away)}</div>${xi}
-    ${info ? `<div class="pg-info">${esc(info)}</div>` : ''}
-    ${toss ? `<div class="pg-toss">${toss}</div>` : ''}
-    ${opens ? `<div class="pg-open"><span>OPENING BATTERS</span>${opens}</div>` : ''}</div>`;
-  el.classList.remove('hidden'); fitText(el);
+  const xi = k => names(k).map((n, j) => `<b>${j + 1}</b> ${up(surname(n))}`).join('&nbsp; ');
+  const s = [fact(`${up(home.name)}<em class="v">v</em>${up(away.name)}`, where)];
+  for (const [k, t] of [['home', home], ['away', away]])   // each side on its own colour along the top edge
+    s.push(fact(`<span class="pf-crest">${badge(t, 50)}</span>${up(t.name)}`, names(k).length ? xi(k) : (k === 'home' ? 'HOME' : 'AWAY'), t));
+  if (p.toss) {
+    const mt = p.toss.match(/^(.*?) won the toss and (?:chose|elected) to (bat|bowl|field)/i);
+    s.push(fact(mt ? `${up(mt[1])}<em>WON THE TOSS</em>` : up(p.toss), mt ? `AND CHOSE TO <b>${up(mt[2])}</b>` : ''));
+  }
+  const opens = String(p.openers || '').split(/\s*(?:&|,|\band\b|\+|\/)\s*/i).filter(Boolean);
+  if (opens.length) s.push(fact(opens.map(up).join('<em class="v">&amp;</em>'), 'OPENING THE BATTING'));
+  return s;
 }
 /* Break mode (drinks, lunch…): banner, then batting → bowling → worm on a loop until stopped. */
 let breakMode = false;
