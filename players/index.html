@@ -7,16 +7,21 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797164167">
+<meta name="page-version" content="1797164238">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
-(async () => { try {
+// Check on load, and again whenever the tab comes back into view: a tab left open in Safari, or restored from
+// its back/forward cache, never loads again, so a load-only check would leave it on the old design for good.
+const checkVersion = async () => { try {
   const mine = document.querySelector('meta[name="page-version"]').content;
   const t = await (await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })).text();
   const live = (t.match(/name="page-version" content="([0-9]+)"/) || [])[1];
   if (live && live !== mine && sessionStorage.pageReloadedFor !== live) { sessionStorage.pageReloadedFor = live; location.replace(location.pathname + '?v=' + live + location.hash); }
-} catch (e) {} })();
+} catch (e) {} };
+checkVersion();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
 </script>
 
 <!-- Player career pages. This file is only the design: the stats load from the API (GET /players/{code})
