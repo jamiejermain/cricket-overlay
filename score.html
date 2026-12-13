@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Which servers this page may load code from and talk to. Defence in depth behind clean() in engine.js:
+     even if something slipped through, it couldn't load outside scripts or send data anywhere but our own API.
+     If the API address changes (infra/deploy.sh rewrites backend.js), update connect-src here too. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -204,17 +208,17 @@
 <div id="toast"></div>
 
 <script src="backend.js"></script>
-<script src="engine.js?v=toss1"></script>
-<script src="sync.js"></script>
+<script src="engine.js?v=sec1"></script>
+<script src="sync.js?v=sec1"></script>
 <script>
 const { replay, toState, fromState, statusList, other, oversStr, oversToBalls, list, normaliseSetup } = window.CricketEngine;
 const $ = s => document.querySelector(s);
 const app = $('#app');
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const deep = o => JSON.parse(JSON.stringify(o));
 const rid = (n = 10) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 const LS = {
-  get(k, d = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v ? window.CricketEngine.clean(JSON.parse(v)) : d; } catch (e) { return d; } },   // cleaned: see clean() in engine.js
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Phone storage is full'); } },
 };
 
@@ -224,7 +228,13 @@ const LS = {
 let settings = LS.get('cc.settings') || {};
 const qp = new URLSearchParams(location.search);
 if (qp.get('ch') && qp.get('k')) {                // opened from a "score on another device" link
-  settings = { ch: qp.get('ch'), key: qp.get('k') };
+  // A link from someone else must not quietly swap out this browser's own channel and key: ask, and keep
+  // the old one (cc.prevSettings) so it isn't lost if the answer was wrong.
+  const next = { ch: qp.get('ch'), key: qp.get('k') }, had = settings.ch && settings.key && settings.ch !== next.ch;
+  if (!had || confirm('This link is for a different scorer channel from the one on this device.\n\nSwitch to it? (Your current channel is kept, so you can switch back from its own link.)')) {
+    if (had) LS.set('cc.prevSettings', settings);
+    settings = next;
+  }
   history.replaceState(null, '', location.pathname + location.hash);
 }
 if (!settings.ch || !settings.key) settings = { ch: rid(10), key: rid(24) };
@@ -659,7 +669,7 @@ restoreInput.style.display = 'none'; document.body.appendChild(restoreInput);
 function pickBackup() { restoreInput.value = ''; restoreInput.click(); }
 restoreInput.onchange = async () => {
   const f = restoreInput.files[0]; if (!f) return;
-  let b = null; try { b = JSON.parse(await f.text()); } catch (e) {}
+  let b = null; try { b = window.CricketEngine.clean(JSON.parse(await f.text())); } catch (e) {}   // a backup file is untrusted too
   const g = b && b.game;
   if (!g || !g.setup || !g.actions) return toast("That isn't a scorer backup file");
   let r; try { r = replay(normaliseSetup(g.setup), g.actions); } catch (e) { return toast("Couldn't read that backup"); }

@@ -308,5 +308,35 @@
     return out;
   }
 
-  window.CricketEngine = { phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, oversToBalls, surname, shortName, ordinal, list };
+  /* Clean anything that came from a channel, a shared link, a backup file or PlayHQ before a page uses it.
+     Anyone can publish whatever they like to their own channel and send people its overlay or match-centre
+     link, so none of it can be trusted to be what the scorer app would have written:
+     - text loses < > " and ` so it can't open a tag or break out of an attribute, wherever a page prints it;
+     - colours must be real hex colours (they go into style attributes and SVG);
+     - logos must be an image data URL or an https link (they go into img src);
+     - very long strings are cut, and the structure is copied without anything odd (functions, __proto__).
+     Pages still escape what they print; this is the second lock on the same door. */
+  const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+  const IMG = /^(?:data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+|https:\/\/[^\s"'<>`()\\]+)$/i;
+  const COLOUR_KEYS = new Set(['primary', 'accent']), URL_KEYS = new Set(['logo', 'logoOriginal']);
+  const colour = (v, d = '#1f4fd1') => (typeof v === 'string' && HEX.test(v.trim()) ? v.trim() : d);
+  function clean(v, key = '', depth = 0) {
+    if (depth > 12) return null;
+    if (typeof v === 'string') {
+      if (COLOUR_KEYS.has(key)) return colour(v, key === 'accent' ? '#ffffff' : '#1f4fd1');
+      if (URL_KEYS.has(key)) return v.length < 600000 && IMG.test(v) ? v : '';
+      return v.replace(/[<>"`\u0000-\u001f]/g, '').slice(0, 2000);
+    }
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    if (typeof v === 'boolean' || v == null) return v ?? null;
+    if (Array.isArray(v)) return v.slice(0, 5000).map(x => clean(x, key, depth + 1));
+    if (typeof v === 'object') {
+      const o = {};
+      for (const k of Object.keys(v)) if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') o[k] = clean(v[k], k, depth + 1);
+      return o;
+    }
+    return null;
+  }
+
+  window.CricketEngine = { clean, colour, phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, oversToBalls, surname, shortName, ordinal, list };
 })();

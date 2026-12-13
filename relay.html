@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Which servers this page may load code from and talk to. Defence in depth behind clean() in engine.js:
+     even if something slipped through, it couldn't load outside scripts or send data anywhere but our own API.
+     If the API address changes (infra/deploy.sh rewrites backend.js), update connect-src here too. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141a4a">
 <title>PlayHQ Relay</title>
@@ -49,8 +53,8 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=toss1"></script>
-<script src="sync.js"></script>
+<script src="engine.js?v=sec1"></script>
+<script src="sync.js?v=sec1"></script>
 <script src="phq.js?v=lim1"></script>
 <script>
 /* ─────────────────────────────────────────────────────────────
@@ -65,9 +69,9 @@
        publishes it to the channel like the scorer app does.
    ───────────────────────────────────────────────────────────── */
 const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
-  get(k, d = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v ? window.CricketEngine.clean(JSON.parse(v)) : d; } catch (e) { return d; } },   // cleaned: see clean() in engine.js
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
 const { fromState, oversStr, statusList } = window.CricketEngine;
@@ -79,7 +83,12 @@ const SETTLE_MS = 800;         // after a push, give PlayHQ a moment to save tha
 
 let settings = LS.get('cc.settings') || {};
 if (qp.get('ch') && qp.get('k')) {                   // opened from the scorer's private relay link
-  settings = { ch: qp.get('ch'), key: qp.get('k') }; LS.set('cc.settings', settings);
+  // Ask before replacing a different channel this browser already has (and keep the old one), as the scorer does.
+  const next = { ch: qp.get('ch'), key: qp.get('k') }, had = settings.ch && settings.key && settings.ch !== next.ch;
+  if (!had || confirm('This link is for a different scorer channel from the one on this device.\n\nSwitch to it?')) {
+    if (had) LS.set('cc.prevSettings', settings);
+    settings = next; LS.set('cc.settings', settings);
+  }
   qp.delete('ch'); qp.delete('k'); history.replaceState(null, '', location.pathname + (qp.toString() ? '?' + qp : ''));
 }
 let library = LS.get('cc.library', {});
@@ -88,6 +97,8 @@ let rp = LS.get(prefsKey, { home: null, away: null, on: true });
 rp.pre = rp.pre || { tossWin: '', tossChose: 'bat', openers: '' };
 rp.short = rp.short || { home: '', away: '' };   // initials typed in the relay (e.g. WBHS)
 let src = window.opener || null, srcOk = false;
+// Messages only ever go to PlayHQ, never to whatever page might have opened this window instead.
+const PHQ_ORIGIN = 'https://www.playhq.com';
 let teamsPhq = null, game = null, cache = {}, lastState = null, lastSetupJson = '', seq = LS.get('cc.relay.seq', 0);
 let lastBallAt = 0, lastErr = '', running = false, logLines = [];
 let sync = null, matchInfo = null;
@@ -105,7 +116,8 @@ function pill(cls, txt) { const p = $('#pill'); p.className = 'pill ' + cls; p.t
 let reqId = 0; const waiting = {};
 addEventListener('message', e => {
   const d = e.data;
-  if (!d || !/^https:\/\/([a-z0-9-]+\.)*playhq\.com$/.test(e.origin)) return;
+  // Only the PlayHQ page that opened this relay: right origin AND the same window, so no other page can feed it scores.
+  if (!d || !/^https:\/\/([a-z0-9-]+\.)*playhq\.com$/.test(e.origin) || !src || e.source !== src) return;
   if (d.t === 'phq-live') {
     liveSeen = true;
     if (d.on !== live) log(d.on ? 'Live updates on' : 'Live updates off' + (d.error ? ': ' + d.error : ', checking every 4 s'));
@@ -119,14 +131,14 @@ addEventListener('message', e => {
   const w = waiting[d.id]; if (w) { delete waiting[d.id]; w(d); }
 });
 function subscribe() {
-  if (src && !src.closed) src.postMessage({ t: 'phq-sub', query: PlayHQ.Q.gameSub, variables: PlayHQ.gameVars(GAME) }, '*');
+  if (src && !src.closed) src.postMessage({ t: 'phq-sub', query: PlayHQ.Q.gameSub, variables: PlayHQ.gameVars(GAME) }, PHQ_ORIGIN);
 }
 function ask(ep, query, variables, ms = 15000) {
   return new Promise((res, rej) => {
     if (!src || src.closed) return rej(new Error('nosrc'));
     const id = ++reqId, t = setTimeout(() => { delete waiting[id]; rej(new Error('timeout')); }, ms);
     waiting[id] = d => { clearTimeout(t); if (!d.ok) return rej(new Error(d.error || 'HTTP ' + d.status)); if (d.json && d.json.errors && !d.json.data) return rej(new Error(d.json.errors[0].message)); res(d.json.data); };
-    src.postMessage({ t: 'phq', id, ep, query, variables }, '*');
+    src.postMessage({ t: 'phq', id, ep, query, variables }, PHQ_ORIGIN);
   });
 }
 
@@ -222,7 +234,8 @@ function publishPre(force) {
 function publishFrom(g) {
   const teams = { home: teamFor('home'), away: teamFor('away') };
   const title = / v /.test(qp.get('title') || '') ? qp.get('title') : '';
-  const { setup, state } = PlayHQ.build(g, cache, teams, { gameId: GAME, setupId: 'phq-' + GAME, title, info: matchInfo });
+  // PlayHQ's data is someone else's: clean it before it's shown here or published to the channel.
+  const { setup, state } = window.CricketEngine.clean(PlayHQ.build(g, cache, teams, { gameId: GAME, setupId: 'phq-' + GAME, title, info: matchInfo }));
   // Result text, worked out the same way the scorer does.
   if (state.status === 'complete' && state.innings.length === 2) { const m = fromState(setup, state); m.computeResult(); state.result = m.result; state.winner = m.winner; }
   else if (state.status === 'complete') state.result = 'MATCH COMPLETE';
@@ -317,7 +330,7 @@ document.addEventListener('visibilitychange', keepAwake);
 /* ── screens ── */
 function bookmarkletCode() {
   const O = location.origin, P = O + location.pathname;
-  const js = `(()=>{const P=${JSON.stringify(P)};const m=location.pathname.match(/game-centre\\/([0-9a-z]+)/i);if(!/playhq\\.com$/.test(location.hostname)||!m){alert('Open the game on playhq.com first: the page with the Scorecard and Ball-by-ball tabs.');return}const T={'new-zealand-cricket':'nzc','cricket-australia':'ca'}[location.pathname.split('/')[1]]||'ca';const live=(s,o,d,n)=>{if(s.closed)return;const ws=new WebSocket('wss://spectator.playhq.com/graphql?tenant='+T,'graphql-transport-ws');if(window.__ccWs)window.__ccWs.close();window.__ccWs=ws;let ok=0;const tell=m=>{try{s.postMessage(m,o)}catch(_){}};ws.onopen=()=>ws.send('{"type":"connection_init","payload":{}}');ws.onmessage=m=>{if(s.closed)return ws.close();const x=JSON.parse(m.data);if(x.type==='connection_ack'){ok=1;ws.send(JSON.stringify({id:'1',type:'subscribe',payload:{query:d.query,variables:d.variables}}));tell({t:'phq-live',on:true})}else if(x.type==='ping')ws.send('{"type":"pong"}');else if(x.type==='next')tell({t:'phq-push',data:x.payload&&x.payload.data});else if(x.type==='error')tell({t:'phq-live',on:false,error:JSON.stringify(x.payload).slice(0,200)})};ws.onclose=()=>{if(window.__ccWs!==ws)return;window.__ccWs=null;tell({t:'phq-live',on:false});const w=ok?2:Math.min(n*2,60);setTimeout(()=>live(s,o,d,w),w*1000)}};if(!window.__ccRelay){window.__ccRelay=1;addEventListener('message',async e=>{const d=e.data;if(e.origin!==${JSON.stringify(O)}||!d)return;if(d.t==='phq-sub')return live(e.source,e.origin,d,2);if(d.t!=='phq')return;const u=d.ep==='api'?'https://api.playhq.com/graphql':'https://spectator.playhq.com/graphql';let r;try{const x=await fetch(u,{method:'POST',headers:{'content-type':'application/json','x-phq-tenant':T,tenant:T},body:JSON.stringify({query:d.query,variables:d.variables})});r={ok:x.ok,status:x.status,json:await x.json()}}catch(err){r={ok:false,error:String(err)}}e.source.postMessage(Object.assign({t:'phq-r',id:d.id},r),e.origin)})}const w=window.open(P+'?game='+m[1]+'&title='+encodeURIComponent(document.title.split(' - ')[0].split(',')[0]),'cricketrelay','width=460,height=820');if(!w)alert('Allow pop-ups for playhq.com, then tap the bookmark again.')})()`;
+  const js = `(()=>{const P=${JSON.stringify(P)};const m=location.pathname.match(/game-centre\\/([0-9a-z]+)/i);if(!/(^|\\.)playhq\\.com$/.test(location.hostname)||!m){alert('Open the game on playhq.com first: the page with the Scorecard and Ball-by-ball tabs.');return}const T={'new-zealand-cricket':'nzc','cricket-australia':'ca'}[location.pathname.split('/')[1]]||'ca';const live=(s,o,d,n)=>{if(s.closed)return;const ws=new WebSocket('wss://spectator.playhq.com/graphql?tenant='+T,'graphql-transport-ws');if(window.__ccWs)window.__ccWs.close();window.__ccWs=ws;let ok=0;const tell=m=>{try{s.postMessage(m,o)}catch(_){}};ws.onopen=()=>ws.send('{"type":"connection_init","payload":{}}');ws.onmessage=m=>{if(s.closed)return ws.close();const x=JSON.parse(m.data);if(x.type==='connection_ack'){ok=1;ws.send(JSON.stringify({id:'1',type:'subscribe',payload:{query:d.query,variables:d.variables}}));tell({t:'phq-live',on:true})}else if(x.type==='ping')ws.send('{"type":"pong"}');else if(x.type==='next')tell({t:'phq-push',data:x.payload&&x.payload.data});else if(x.type==='error')tell({t:'phq-live',on:false,error:JSON.stringify(x.payload).slice(0,200)})};ws.onclose=()=>{if(window.__ccWs!==ws)return;window.__ccWs=null;tell({t:'phq-live',on:false});const w=ok?2:Math.min(n*2,60);setTimeout(()=>live(s,o,d,w),w*1000)}};if(!window.__ccRelay){window.__ccRelay=1;addEventListener('message',async e=>{const d=e.data;if(e.origin!==${JSON.stringify(O)}||!d)return;if(d.t==='phq-sub')return live(e.source,e.origin,d,2);if(d.t!=='phq')return;const u=d.ep==='api'?'https://api.playhq.com/graphql':'https://spectator.playhq.com/graphql';let r;try{const x=await fetch(u,{method:'POST',headers:{'content-type':'application/json','x-phq-tenant':T,tenant:T},body:JSON.stringify({query:d.query,variables:d.variables})});r={ok:x.ok,status:x.status,json:await x.json()}}catch(err){r={ok:false,error:String(err)}}e.source.postMessage(Object.assign({t:'phq-r',id:d.id},r),e.origin)})}const w=window.open(P+'?game='+m[1]+'&title='+encodeURIComponent(document.title.split(' - ')[0].split(',')[0]),'cricketrelay','width=460,height=820');if(!w)alert('Allow pop-ups for playhq.com, then tap the bookmark again.')})()`;
   return 'javascript:' + encodeURIComponent(js).replace(/%2C/g, ',').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%3D/g, '=').replace(/%3B/g, ';');
 }
 function needLink() {

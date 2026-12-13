@@ -58,18 +58,18 @@
       }
     }
     async get(path) {
-      if (this.mode === 'local') { try { return JSON.parse(localStorage.getItem(this.lkey(path))); } catch (e) { return null; } }
+      if (this.mode === 'local') { try { return clean(JSON.parse(localStorage.getItem(this.lkey(path)))); } catch (e) { return null; } }
       const r = await fetch(this.url(path), { headers: this.headers(), cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
+      return clean(await r.json());
     }
 
     // Call cb(value) now and whenever it changes.
     listen(path, cb) {
       if (this.mode === 'local') {
         this.get(path).then(cb);
-        if (this.bc) this.bc.addEventListener('message', e => { if (e.data.path === path) cb(e.data.data); });
-        else addEventListener('storage', e => { if (e.key === this.lkey(path)) cb(e.newValue ? JSON.parse(e.newValue) : null); });
+        if (this.bc) this.bc.addEventListener('message', e => { if (e.data.path === path) cb(clean(e.data.data)); });
+        else addEventListener('storage', e => { if (e.key === this.lkey(path)) cb(e.newValue ? clean(JSON.parse(e.newValue)) : null); });
         return;
       }
       this.subs[path] = cb;
@@ -81,7 +81,7 @@
         try {
           const r = await fetch(`${this.api}/ch/${encodeURIComponent(this.ch)}/feed?rev=${rev}&srev=${srev}`, { cache: 'no-store' });
           if (r.status === 200) {
-            const f = await r.json();
+            const f = clean(await r.json());
             if (f.live && f.live.setup) setup = f.live.setup;
             if (!f.live || !f.live.tick) setup = null;   // nothing, or the pre-game screen: no score bar
             srev = f.revs.setup;
@@ -100,5 +100,7 @@
       }
     }
   }
+  // Every document from a channel is cleaned on the way in (see clean() in engine.js), whichever page reads it.
+  function clean(x) { return window.CricketEngine && window.CricketEngine.clean ? window.CricketEngine.clean(x) : x; }
   window.CricketSync = CricketSync;
 })();

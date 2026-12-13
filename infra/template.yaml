@@ -29,6 +29,11 @@ Resources:
     Properties:
       TableName: cricket-live
       BillingMode: PAY_PER_REQUEST
+      # A hard ceiling on what the table can do per second, so nothing (a bug or someone hammering the API)
+      # can run up an open-ended bill. Real use is a few writes per ball per game, far under this.
+      OnDemandThroughput:
+        MaxReadRequestUnits: 4000
+        MaxWriteRequestUnits: 1000
       AttributeDefinitions:
         - { AttributeName: pk, AttributeType: S }
         - { AttributeName: sk, AttributeType: S }
@@ -49,10 +54,15 @@ Resources:
       # One limit shared by every channel, so it has to cover all the games on a weekend at
       # once: each overlay polls once a second, plus scorers, relays and family on the match
       # centre. At 25/s about ten busy games would have slowed every other game's score bar.
-      # Still a ceiling on cost if something hammers the API (a few dollars an hour flat out).
       DefaultRouteSettings:
         ThrottlingBurstLimit: 400
         ThrottlingRateLimit: 200
+      # Writes cost far more than reads, so they get their own, lower ceiling. A scorer writes a few
+      # times a ball, so 40/s still covers well over a hundred games at once.
+      RouteSettings:
+        "PUT /ch/{code}/doc/{path+}": { ThrottlingBurstLimit: 80, ThrottlingRateLimit: 40 }
+        "POST /ch/{code}/push": { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 5 }
+        "POST /ch/{code}/key": { ThrottlingBurstLimit: 5, ThrottlingRateLimit: 1 }
       Tags: { project: cricket-live }
 
   ApiLogs:
@@ -72,15 +82,21 @@ Resources:
       CodeUri: ../backend/
       MemorySize: 256
       Timeout: 15
+      # At most this many copies at once, however much traffic arrives: caps the cost, and leaves the
+      # rest of the account's Lambda capacity untouched.
+      ReservedConcurrentExecutions: 50
       Environment:
         Variables:
           TABLE: !Ref Table
           PLAYHQ_SECRET: !Ref PlayHQWebhookSecret
           VAPID_PUBLIC: !Ref VapidPublicKey
           VAPID_PRIVATE: !Ref VapidPrivateKey
-          PUSH_SUBJECT: https://jamiejermain.github.io/cricket-overlay/
-      Policies:
-        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+          PUSH_SUBJECT: https://cricketscores.co/
+      Policies:   # only what index.mjs uses (no Scan, no batch writes)
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query, dynamodb:BatchGetItem]
+              Resource: !GetAtt Table.Arn
       Tags: { project: cricket-live }
       Events:
         Health:  { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET,  Path: /health } }
@@ -90,6 +106,7 @@ Resources:
         PlayHQ:  { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/playhq/{secret}' } }
         PushKey: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET,  Path: /push/key } }
         PushSub: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/ch/{code}/push' } }
+        KeyReset: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/ch/{code}/key' } }
 
 Outputs:
   ApiUrl:

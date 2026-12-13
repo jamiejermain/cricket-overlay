@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Which servers this page may load code from and talk to. Defence in depth behind clean() in engine.js:
+     even if something slipped through, it couldn't load outside scripts or send data anywhere but our own API.
+     If the API address changes (infra/deploy.sh rewrites backend.js), update connect-src here too. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10142e">
 <link rel="manifest" href="live.webmanifest">
@@ -414,21 +418,22 @@
 <body>
 <main id="app"><p class="loading">Loading scorecard…</p></main>
 <script src="backend.js"></script>
-<script src="engine.js?v=toss1"></script>
-<script src="sync.js?v=4f84c73"></script>
+<script src="engine.js?v=sec1"></script>
+<script src="sync.js?v=sec1"></script>
 <script>
 const { fromState, replay, toState, oversStr, list, ordinal, surname, phases } = window.CricketEngine;
 const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const b64dec = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 const pipeBytes = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
 async function loadMatch() {
   const h = location.hash.match(/[#&]d=([\w-]+)/);
-  if (h) return JSON.parse(new TextDecoder().decode(await pipeBytes(b64dec(h[1]), new DecompressionStream('deflate-raw'))));
+  // A #d= link carries a whole match, made by whoever made the link: clean it like channel data.
+  if (h) return window.CricketEngine.clean(JSON.parse(new TextDecoder().decode(await pipeBytes(b64dec(h[1]), new DecompressionStream('deflate-raw')))));
   const ch = new URLSearchParams(location.search).get('ch');
   if (ch) { const live = await new CricketSync({ ch }).get('live'); if (live && live.setup && live.tick) return { setup: live.setup, state: live.tick.state }; }
-  try { const g = JSON.parse(localStorage.getItem('cc.game')); if (g && g.setup) return { setup: g.setup, state: toState(replay(g.setup, g.actions).m) }; } catch (e) {}
+  try { const g = window.CricketEngine.clean(JSON.parse(localStorage.getItem('cc.game'))); if (g && g.setup) return { setup: g.setup, state: toState(replay(g.setup, g.actions).m) }; } catch (e) {}
   return null;
 }
 
@@ -967,7 +972,7 @@ function liveHead(m, T, status) {
   else if (m.current === 1) { const need = m.target - cur.runs, balls = m.maxBalls - cur.legal; sit = `Need ${need} off ${balls} ball${balls === 1 ? '' : 's'} · RRR ${(need / Math.max(1, balls) * 6).toFixed(2)}`; }
   else sit = `Run rate ${rate(cur.runs, cur.legal)}${cur.legal >= 30 ? ` · Projected ${Math.round(cur.runs / cur.legal * m.maxBalls)}` : ''}`;
   return `<div class="lhead nopdf" style="--tc:${esc(bt.primary)};--oc:${esc(ot.primary)}">
-    <div class="ltop"><span class="lbadge"><i class="ldot"></i>${m.status === 'break' ? 'BREAK' : 'LIVE'}${LIVE ? ` <small class="ago" data-at="${LIVE.at}">${ago(LIVE.at)}</small>` : ''}</span><span class="icons">${headIcons(true)}</span></div>
+    <div class="ltop"><span class="lbadge"><i class="ldot"></i>${m.status === 'break' ? 'BREAK' : 'LIVE'}${LIVE ? ` <small class="ago" data-at="${Number(LIVE.at) || 0}">${ago(LIVE.at)}</small>` : ''}</span><span class="icons">${headIcons(true)}</span></div>
     <div class="lteam">${esc(bt.name)}</div>
     <div class="lscore"><b>${sc(cur)}</b><span>${oversStr(cur.legal)}${m.overs ? '/' + m.overs : ''} ov</span></div>
     <div class="lsit">${esc(sit)}</div>
@@ -1019,7 +1024,8 @@ function render(data) {
   lastData = data;
   const setup = data.setup, m = fromState(setup, data.state), T = setup.teams, mt = setup.match || {};
   if (m.status === 'complete' && !m.result) m.computeResult();
-  for (const k of ['home', 'away']) { T[k].primary = T[k].primary || (k === 'home' ? '#1e6fe5' : '#f47b20'); }
+  // Only real hex colours: they go into style attributes and SVG (see clean() in engine.js).
+  for (const k of ['home', 'away']) { const col = window.CricketEngine.colour; T[k].primary = col(T[k].primary, k === 'home' ? '#1e6fe5' : '#f47b20'); T[k].accent = col(T[k].accent, '#ffd166'); }
   const first = m.innings[0].bat, second = first === 'home' ? 'away' : 'home';
   const innOf = k => m.innings.find(i => i.bat === k);
   const scoreOf = k => { const i = innOf(k); if (!i) return '<span class="tscore">–</span>'; const ao = i.wkts >= Math.max(1, i.batters.length - 1);
@@ -1087,10 +1093,11 @@ function render(data) {
 
 // Save as PDF: draw each page block to an image and lay them onto A4 pages, then download the file.
 // (Doesn't rely on the browser's print, which comes out blank in some browsers.)
-const loadScript = src => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+// Third-party code is pinned by hash (SRI): if the CDN ever served something else, the browser refuses to run it.
+const loadScript = (src, sri) => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.integrity = sri; sc.crossOrigin = 'anonymous'; sc.referrerPolicy = 'no-referrer'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
 async function makePDF() {
-    if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==');
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==');
     await document.fonts.ready;
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), PW = 210, PH = 297, M = 10;
     const blocks = [...document.querySelectorAll('#app .pg')];

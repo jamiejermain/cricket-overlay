@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Which servers this page may load code from and talk to. Defence in depth behind clean() in engine.js:
+     even if something slipped through, it couldn't load outside scripts or send data anywhere but our own API.
+     If the API address changes (infra/deploy.sh rewrites backend.js), update connect-src here too. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cricket Overlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,12 +28,11 @@
   .live .vs i { font-style:normal; font-weight:600; color:#5a6286; font-size:20px; }
   @keyframes pulse { 0%,100%{opacity:1; transform:scale(1)} 50%{opacity:.35; transform:scale(.75)} }
 
-  /* ── demo field background (only with ?demo) ── */
-  body.field #stage { background:repeating-linear-gradient(90deg,#3d8a38 0 160px,#46a042 160px 320px); }
-  body.field #stage::before { content:''; position:absolute; inset:0;
-    background:linear-gradient(#cdb886,#bfa572); clip-path:polygon(46.5% 12%,53.5% 12%,58% 100%,42% 100%); }
-  body.field #stage::after { content:''; position:absolute; inset:0;
-    background:radial-gradient(ellipse at 50% 40%,transparent 50%,rgba(0,0,0,.35)); }
+  /* ── demo background (only with ?demo): a stadium photo standing in for the camera picture. Darker at
+     the foot so the score bar and moment panel read the way they would over a real, busy picture. ── */
+  body.field #stage { background:#0b1a10 url(stadium.jpg) center 40% / cover no-repeat; }
+  body.field #stage::after { content:''; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.45)),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(0,0,0,.35)); }
 
   /* ── score bar ── */
   .bug { position:absolute; left:70px; right:70px; bottom:46px; height:100px; display:flex; z-index:5;
@@ -411,8 +414,8 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=toss1"></script>
-<script src="sync.js?v=4f84c73"></script>
+<script src="engine.js?v=sec1"></script>
+<script src="sync.js?v=sec1"></script>
 <script>
 /* ═══════════════ helpers ═══════════════
    Modes:  overlay.html?ch=CODE           → live: follows a scorer / PlayHQ channel (add &local to test offline)
@@ -426,15 +429,17 @@ const DEMO = !LIVE && params.has('demo');
 // chase so the bar has something to say, and it starts again after the result instead of sitting still.
 const EMBED = DEMO && params.has('embed');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function hexRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function shade(h, amt) { const f = v => Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt); return `rgb(${hexRgb(h).map(f).join(',')})`; }
 function textOn(h) { const [r, g, b] = hexRgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.42 ? '#10142e' : '#ffffff'; }
-const teamVars = t => `--p:${t.primary};--pd:${shade(t.primary, -0.45)};--pt:${textOn(t.primary)};--a:${t.accent};`;
+// Colours go into style attributes and SVG, so only real hex colours get through (see clean() in engine.js).
+const colour = window.CricketEngine.colour;
+const teamVars = t => { const p = colour(t.primary), a = colour(t.accent, '#ffffff'); return `--p:${p};--pd:${shade(p, -0.45)};--pt:${textOn(p)};--a:${a};`; };
 function badge(t, size) {
   if (t.logo) return `<img src="${esc(t.logo)}" alt="" style="width:${size}px;height:${size}px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))">`;
   return `<svg viewBox="0 0 100 110" width="${size}" height="${size * 1.1}" style="filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))">
-    <path d="M50 4 L94 18 V52 C94 80 74 98 50 106 C26 98 6 80 6 52 V18 Z" fill="${t.primary}" stroke="${t.accent}" stroke-width="6"/>
+    <path d="M50 4 L94 18 V52 C94 80 74 98 50 106 C26 98 6 80 6 52 V18 Z" fill="${colour(t.primary)}" stroke="${colour(t.accent, '#ffffff')}" stroke-width="6"/>
     <path d="M50 14 L84 25 V52 C84 74 68 88 50 95 Z" fill="rgba(255,255,255,.12)"/>
     <text x="50" y="68" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="34" fill="${textOn(t.primary)}">${esc(t.short.slice(0, 3))}</text></svg>`;
 }
@@ -629,14 +634,14 @@ function phasesCard() {
       const ph = P[ii][gi], t = m.team(inn.bat), x = x0 + ii * (bw + 14), d = (0.25 + i++ * 0.08).toFixed(2);
       if (!ph) return;
       const h = Math.max(6, H - B - y(ph.runs));
-      g += `<rect class="phb" style="animation-delay:${d}s" x="${x}" y="${H - B - h}" width="${bw}" height="${h}" rx="10" fill="${t.primary}" stroke="${t.accent || '#fff'}" stroke-width="3" opacity="${ph.done ? 1 : .55}"/>
+      g += `<rect class="phb" style="animation-delay:${d}s" x="${x}" y="${H - B - h}" width="${bw}" height="${h}" rx="10" fill="${colour(t.primary)}" stroke="${colour(t.accent, '#ffffff')}" stroke-width="3" opacity="${ph.done ? 1 : .55}"/>
         <text class="phv" style="animation-delay:${(+d + .5).toFixed(2)}s" x="${x + bw / 2}" y="${H - B - h - 14}" text-anchor="middle" font-size="46" font-weight="800" fill="#fff" font-family="'Barlow Condensed',sans-serif">${ph.runs}${ph.done ? '' : '*'}</text>
         ${ph.wkts ? `<text class="phv" style="animation-delay:${(+d + .5).toFixed(2)}s" x="${x + bw / 2}" y="${H - B + 34}" text-anchor="middle" font-size="26" font-weight="800" fill="#ff6b6b" font-family="'Barlow Condensed',sans-serif">${ph.wkts}W</text>` : ''}`;
     });
     g += `<text class="ax" x="${cx}" y="${H - 6}" text-anchor="middle">OVERS ${blk.from}–${blk.to}</text>`;
   });
   const t = m.team(m.inn.bat);
-  const key = m.innings.map(inn => { const tt = m.team(inn.bat); return `<span style="display:inline-flex;align-items:center;gap:10px;margin-right:30px"><i style="width:22px;height:22px;border-radius:6px;background:${tt.primary};display:inline-block"></i>${esc(tt.short || tt.name)}</span>`; }).join('');
+  const key = m.innings.map(inn => { const tt = m.team(inn.bat); return `<span style="display:inline-flex;align-items:center;gap:10px;margin-right:30px"><i style="width:22px;height:22px;border-radius:6px;background:${colour(tt.primary)};display:inline-block"></i>${esc(tt.short || tt.name)}</span>`; }).join('');
   return shell(t, t.name.toUpperCase(), sub(title(), 'RUNS BY PHASE'), '1fr', `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg>`, `<span class="phkey">${key}</span>${totalFoot(m.inn)}`, 'phases');
 }
 function bowlingCard(idx = m.current) {
@@ -679,9 +684,9 @@ function wormCard() {
   m.innings.forEach((inn, k) => {
     const t = m.team(inn.bat);
     const pts = inn.worm.map(p => `${x(p.b).toFixed(1)},${y(p.r).toFixed(1)}`).join(' ');
-    g += `<polyline class="draw" pathLength="1" points="${pts}" fill="none" stroke="${t.primary}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" style="animation-delay:${0.3 + k * 0.4}s"/>`;
+    g += `<polyline class="draw" pathLength="1" points="${pts}" fill="none" stroke="${colour(t.primary)}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" style="animation-delay:${0.3 + k * 0.4}s"/>`;
     inn.fow.forEach((f, i) => {   // numbered wicket dots, matching the FOW strip below
-      g += `<g class="dotw" style="animation-delay:${1.2 + k * 0.4 + i * 0.05}s"><circle cx="${x(f.b)}" cy="${y(f.r)}" r="14" fill="${t.primary}" stroke="#fff" stroke-width="3"/>
+      g += `<g class="dotw" style="animation-delay:${1.2 + k * 0.4 + i * 0.05}s"><circle cx="${x(f.b)}" cy="${y(f.r)}" r="14" fill="${colour(t.primary)}" stroke="#fff" stroke-width="3"/>
         <text x="${x(f.b)}" y="${y(f.r) + 6}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="18" fill="${textOn(t.primary)}">${f.w}</text></g>`;
     });
     // Nothing marks the end of the line. A ring here is the same size as a wicket dot, so on the
@@ -998,7 +1003,9 @@ function onBall(ev) {
    Whatever publishes there, the overlay just draws it.                       */
 function startLive() {
   hasGame = false; setChrome(false);
-  const sync = new CricketSync({ ch: params.get('ch'), api: params.has('local') ? '' : (params.get('api') ?? undefined) });
+  // Always this site's own backend (?local for this device only). There is deliberately no ?api=: a link
+  // must not be able to point the overlay at someone else's server.
+  const sync = new CricketSync({ ch: params.get('ch'), api: params.has('local') ? '' : undefined });
   let gameId = null, lastSeq = null;
   sync.listen('live', live => {
     if (live && live.pre && !live.setup) { hasGame = false; director.clear(); setChrome(false); showPre(live.pre); return; }
@@ -1124,7 +1131,7 @@ const b64u = {
 const pipeBytes = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 async function sharedSetup() {
   const h = location.hash.match(/[#&]t=([\w-]+)/); if (!h) return null;
-  try { return fillSetup(JSON.parse(new TextDecoder().decode(await pipeBytes(b64u.dec(h[1]), new DecompressionStream('deflate-raw'))))); }
+  try { return fillSetup(window.CricketEngine.clean(JSON.parse(new TextDecoder().decode(await pipeBytes(b64u.dec(h[1]), new DecompressionStream('deflate-raw')))))); }   // made by whoever made the link
   catch (e) { console.warn('Could not read the teams in this link', e); return null; }
 }
 function shrinkLogo(src, max = 160) {
@@ -1149,7 +1156,7 @@ async function shareLink(setup) {
 }
 function savedSetup() {
   if (params.get('demo') === 'sample') return null;
-  const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const get = k => { try { return window.CricketEngine.clean(JSON.parse(localStorage.getItem(k))); } catch (e) { return null; } };
   for (const s of [get('cc.game') && get('cc.game').setup, get('cc.lastSetup')]) { const f = fillSetup(s); if (f) return f; }
   return null;
 }
