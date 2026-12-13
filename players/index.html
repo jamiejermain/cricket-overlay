@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797163930">
+<meta name="page-version" content="1797164107">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -36,7 +36,7 @@
   small { font-size:.7em; }
 
   /* hero */
-  .hero { position:relative; overflow:hidden; padding:64px 0 44px;
+  .hero { position:relative; overflow:hidden; overflow:clip; padding:calc(18px + env(safe-area-inset-top, 0px)) 0 40px;
     background:radial-gradient(900px 420px at 85% -10%, rgba(215,249,83,.20), transparent 60%), radial-gradient(700px 500px at -10% 120%, rgba(90,176,255,.16), transparent 60%), linear-gradient(180deg, #071431, var(--navy)); }
   .hero::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(115deg, transparent 0 60px, rgba(255,255,255,.025) 60px 62px); pointer-events:none; }
   .hero .ball { position:absolute; right:-60px; top:30px; width:420px; height:420px; border-radius:50%; opacity:.18;
@@ -77,7 +77,41 @@
   .players { display:flex; gap:8px; flex-wrap:wrap; position:relative; margin-top:14px; }
   .players button { border:1px solid var(--line); background:rgba(255,255,255,.05); color:#c9d3ee; border-radius:99px; padding:7px 16px; font:700 15px var(--num); letter-spacing:1px; text-transform:uppercase; cursor:pointer; min-height:40px; }
   .players button.on { background:var(--lime); color:var(--navy); border-color:var(--lime); }
-  .wraprow { position:relative; display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0 4px; }
+  /* the top: a slim bar with the teammate switcher, so the name is the hero rather than a wall of 17 buttons */
+  .htop { position:relative; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:44px; }
+  .htop .eyebrow { font-size:11px; letter-spacing:2.5px; }
+  .htop .eyebrow { white-space:nowrap; }
+  @media (max-width:390px) { .htop .ef { display:none; } }   /* a narrow phone keeps just the years, so the line never wraps beside a long name */
+  .pswitch { display:flex; align-items:center; gap:8px; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.07); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:#fff; border-radius:99px; padding:4px 12px 4px 4px; min-height:40px; font:800 14px var(--num); letter-spacing:1px; text-transform:uppercase; cursor:pointer; }
+  .pswitch i, .pgrid i { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font:800 12px Inter; font-style:normal; color:#0a0f24; letter-spacing:0; }
+  .pswitch::after { content:''; width:7px; height:7px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg) translateY(-2px); opacity:.7; margin-left:2px; }
+  /* the squad as a bottom sheet: thumb-height on a tall phone, and every name visible at once */
+  .psheet { position:fixed; inset:0; z-index:70; background:rgba(2,6,15,.55); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); display:flex; align-items:flex-end; justify-content:center; opacity:0; pointer-events:none; transition:opacity .2s; }
+  .psheet.on { opacity:1; pointer-events:auto; }
+  .psheet-in { width:min(520px,100%); max-height:82vh; overflow:auto; background:#0d1a3a; border:1px solid rgba(255,255,255,.1); border-bottom:0; border-radius:28px 28px 0 0; padding:10px 16px calc(20px + env(safe-area-inset-bottom, 0px)); transform:translateY(40px); transition:transform .28s cubic-bezier(.2,.9,.3,1); }
+  .psheet.on .psheet-in { transform:none; }
+  .psheet .grab { display:block; width:40px; height:5px; border-radius:3px; background:rgba(255,255,255,.25); margin:0 auto 12px; }
+  .psheet-h { display:flex; justify-content:space-between; align-items:baseline; padding:0 4px 12px; }
+  .psheet-h b { font:800 italic 26px var(--num); text-transform:uppercase; }
+  .psheet-h span { color:var(--muted); font-size:13px; }
+  .pgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .pgrid button { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 4px 10px; border-radius:18px; border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.04); color:#dfe6fb; font:700 13px Inter; cursor:pointer; min-height:44px; }
+  .pgrid button i { width:44px; height:44px; font-size:15px; }
+  .pgrid button.on { background:rgba(215,249,83,.12); border-color:var(--lime); color:#fff; }
+  /* the two Wrapped side by side as cards, the way a music app shows playlists */
+  .wraprow { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 26px; }
+  .wtile { position:relative; overflow:hidden; aspect-ratio:1/1; border:0; border-radius:24px; padding:14px; color:#fff; text-align:left; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 14px 34px rgba(0,0,0,.3); }
+  .wtile:only-child { grid-column:1/-1; aspect-ratio:2.2/1; }
+  .wtile.me { background:linear-gradient(150deg,#ff3d7f,#7b2ff7 75%); }
+  .wtile.team { background:linear-gradient(150deg,#2d46b9 10%,#1ed760 110%); }
+  .wtile::before, .wtile::after { content:''; position:absolute; border-radius:50%; pointer-events:none; }
+  .wtile::before { width:120%; aspect-ratio:1; right:-62%; top:-58%; background:rgba(255,255,255,.14); }
+  .wtile::after { width:70%; aspect-ratio:1; left:-28%; bottom:-34%; background:rgba(0,0,0,.14); }
+  .wtile small { position:relative; z-index:1; font:800 11px var(--num); letter-spacing:2.5px; text-transform:uppercase; opacity:.9; }
+  .wtile b { position:relative; z-index:1; display:block; font:800 italic clamp(24px,7.4vw,34px)/.92 var(--num); text-transform:uppercase; }
+  .wtile em { position:relative; z-index:1; align-self:flex-end; width:38px; height:38px; border-radius:50%; background:#fff; display:grid; place-items:center; margin-top:-30px; }
+  .wtile em::before { content:''; border-left:12px solid #0a0f24; border-top:7px solid transparent; border-bottom:7px solid transparent; margin-left:3px; }
+
   .wrapothers { display:flex; gap:6px; flex-wrap:wrap; align-items:center; color:var(--muted); font-size:13px; }
   .wrapothers::before { content:'Everyone’s Wrapped:'; margin-right:4px; }
   .wrapothers button { border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.05); color:#fff; border-radius:99px; padding:7px 14px; min-height:40px; font:700 13px Inter; cursor:pointer; }
@@ -313,15 +347,15 @@
   <div class="sheet-f"><button class="ghost" id="fReset">Reset</button><button class="go" id="fApply">Show <span id="fApplyN"></span></button></div>
 </div></div>
 <div class="wrapped" id="wrapped" aria-hidden="true"></div>
+<div class="psheet" id="psheet" role="dialog" aria-label="The squad"><div class="psheet-in"><i class="grab"></i><div class="psheet-h"><b>The squad</b><span>Tap a teammate</span></div><div class="pgrid" id="players"></div></div></div>
 
 <header class="hero">
   <div class="ball"></div>
   <div class="wrap">
-    <div class="eyebrow">Career file · <span id="span"></span></div>
-    <div class="players" id="players"></div>
-    <div class="wraprow" id="wraprow"></div>
+    <div class="htop"><div class="eyebrow"><span class="ef">Career file ·</span><span id="span"></span></div><button class="pswitch" id="pswitch" aria-haspopup="dialog" aria-label="Switch player"></button></div>
     <h1 id="pname">Loading<span>players</span></h1>
     <div class="tags" id="tags"></div>
+    <div class="wraprow" id="wraprow"></div>
     <div class="big" id="big"></div>
 
   </div>
@@ -474,6 +508,7 @@ const fmt = (n, d = 0) => n == null || !isFinite(n) ? '–' : Number(n).toFixed(
 const shortSeason = k => k.replace('Summer ', '').replace(' – ', '–');
 const dateStr = d => d ? new Date(d + 'T12:00').toLocaleDateString('en-NZ', { day:'numeric', month:'short', year:'numeric' }) : '';
 // the club behind the team name (worked out in the build from the team's prefix); school and tournament sides get their own labels
+const clubOf = P => { const n = {}; P.games.filter(g => !/WBHS|Westlake/i.test(g.team) && g.club && g.club !== 'Westlake Boys').forEach(g => n[g.club] = (n[g.club] || 0) + 1); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; };
 const club = g => /WBHS|Westlake/i.test(g.team) ? 'Westlake Boys High' : (g.club && g.club !== 'Westlake Boys' ? g.club : 'Tournament sides');
 // the kind of side: club league cricket, school cricket, or a rep or tournament team
 const side = g => /WBHS|Westlake/i.test(g.team) ? 'School' : /Year|Y8|Y10|Allstars/i.test(g.team) ? 'Rep & tournaments' : 'Club';
@@ -576,7 +611,7 @@ $('#fbtn').onclick = openSheet; $('#sheetX').onclick = closeSheet; $('#fApply').
 $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 $('#fReset').onclick = () => { DRAFT = { sel: new Set(J.seasons.map(x => x.key)), f: Object.fromEntries(Object.keys(F).map(k => [k, ''])) }; drawSheet(); };
 $('#fclear').onclick = () => { J.seasons.forEach(x => SEL.add(x.key)); Object.keys(F).forEach(k => F[k] = ''); renderKeep(); };
-addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeWrap(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeWrap(); $('#psheet').classList.remove('on'); } });
 function renderFiltered() { filters(); batting(); splits(); bowling(); wickets(); keepGames(); keepBy(); people(); leaders(); games(); }
 let LAST3 = 0;
 // everything that reads the career totals follows the years too
@@ -590,11 +625,17 @@ $('#span').textContent = '2020 – ' + (yrs.pop() || '2026');
 const [first, ...rest] = J.name.split(' ');
 $('#pname').innerHTML = `${esc(first)}<span>${esc(rest.join(' '))}</span>`;
 document.title = J.name + ' · Cricket career';
-$('#players').innerHTML = PKEYS.length > 1 ? PKEYS.map(k => `<button class="${k === J.key ? 'on' : ''}" data-p="${k}">${esc(PL[k].short)}</button>`).join('') : '';
-$('#players').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.p));
-$('#tags').innerHTML = [[J.role, ''], ['East Coast Bays', 'CC'], ['Westlake Boys', 'High School'], [`${J.games.length}`, 'scorecards on file']].map(([a, b]) => `<span class="tag"><b>${esc(a)}</b> ${b}</span>`).join('');
+const PCOL = ['#D7F953', '#9cf0e1', '#ffc864', '#f037a5', '#5ab0ff', '#ff7a5c', '#c08bff', '#ffffff'], pin = k => PL[k].name.split(' ').filter(w => /^[A-Z]/.test(w)).map(w => w[0]).join('').slice(0, 2), pbadge = k => `<i style="background:${PCOL[PKEYS.indexOf(k) % PCOL.length]}">${esc(pin(k))}</i>`;
+$('#pswitch').hidden = PKEYS.length < 2;
+$('#pswitch').innerHTML = `${pbadge(J.key)}${esc(J.short)}`;
+$('#players').innerHTML = PKEYS.map(k => `<button class="${k === J.key ? 'on' : ''}" data-p="${k}">${pbadge(k)}${esc(PL[k].short)}</button>`).join('');
+const psheet = on => $('#psheet').classList.toggle('on', on);
+$('#pswitch').onclick = () => psheet(true);
+$('#psheet').onclick = e => { if (e.target.id === 'psheet') psheet(false); };
+$('#players').querySelectorAll('button').forEach(b => b.onclick = () => { psheet(false); go(b.dataset.p); scrollTo(0, 0); });
+$('#tags').innerHTML = [[J.role, ''], [(clubOf(J) || 'Club').replace(/ (CC|Cricket Club)$/, ''), 'CC'], ['Westlake Boys', 'High School'], [`${J.games.length}`, 'scorecards on file']].map(([a, b]) => `<span class="tag"><b>${esc(a)}</b> ${b}</span>`).join('');
 const wy = Math.max(...PKEYS.flatMap(k => PL[k].games.map(g => +(g.date || '0').slice(0, 4))));
-$('#wraprow').innerHTML = `<button class="wrapbtn main" data-w="${J.key}">${esc(J.short)}'s ${wy} Cricket Wrapped ▶</button>` + Object.entries(TEAMS).filter(([k, t]) => J.games.some(g => t.test(g))).map(([k, t]) => `<button class="wrapbtn" data-t="${k}">${esc(t.name)} ${2026} Team Wrapped ▶</button>`).join('');   // just this player's Wrapped and the team's: anyone else's is one tap away in the player switcher at the top
+$('#wraprow').innerHTML = `<button class="wtile me" data-w="${J.key}"><small>${wy} · ${esc(J.short)}</small><b>My<br>Wrapped</b><em></em></button>` + Object.entries(TEAMS).filter(([k, t]) => J.games.some(g => t.test(g))).map(([k, t]) => `<button class="wtile team" data-t="${k}"><small>2026 · Team</small><b>${esc(t.name)}<br>Wrapped</b><em></em></button>`).join('');   // just this player's Wrapped and the team's: anyone else's is one tap away in the player switcher at the top
 $('#wraprow').querySelectorAll('[data-w]').forEach(b => b.onclick = () => go(`wrapped-${b.dataset.w}-${wy}`));
 $('#wraprow').querySelectorAll('[data-t]').forEach(b => b.onclick = () => go(`team-${b.dataset.t}-2026`));
 if (scoped()) {
