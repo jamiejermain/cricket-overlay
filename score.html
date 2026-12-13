@@ -6,11 +6,17 @@
      even if something slipped through, it couldn't load outside scripts or send data anywhere but our own API.
      If the API address changes (infra/deploy.sh rewrites backend.js), update connect-src here too. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'">
+<!-- Tab icon: one transparent SVG that switches lime shade with the browser theme (brand kit v2);
+     favicon.ico at the root is found automatically by browsers without SVG icons. -->
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="score.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Scorer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#141a4a">
-<title>Live Scorer</title>
+<meta name="theme-color" content="#040C1B">
+<title>Scorer · cricketscores.co</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -22,8 +28,9 @@
   button, input, select, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; touch-action:manipulation; }
   .top { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px; padding:10px 14px; padding-top:max(10px, env(safe-area-inset-top));
-    background:var(--navy); color:#fff; }
-  .brand { font:800 22px var(--num); letter-spacing:1px; flex:1; }
+    background:#040C1B; color:#fff; }   /* cricketscores.co ink */
+  .brand { font:800 22px var(--num); letter-spacing:1px; flex:1; display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand img { height:19px; width:auto; flex:none; }   /* the cricketscores.co symbol (brand/), as the kit says for tight spaces */
   .pill { border:0; border-radius:99px; padding:6px 12px; font-size:13px; font-weight:600; background:rgba(255,255,255,.12); color:#fff; white-space:nowrap; }
   .pill::before { content:'●'; margin-right:6px; }
   .pill.ok::before { color:#4ade80; } .pill.saving::before { color:#93c5fd; } .pill.retry::before { color:#fbbf24; }
@@ -196,7 +203,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand">🏏 LIVE SCORER</div>
+  <div class="brand"><img src="brand/mark-on-dark.svg" alt="cricketscores.co">SCORER</div>
   <button class="pill local" id="pill">This device only</button>
   <button class="menu" id="menuBtn" aria-label="Menu">☰</button>
 </header>

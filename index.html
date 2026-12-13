@@ -6,19 +6,23 @@
      even if something slipped through, it couldn't load outside scripts or send data anywhere but our own API.
      If the API address changes (infra/deploy.sh rewrites backend.js), update connect-src here too. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'">
+<!-- Tab icon: one transparent SVG that switches lime shade with the browser theme (brand kit v2);
+     favicon.ico at the root is found automatically by browsers without SVG icons. -->
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1130">
-<title>Live Cricket · broadcast-style scoring graphics for cricket live streams</title>
-<meta name="description" content="Broadcast-style score graphics for cricket live streams, at any level. Score ball by ball on a phone or tablet, or follow PlayHQ live scoring. Free, nothing to install.">
-<meta property="og:title" content="Live Cricket">
-<meta property="og:description" content="Broadcast-style score graphics for cricket live streams. Score on a phone or tablet, or follow PlayHQ live scoring.">
-<link rel="icon" href="icon-192.png?v=3">
-<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#040C1B">
+<title>cricketscores.co · live cricket scoring, scorecards and stream graphics</title>
+<meta name="description" content="Score any cricket match ball by ball on a phone or tablet, share a live scorecard anyone can follow, and add broadcast-style graphics to your stream. Free, nothing to install.">
+<meta property="og:title" content="cricketscores.co">
+<meta property="og:image" content="https://cricketscores.co/brand/stacked-navy.png">
+<meta property="og:description" content="Live cricket scoring on any phone, a live scorecard anyone can follow, and broadcast graphics for your stream.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   /* Same palette and type as the scorer and the overlay, so the front page reads as part of the same thing. */
-  :root { --navy:#141a4a; --navy2:#232a6b; --deep:#0d1130; --ink:#10142e; --muted:#5a6286; --line:#dde2ee; --bg:#eef1f7;
+  /* cricketscores.co brand (brand/brand.css): lime on ink; slate and ink on white. */
+  :root { --navy:#040C1B; --navy2:#1b2436; --deep:#040C1B; --lime:#D7F953; --slate:#545F70; --silver:#D1D4D9; --ink:#10142e; --muted:#5a6286; --line:#dde2ee; --bg:#eef1f7;
     --blue:#1e6fe5; --amber:#f59e0b; --red:#e53935; --green:#16a34a;
     --num:'Barlow Condensed','Arial Narrow',sans-serif; --w:1120px; }
   * { box-sizing:border-box; }
@@ -28,42 +32,43 @@
   .wrap { max-width:var(--w); margin:0 auto; padding:0 22px; }
   h1, h2, h3, .num { font-family:var(--num); letter-spacing:.5px; }
   h2 { font-size:clamp(34px,5vw,48px); line-height:1.02; margin:0 0 14px; text-transform:uppercase; }
-  .eyebrow { font:700 14px var(--num); letter-spacing:3px; text-transform:uppercase; color:var(--blue); margin:0 0 10px; }
+  .eyebrow { display:flex; align-items:center; gap:10px; font:700 14px var(--num); letter-spacing:3px; text-transform:uppercase; color:var(--slate); margin:0 0 10px; }
+  .eyebrow::before { content:''; width:22px; height:8px; border-radius:4px; background:var(--lime); box-shadow:0 0 0 1px rgba(4,12,27,.08); }
   .lede { font-size:19px; color:var(--muted); max-width:640px; margin:0 0 34px; }
   section { padding:88px 0; }
 
   /* ── nav ── */
-  nav { position:sticky; top:0; z-index:50; background:rgba(13,17,48,.86); backdrop-filter:saturate(1.4) blur(14px); -webkit-backdrop-filter:saturate(1.4) blur(14px);
+  nav { position:sticky; top:0; z-index:50; background:rgba(4,12,27,.88); backdrop-filter:saturate(1.4) blur(14px); -webkit-backdrop-filter:saturate(1.4) blur(14px);
     border-bottom:1px solid rgba(255,255,255,.07); }
   nav .wrap { display:flex; align-items:center; gap:24px; height:64px; }
   .brand { display:flex; align-items:center; gap:10px; color:#fff; text-decoration:none; font:800 24px var(--num); letter-spacing:1px; text-transform:uppercase; margin-right:auto; }
-  .brand img { width:34px; height:34px; border-radius:9px; }
+  .brand img { height:26px; width:auto; display:block; }
   nav .links a { color:rgba(255,255,255,.75); text-decoration:none; font-size:15px; font-weight:600; margin-left:22px; }
   nav .links a:hover { color:#fff; }
   .btn { display:inline-flex; align-items:center; gap:8px; border-radius:12px; padding:14px 22px; font-weight:700; font-size:16px; text-decoration:none; white-space:nowrap;
     transition:transform .15s, box-shadow .15s, background .15s; }
   .btn:hover { transform:translateY(-1px); }
-  .btn.primary { background:var(--blue); color:#fff; box-shadow:0 8px 24px rgba(30,111,229,.4); }
-  .btn.primary:hover { box-shadow:0 12px 30px rgba(30,111,229,.5); }
+  .btn.primary { background:var(--lime); color:var(--deep); box-shadow:0 8px 24px rgba(215,249,83,.28), inset 0 -2px 0 rgba(4,12,27,.12); }
+  .btn.primary:hover { box-shadow:0 12px 30px rgba(215,249,83,.4), inset 0 -2px 0 rgba(4,12,27,.12); }
   .btn.ghost { color:#fff; background:rgba(255,255,255,.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); }
   .btn.small { padding:9px 16px; font-size:14px; border-radius:10px; }
   .brand { white-space:nowrap; }
   @media (max-width:760px) { nav .links { display:none; } }
-  @media (max-width:420px) { .brand { font-size:21px; gap:8px; } .brand img { width:30px; height:30px; } nav .wrap { gap:12px; } }
+  @media (max-width:420px) { .brand img { height:19px; } nav .wrap { gap:12px; } nav .btn.small { padding:8px 12px; font-size:13px; } }
 
   /* ── hero ── */
   .hero { position:relative; overflow:hidden; color:#fff; padding:80px 0 100px;
-    background:radial-gradient(1200px 600px at 75% -10%, #2b3590 0%, transparent 60%), radial-gradient(900px 500px at -10% 110%, #1c2470 0%, transparent 55%), var(--deep); }
+    background:radial-gradient(1100px 560px at 78% -12%, rgba(215,249,83,.11) 0%, transparent 60%), radial-gradient(900px 520px at -10% 110%, rgba(84,95,112,.38) 0%, transparent 55%), var(--deep); }
   .hero::after { content:''; position:absolute; inset:auto 0 0 0; height:120px; background:linear-gradient(transparent, rgba(0,0,0,.18)); pointer-events:none; }
   .hero .wrap { display:grid; grid-template-columns:1fr 1.25fr; gap:56px; align-items:center; position:relative; z-index:1; }
   .hero h1 { font-size:clamp(46px,6.4vw,80px); line-height:.94; margin:0 0 20px; text-transform:uppercase; font-weight:800; }
-  .hero h1 em { font-style:normal; color:var(--amber); }
+  .hero h1 em { font-style:normal; color:var(--lime); }
   .hero p { font-size:19px; color:rgba(255,255,255,.78); margin:0 0 30px; max-width:470px; }
   .hero .ctas { display:flex; gap:12px; flex-wrap:wrap; }
   .hero .small-print { margin-top:22px; font-size:14px; color:rgba(255,255,255,.55); }
   .hero .small-print b { color:rgba(255,255,255,.85); font-weight:600; }
   /* The live demo: the real overlay, running, in a stream-shaped frame. Not a screenshot, so it never goes stale. */
-  .screen { position:relative; border-radius:18px; padding:10px; background:linear-gradient(160deg,#2a3170,#141a4a); box-shadow:0 40px 80px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12); }
+  .screen { position:relative; border-radius:18px; padding:10px; background:linear-gradient(160deg,#25304a,#0b1424); box-shadow:0 40px 80px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12); }
   .screen .frame { position:relative; aspect-ratio:16/9; border-radius:11px; overflow:hidden; background:#2f6b2c; }
   .screen iframe { position:absolute; inset:0; width:100%; height:100%; border:0; pointer-events:none; }
   .screen .tag { position:absolute; top:-14px; left:22px; z-index:2; display:flex; align-items:center; gap:8px; padding:6px 12px; border-radius:99px;
@@ -72,6 +77,46 @@
   @keyframes pulse { 50% { opacity:.3; transform:scale(.7); } }
   .screen .cap { text-align:center; font-size:13px; color:rgba(255,255,255,.5); margin:12px 0 2px; }
   @media (max-width:900px) { .hero .wrap { grid-template-columns:1fr; gap:48px; } .hero { padding:56px 0 80px; } }
+  /* the supporter's phone, in front of the stream frame */
+  .showcase { position:relative; padding-bottom:30px; }
+  .hphone { position:absolute; right:-18px; bottom:-26px; width:190px; aspect-ratio:9/19; border-radius:30px; padding:8px; background:#05060f; z-index:3;
+    box-shadow:0 30px 60px rgba(0,0,0,.55), inset 0 0 0 2px #2a2f55; transition:transform .2s; }
+  .hphone:hover { transform:translateY(-4px); }
+  .hphone .glass { position:relative; width:100%; height:100%; border-radius:23px; overflow:hidden; background:#eef1f7; }
+  /* the scorecard is laid out at phone width (375px) and scaled down to fit */
+  .hphone iframe { position:absolute; left:0; top:0; width:375px; height:calc(100% / var(--k)); border:0; transform:scale(var(--k)); transform-origin:0 0; pointer-events:none; }
+  .hphone { --k:.464; }
+  .screen .cap { padding-right:170px; text-align:left; }
+  @media (max-width:600px) { .hphone { width:132px; right:-8px; bottom:-34px; border-radius:22px; padding:6px; --k:.32; } .hphone .glass { border-radius:17px; } .screen .cap { padding-right:120px; } }
+
+  /* ── scoring ── */
+  .scoring .wrap { display:grid; grid-template-columns:1.15fr 1fr; gap:64px; align-items:center; }
+  .ticks { list-style:none; padding:0; margin:0 0 30px; display:grid; gap:12px; }
+  .ticks li { position:relative; padding-left:34px; color:var(--muted); }
+  .ticks li b { color:var(--ink); }
+  .ticks li::before { content:''; position:absolute; left:0; top:3px; width:22px; height:22px; border-radius:50%; background:#e6f6ea;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316a34a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
+    background-size:14px; background-position:center; background-repeat:no-repeat; }
+  .pad-phone { justify-self:center; width:100%; max-width:360px; border-radius:36px; padding:14px; background:#05060f;
+    box-shadow:0 40px 80px rgba(16,20,46,.28), inset 0 0 0 2px #2a2f55; }
+  .pad-phone > * { background:#eef1f7; }
+  .pp-score { display:flex; align-items:center; gap:12px; padding:16px; border-radius:24px 24px 0 0; background:linear-gradient(135deg,#f47b20,#a64a0b 55%,#141a4a); color:#fff; }
+  .pp-score div { flex:1; } .pp-score b { display:block; font:800 22px var(--num); text-transform:uppercase; } .pp-score small { font-size:12px; opacity:.85; }
+  .pp-badge { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; background:rgba(255,255,255,.18); font:800 15px var(--num); }
+  .pp-big { font:800 44px/1 var(--num); text-align:right; } .pp-big small { display:block; font:600 13px var(--num); opacity:.75; }
+  .pp-rows { padding:8px 12px 4px; }
+  .pp-row { display:grid; grid-template-columns:1fr 40px 32px; padding:9px 10px; border-radius:10px; font-size:15px; background:#fff; margin-bottom:6px; }
+  .pp-row.on { color:var(--blue); background:#eef4ff; font-weight:600; } .pp-row b { font:800 19px var(--num); text-align:right; color:var(--ink); } .pp-row i { font-style:normal; text-align:right; color:var(--muted); }
+  .pp-over { display:flex; align-items:center; gap:6px; padding:8px 10px; } .pp-over small { color:var(--muted); font-size:12px; margin-right:4px; }
+  .c { font:800 15px var(--num); font-style:normal; min-width:26px; height:26px; border-radius:7px; display:inline-grid; place-items:center; background:#fff; border:1.5px solid #c9cfdf; }
+  .c.d { background:#2b3159; color:#aab2d8; border-color:#2b3159; } .c.f { background:#1e88e5; color:#fff; border-color:#1e88e5; }
+  .pp-pad { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; padding:8px 12px 14px; border-radius:0 0 24px 24px; }
+  .pp-pad span { min-height:54px; border-radius:13px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font:800 26px var(--num); box-shadow:0 1px 0 #cfd5e4; }
+  .pp-pad small { font:600 9px -apple-system,sans-serif; letter-spacing:.5px; color:var(--muted); }
+  .pp-pad .four { background:#1e88e5; color:#fff; } .pp-pad .six { background:#f59e0b; color:#fff; } .pp-pad .four small, .pp-pad .six small { color:rgba(255,255,255,.85); }
+  .pp-pad .ex { background:#fff4cc; color:#6d4c00; font:700 14px -apple-system,sans-serif; }
+  .pp-pad .wkt { grid-column:span 2; background:#e53935; color:#fff; font-size:22px; letter-spacing:1px; }
+  @media (max-width:900px) { .scoring .wrap { grid-template-columns:1fr; gap:44px; } }
 
   /* ── three pieces ── */
   .pieces { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
@@ -79,7 +124,7 @@
   .piece .ico { width:52px; height:52px; border-radius:14px; display:grid; place-items:center; margin-bottom:16px; background:var(--navy); color:#fff; }
   .piece h3 { font-size:28px; margin:0 0 6px; text-transform:uppercase; }
   .piece p { margin:0; color:var(--muted); font-size:16px; }
-  .piece .who { display:inline-block; margin-bottom:12px; font:700 13px var(--num); letter-spacing:2px; text-transform:uppercase; color:var(--blue); }
+  .piece .who { display:inline-block; margin-bottom:12px; font:700 13px var(--num); letter-spacing:2px; text-transform:uppercase; color:var(--slate); }
   .piece:not(:last-child)::after { content:'→'; position:absolute; right:-17px; top:50%; transform:translateY(-50%); z-index:1; width:34px; height:34px; border-radius:50%;
     display:grid; place-items:center; background:#fff; color:var(--blue); font-weight:800; box-shadow:0 4px 14px rgba(16,20,46,.12); }
   @media (max-width:860px) { .pieces { grid-template-columns:1fr; } .piece:not(:last-child)::after { content:'↓'; right:50%; top:auto; bottom:-17px; transform:translateX(50%); } }
@@ -147,21 +192,22 @@
 
   /* ── closing band + footer ── */
   .band { background:var(--deep); color:#fff; text-align:center; padding:84px 0; position:relative; overflow:hidden; }
-  .band::before { content:''; position:absolute; inset:0; background:radial-gradient(700px 300px at 50% 0%, rgba(30,111,229,.35), transparent 70%); }
+  .band::before { content:''; position:absolute; inset:0; background:radial-gradient(700px 300px at 50% 0%, rgba(215,249,83,.14), transparent 70%); }
   .band .wrap { position:relative; }
   .band h2 { margin-bottom:12px; } .band p { color:rgba(255,255,255,.7); font-size:19px; margin:0 0 30px; }
-  footer { background:#080b22; color:rgba(255,255,255,.5); font-size:14px; padding:34px 0; }
+  footer { background:#02060f; color:rgba(255,255,255,.5); font-size:14px; padding:34px 0; }
   footer .wrap { display:flex; flex-wrap:wrap; gap:12px 28px; justify-content:space-between; }
   footer a { color:rgba(255,255,255,.7); text-decoration:none; margin-left:18px; }
   footer a:first-child { margin-left:0; }
+  .fbrand { display:flex; align-items:center; gap:16px; flex-wrap:wrap; } .fbrand img { height:20px; width:auto; opacity:.9; }
 </style>
 </head>
 <body>
 
 <nav>
   <div class="wrap">
-    <a class="brand" href="#top"><img src="icon-192.png?v=3" alt="">Live Cricket</a>
-    <div class="links"><a href="#how">How it works</a><a href="#setup">Set up</a><a href="#faq">Questions</a></div>
+    <a class="brand" href="#top"><img src="brand/horizontal-on-dark.svg" alt="cricketscores.co"></a>
+    <div class="links"><a href="#scoring">Scoring</a><a href="#stream">Streaming</a><a href="#setup">Set up</a><a href="#faq">Questions</a></div>
     <a class="btn primary small" href="score.html">Open the scorer</a>
   </div>
 </nav>
@@ -169,27 +215,68 @@
 <header class="hero" id="top">
   <div class="wrap">
     <div>
-      <h1>Broadcast graphics for <em>every cricket stream</em></h1>
-      <p>From junior grades to premier cricket. Score ball by ball on a phone or tablet, or follow PlayHQ live scoring, and your stream gets a live score bar, batting and bowling cards and match analysis automatically.</p>
+      <h1>Score it live. <em>Stream it like TV.</em></h1>
+      <p>Ball-by-ball scoring on any phone or tablet, a live scorecard anyone can follow from anywhere, and broadcast graphics for your stream, all from the same taps. From junior grades to premier cricket.</p>
       <div class="ctas">
-        <a class="btn primary" href="#setup">Set up your stream</a>
-        <a class="btn ghost" href="overlay.html?demo=sample" target="_blank" rel="noopener">Try the demo ↗</a>
+        <a class="btn primary" href="score.html">Start scoring</a>
+        <a class="btn ghost" href="#stream">See the stream graphics</a>
       </div>
-      <div class="small-print"><b>Free.</b> Runs in the browser, nothing to install. Built for PRISM Live Studio.</div>
+      <div class="small-print"><b>Free.</b> Nothing to install. No stream needed to score.</div>
     </div>
-    <div class="screen">
-      <span class="tag"><i></i>Live demo</span>
-      <div class="frame"><iframe src="overlay.html?demo=sample&embed" title="The live overlay, running a simulated match" loading="eager" tabindex="-1"></iframe></div>
-      <div class="cap">The live overlay, running a simulated match</div>
+    <!-- Both halves of the product at a glance: the stream graphics (the real overlay, running) and, in front,
+         the live scorecard a supporter sees on their phone (a sample match packed into the link, card.html#d=). -->
+    <div class="showcase">
+      <div class="screen">
+        <span class="tag"><i></i>Live demo</span>
+        <div class="frame"><iframe src="overlay.html?demo=sample&embed" title="The stream overlay, running a simulated match" loading="eager" tabindex="-1"></iframe></div>
+        <div class="cap">The stream overlay · and the live scorecard on a supporter's phone</div>
+      </div>
+      <a class="hphone" href="card.html#d=tV3bjty2GX4Vgb1pAe1CPOg0d4mbxG3tJHUMOEDgC-2s1jPwrGRoNF4vjAX6LH2J3vdR-iSFhgfxp_RzxbX2Kv7p4fcfSH0kJX7OV3Ks-9MnsvlKbqt-uxv-0O_7Q0025Neuvt3XXfS6bqL__id6056a6yglMWk_193x17r7W9Psmw9HsmFJTD4dqnvZ_Nv-uiYbSmNyW335Rf32-_buUHdkI2LyuW5OA_7rat9Ev3yuDiQmfXs8kg15u_9Qd8form2ifldHQ2tUNdfRdtceBzO6qnryEJO-rm6PQ6y79rYe_ttUw39VfxKT467t-qHhbz-RmHzq9rdVd0825E83Ir9iCYlJtd3WTX9uurmmWUZicmg_tGRDBgfVXXVv4b6s7j7asC-_ewdh6Y24uaYANt9uxc2NDfsQk6uq7_fNhx_33XH40Tn8h5gc-6o_5_GZbGhM9rqwf3wdeugfxuSqvTuQjYwuJt2pOZINTVlM7j72R7JJY3KoP1QHsqHDkNRf-q46l-nu-lz55opsWEyuyCaJyeGKbLgKaSja4Gx_ff4rlfWrfXUbvai6vu5Gb8XQ43BQf7xpT0NXGpPj_kut_tRX_WkYzfbUk5js2juyGXpH7amP_vziMnpVNfVfZDay3NIxNY5_bqtd9H3dNHXfG8989MzZjGeGeN5Gry-jf9SHw71xeRW9uYx-21V3xjczvn857D_XXfSyuq-PxjczroXxnBjPCeLZ8vfqMnpXddfGHzf-_l5tP0avT92nnTWk3PgLqfE2-uEy-r5r2_Nc1a5_v4xetIfauBbG9bv94TAM8Zvh4TNlTsYBHpPlj5b52M_V-e1l9HN13BnnqXH-sm66--hddTjuxjKnxjebK7TtWz1J02IbX9k4kU_b6hj91FXNOJ1oPvpijwzq477yMa-q6-6jv7b3h9r4GkuaPOLpvp6ZPsZLYby82FXdYV9Hb-r99epuyrFwdRv92FVHiwDWckJHnvmu2-72dfTP075p1vPzPiZtdz2sOX8kMY1ZzGMRp3H2XtKopjydabXdHapGPqVgFt5W--taRaQeEaoJd_iDosyBVIfc9DQ4NX3dRd8fqu3Hx_CGVomXoHi_V5-Htfj8JAMGngkvccKjEo5acG_2h_peUuBjwaWPJ_u2vbqXz_kjodHSAWNTsB8P900Tvay63kJjs6ElTt1Mou-H6dHtPw6jP9BA2_ymzVQP_5kJ-93-OGxRzlNhWGj_969_k5h8JBty3fbnyTq03l2rxvOSapqpau1OjWn7ZgA20wZ-9z4md213K3cHshyqglfnEnRqqOViP6SsLA4sIX-pf5pKkyszk6ZQZg7NQpoaqpRmqWNIHJs6tgyLaddUBsaYtoVjy9iY9k5lcEy7pzI6lmm7cGwZH8t1VRLHpo7NHJs7toyPc8fW8TEZr9BjwmS8QufDZLzC9C8cW8YrNB6X8QozjjJeoePhMl5RaFvGK3S9uXBsGV-q4-OZY8v4Uh0vLxxbxpfqeEXi2DK-1Mw05thqIurxEcKxVXw6HyHjy7R_IePLjL_Csct5W9czTRxbxpvr_FPm2NyxZby5jjeV8eZ6PFIZb2EerdyxZbyFrkcq4ys0XibjKzReRh2bObaMr9D1yoRjy_gKPf6ZjK_U-WS5YxeOXUI7l_GVOp9cxlfq8cllfKWuf84dW8ZX6vzz1LEzx1bx6frkin4SE1DpNBSKgRIdYkHdBqYadFAFVw2G4zRBGlBFkVTHUWRug6JJqitfFG5D6TSUKlJDjqWKlGm3JXMbuNsg3AYVqWHYMnMbcrdBRWpI1zToApWl00ATFftItIkKnhvqTlT03JB1osLnYy8VP89Ni16NCtOSTVrySYsKmZdui6FimqgsDBlTvVoZ-qV6vTIETNWKZbfwSYvKwtA0VevWXIvJneqF1uROc7TFZEp1XuMSq_JKzaKqVjmasmHHcDPsiv_4Su70FmEgQcX9M8f9AeTO7B-yWNP03CFZ_VaTZKwpc-aAq36qnn_506yYP_er35qHLtaP3NzpdUjx03G3_yQ39ZU8P8hcK7Uj0Cvpee-YjueLoQTXbVOTTd-d6sFtde6o9k-VjFdZ586ZfTxHunLZNZFdz9NFboGF6VyinQXwe54jZsert8TpTG8hi6-S1t1N3CwD-_NJ91QOiOrOVffcHCzG7sOWQna_qQ7Heij_of1wrv3wriu5HHasV9Nz1c3ktZK7vZXDHZPhZEcvkvM0kJAMh3ReGA2YQmEOR0cJKiRoCkB5ECjc3J9RkzlUEYSaKczj_ovEzFT6MP80CJS5NWUKlAPQLAgUHShhgVIz-M4hOLioDiwLgkVjTQEox0GnExWdVLQEoCIE1JM_RE2fBTULQcVmFbOnKvM9_QEjxRgA9Tz_Iek7qB4CCEhfAEzP47-c_FgKMMOefnq4Ai8cAHAGgD0MEFRWG5UHUgBagxyAegggKFSIGsQAi1FXogAHdSUKcFCDKABbrbi9sAgzAeCLS2T8G3y2cvF0WCxUkQBMFoKJUYBgAJOHYGLTX8CSChQzZOwd0DQAFI0TjlG2Su42_aWBKwo6SDkADdtRopEWADRoQUExS4AZtp_0jD2EDVxTkFjTBIAGrSfvFObdR2c7nVwM7u5gp2j6FVn7zcKYAZsgKbugFmYQM3gOBxB1FW5IOcDEucH5oP1IpBAVJ4cZVLSmKcDE2SEsUhs1X2nHmWYA1MMPM7Giczm7YGou270ieCtAevSQB7wo4C14ccEsTA95TDHRE07GAKiHOqagWLkzDjDDzqL41ACwhYcYppEuBsWZYQrqfPwDFRBPRvWECkFxupmCYjumPAGQONuExOmA4mQzBcWetTy54OpZszpF1s2YCN6Ika5xTnLuyHhrlF1wg1maaQc-tQfyUZ4DSIZBzkSJPsgFBZg8ABMfSgdUrBJoCjDTAEysngUcomyFISrsIaLJau--XNywl1_LcT2n35AqFBDVc_oNm1cOruf8GzINSojqOf8G1KBMbFQaRAB4BVxUlANmUDGWLJMLoVjS7hWNVyUjeEVS-Ua5Al7mezQhYYOiXDEFRStPIeQaVFEyiIlyRUCY3IZkPqoIKqgD62GKKSy2hyxTCOqhiaBYHVgPT3wLrIcmAoYrg6AelghZ1mgCHgCO80RIBSaoKE8sLwBNKMRcZ68wgQ3ZLaCftRIOQdfgAJoICBpAAvhHPTBQ4xtN-xJl4M6T0gxisuWY2BoxYKZqkbC7RdZF7whe8FbOOeIc3sL2DiYtLlIbUiyG9Ew7FzR9DtBsMSg66WhpQ6Y4PwRgsgRiBrCDJ3kXdZX9wQQ1YIMQgIrywww_ej6mUUYhLkoRQdMKoo4vN8Hl6PAaOKhsOSo-sxjE5BjmNH_PVx_K-JNhfQVwUMVyVO4WgGvMDGKmy4uK8jl3ipotx0Tj5KmNmaPrTuD85xmExZaeALLiOYTEFpSAWcoLCLnKguKCrrKguKArLCgcLCgFTiZTTM-rSyqSJ8OiC79gEBNlqID0BYeYKJUEzCchIGYAkfiuOzmoKJV8EypKJiE1BWRSomQSFqgDupxKvNM0eyoqnn0OIZcTlC97BxSjqCmoN_viqah49iWEXE576GOfUgi5AumlZyZ5H5Nte_vpUPfWTVcpqVYiaiWpVgJrdUeXGZ2aMJLqQUIAFdVsRlFNvYrqH_pd1YwS3W8RF2-jl5dmvLTc9rtLpaJ8mGiqX1fHtjH6XJXnqP0L8vzqclSFoq5HSfWLtv1Ud-cP9sTWUGrfqXHOFmicZ9J-danmxMNEXv3ydD3k_Wu331rOx3vMT5NzT5IVVp2_RG9PXWNJZrPxyjcfHebGIQ-SGo8SanDEUHNpTG24Nb6eghp-kl1XCmyJp-GrtedST8PPfM8lngbr67OJp22KfFbl9Lxu2tFue9W_I6tyICU-S3Hmhe1eafKgIwT63xk1MVwx_LJusUDWDdT9fnUyfVzVDVfdkZNmlNMYmC11FitInedbv02AzICldVZKpfpgy5GNJPNsad1UBiyphtLqKKWlfLCVyI4Q2dEhOzJko-8zki5tK0GXUV0pKZLpr2TIRnGVO7aSIRtdmZIha-2XliEbW4ZntHNKhmx0ckqGzF0Zso5PyY4nto5Xy5CNLDl3bCVDNv6VDNnIipXMN3Fsna-SJY8yYebYjuyXO7Jf7sh-lSw5c2TJo61kv8a_kvkamXDi2DK-URYs48t0PZUsOTOyY-HYMr5M11PJknPtX8mSjQxYyZJz07-EtpIhj7aS-ZpngDk2d2zh2KljZ46dO3bh2I7MV8mQS_33SoZsZLlKhmxkuUqGPNrq-Un0ACgdstWgxI9GhGsajE8lfUyMU639NWJmrag16mKtqDV8Qd0G9eAb3W7uKmpzrag1EmetqDVetKLWESlTpodTq5THhtJp0CrlsUFrf8tZyaZU94nZLf0DEGzGijXnjh0PtlyTSb0hzec3zA-2XnNISE3bmY39IwpMpsSEZu22Dz0TIaLsyoCEMpk9tUy6ytMYhxrGUX1pKSAp2ls4qlGjgExzsJP36y_P_Kp5W3YfQ-d0oYDS2WDdTE-R3mPwrIJyBhMeD72anFn95LIwfTqPb4BFb9HPijIXZY99FhXmXrrVJ7KOxJFzOoTazRnf8HT82Pt2-9bzeHFpWZnQC8rmfrLdKRqP2nM5jfebnC37fE7Yq5_cugI6Xm5aBIne7gKQHId03g1474IATBESpufWCgBNnwM0W6Og1L6ny3zMNMXEr8EIAOqhphDQAoB6WCQg-xJgelhkZj559LI2qIceZkCx55hRc_nZ7jX39DIfdYBXWN4suHU3kYcRAvadkmUA08MIkzC94lQb1MMJE1BU7sgApIcSJpDo9OUwTA8jTDCx2ctzALkKH3D7Uq4I4wN8jBzUIELw7SvKp8Oi-4oEYHpoJmCOOqDe3crC51MwAOlhmcXTXsBRWoNFUjvxNIxFPJ--Uvp0WFQfxgDmOuTkgIaQE_6PnGQAM4SdPIFC0BB68kjVbEgPPS2GzOzpNN6cgi-CQ8nJAWUBoKj4jQJIjkIu5vqMAUSxTuYQNF0jcw4gs-WZ4-pEe5kb7zbB1_WBURYAkqGQAU-Qg8mXY6JRlgBRBCSOHskogEwDIFFpHByebIXhye1SFis95g5oyGOOKhILo7WxOsHDNfh-DUWbU9fgq6-v6IV9eb3w0MEE0aPHgpg4GzwdE6eDp2KWHj4IeHgdzFUIwcEMIITFmDglPB0T54TFG0kgAys9lLB8ESiBWiPxcMJkJqHvfVIIiTPCYsaGsqIk5En3vPVxQAMedvQScsIg5ioP-wQ14HHH309xqNXz7PUnoL7Lc1D-E4aLB5tC0JBDhEdUVkLUVU4RlDqFDTlH4OIepwAh5wifEseBDTlL4FocRwOIU0pAVVkCQVcglUHaMavXXPBYoQPFHGFpAKngmIhScwEmrsAo5oWaC-rp04oUUPtn9hDgzk4o_bmo7FlQ-XJUfEadGQVcoDWfKrenrjv_b47sa5rDv20zQNTH06GXN8ru9s1Q601zOhweHv4P" target="_blank" rel="noopener" aria-label="Open the sample live scorecard">
+        <div class="glass"><iframe src="card.html#d=tV3bjty2GX4Vgb1pAe1CPOg0d4mbxG3tJHUMOEDgC-2s1jPwrGRoNF4vjAX6LH2J3vdR-iSFhgfxp_RzxbX2Kv7p4fcfSH0kJX7OV3Ks-9MnsvlKbqt-uxv-0O_7Q0025Neuvt3XXfS6bqL__id6056a6yglMWk_193x17r7W9Psmw9HsmFJTD4dqnvZ_Nv-uiYbSmNyW335Rf32-_buUHdkI2LyuW5OA_7rat9Ev3yuDiQmfXs8kg15u_9Qd8form2ifldHQ2tUNdfRdtceBzO6qnryEJO-rm6PQ6y79rYe_ttUw39VfxKT467t-qHhbz-RmHzq9rdVd0825E83Ir9iCYlJtd3WTX9uurmmWUZicmg_tGRDBgfVXXVv4b6s7j7asC-_ewdh6Y24uaYANt9uxc2NDfsQk6uq7_fNhx_33XH40Tn8h5gc-6o_5_GZbGhM9rqwf3wdeugfxuSqvTuQjYwuJt2pOZINTVlM7j72R7JJY3KoP1QHsqHDkNRf-q46l-nu-lz55opsWEyuyCaJyeGKbLgKaSja4Gx_ff4rlfWrfXUbvai6vu5Gb8XQ43BQf7xpT0NXGpPj_kut_tRX_WkYzfbUk5js2juyGXpH7amP_vziMnpVNfVfZDay3NIxNY5_bqtd9H3dNHXfG8989MzZjGeGeN5Gry-jf9SHw71xeRW9uYx-21V3xjczvn857D_XXfSyuq-PxjczroXxnBjPCeLZ8vfqMnpXddfGHzf-_l5tP0avT92nnTWk3PgLqfE2-uEy-r5r2_Nc1a5_v4xetIfauBbG9bv94TAM8Zvh4TNlTsYBHpPlj5b52M_V-e1l9HN13BnnqXH-sm66--hddTjuxjKnxjebK7TtWz1J02IbX9k4kU_b6hj91FXNOJ1oPvpijwzq477yMa-q6-6jv7b3h9r4GkuaPOLpvp6ZPsZLYby82FXdYV9Hb-r99epuyrFwdRv92FVHiwDWckJHnvmu2-72dfTP075p1vPzPiZtdz2sOX8kMY1ZzGMRp3H2XtKopjydabXdHapGPqVgFt5W--taRaQeEaoJd_iDosyBVIfc9DQ4NX3dRd8fqu3Hx_CGVomXoHi_V5-Htfj8JAMGngkvccKjEo5acG_2h_peUuBjwaWPJ_u2vbqXz_kjodHSAWNTsB8P900Tvay63kJjs6ElTt1Mou-H6dHtPw6jP9BA2_ymzVQP_5kJ-93-OGxRzlNhWGj_969_k5h8JBty3fbnyTq03l2rxvOSapqpau1OjWn7ZgA20wZ-9z4md213K3cHshyqglfnEnRqqOViP6SsLA4sIX-pf5pKkyszk6ZQZg7NQpoaqpRmqWNIHJs6tgyLaddUBsaYtoVjy9iY9k5lcEy7pzI6lmm7cGwZH8t1VRLHpo7NHJs7toyPc8fW8TEZr9BjwmS8QufDZLzC9C8cW8YrNB6X8QozjjJeoePhMl5RaFvGK3S9uXBsGV-q4-OZY8v4Uh0vLxxbxpfqeEXi2DK-1Mw05thqIurxEcKxVXw6HyHjy7R_IePLjL_Csct5W9czTRxbxpvr_FPm2NyxZby5jjeV8eZ6PFIZb2EerdyxZbyFrkcq4ys0XibjKzReRh2bObaMr9D1yoRjy_gKPf6ZjK_U-WS5YxeOXUI7l_GVOp9cxlfq8cllfKWuf84dW8ZX6vzz1LEzx1bx6frkin4SE1DpNBSKgRIdYkHdBqYadFAFVw2G4zRBGlBFkVTHUWRug6JJqitfFG5D6TSUKlJDjqWKlGm3JXMbuNsg3AYVqWHYMnMbcrdBRWpI1zToApWl00ATFftItIkKnhvqTlT03JB1osLnYy8VP89Ni16NCtOSTVrySYsKmZdui6FimqgsDBlTvVoZ-qV6vTIETNWKZbfwSYvKwtA0VevWXIvJneqF1uROc7TFZEp1XuMSq_JKzaKqVjmasmHHcDPsiv_4Su70FmEgQcX9M8f9AeTO7B-yWNP03CFZ_VaTZKwpc-aAq36qnn_506yYP_er35qHLtaP3NzpdUjx03G3_yQ39ZU8P8hcK7Uj0Cvpee-YjueLoQTXbVOTTd-d6sFtde6o9k-VjFdZ586ZfTxHunLZNZFdz9NFboGF6VyinQXwe54jZsert8TpTG8hi6-S1t1N3CwD-_NJ91QOiOrOVffcHCzG7sOWQna_qQ7Heij_of1wrv3wriu5HHasV9Nz1c3ktZK7vZXDHZPhZEcvkvM0kJAMh3ReGA2YQmEOR0cJKiRoCkB5ECjc3J9RkzlUEYSaKczj_ovEzFT6MP80CJS5NWUKlAPQLAgUHShhgVIz-M4hOLioDiwLgkVjTQEox0GnExWdVLQEoCIE1JM_RE2fBTULQcVmFbOnKvM9_QEjxRgA9Tz_Iek7qB4CCEhfAEzP47-c_FgKMMOefnq4Ai8cAHAGgD0MEFRWG5UHUgBagxyAegggKFSIGsQAi1FXogAHdSUKcFCDKABbrbi9sAgzAeCLS2T8G3y2cvF0WCxUkQBMFoKJUYBgAJOHYGLTX8CSChQzZOwd0DQAFI0TjlG2Su42_aWBKwo6SDkADdtRopEWADRoQUExS4AZtp_0jD2EDVxTkFjTBIAGrSfvFObdR2c7nVwM7u5gp2j6FVn7zcKYAZsgKbugFmYQM3gOBxB1FW5IOcDEucH5oP1IpBAVJ4cZVLSmKcDE2SEsUhs1X2nHmWYA1MMPM7Giczm7YGou270ieCtAevSQB7wo4C14ccEsTA95TDHRE07GAKiHOqagWLkzDjDDzqL41ACwhYcYppEuBsWZYQrqfPwDFRBPRvWECkFxupmCYjumPAGQONuExOmA4mQzBcWetTy54OpZszpF1s2YCN6Ika5xTnLuyHhrlF1wg1maaQc-tQfyUZ4DSIZBzkSJPsgFBZg8ABMfSgdUrBJoCjDTAEysngUcomyFISrsIaLJau--XNywl1_LcT2n35AqFBDVc_oNm1cOruf8GzINSojqOf8G1KBMbFQaRAB4BVxUlANmUDGWLJMLoVjS7hWNVyUjeEVS-Ua5Al7mezQhYYOiXDEFRStPIeQaVFEyiIlyRUCY3IZkPqoIKqgD62GKKSy2hyxTCOqhiaBYHVgPT3wLrIcmAoYrg6AelghZ1mgCHgCO80RIBSaoKE8sLwBNKMRcZ68wgQ3ZLaCftRIOQdfgAJoICBpAAvhHPTBQ4xtN-xJl4M6T0gxisuWY2BoxYKZqkbC7RdZF7whe8FbOOeIc3sL2DiYtLlIbUiyG9Ew7FzR9DtBsMSg66WhpQ6Y4PwRgsgRiBrCDJ3kXdZX9wQQ1YIMQgIrywww_ej6mUUYhLkoRQdMKoo4vN8Hl6PAaOKhsOSo-sxjE5BjmNH_PVx_K-JNhfQVwUMVyVO4WgGvMDGKmy4uK8jl3ipotx0Tj5KmNmaPrTuD85xmExZaeALLiOYTEFpSAWcoLCLnKguKCrrKguKArLCgcLCgFTiZTTM-rSyqSJ8OiC79gEBNlqID0BYeYKJUEzCchIGYAkfiuOzmoKJV8EypKJiE1BWRSomQSFqgDupxKvNM0eyoqnn0OIZcTlC97BxSjqCmoN_viqah49iWEXE576GOfUgi5AumlZyZ5H5Nte_vpUPfWTVcpqVYiaiWpVgJrdUeXGZ2aMJLqQUIAFdVsRlFNvYrqH_pd1YwS3W8RF2-jl5dmvLTc9rtLpaJ8mGiqX1fHtjH6XJXnqP0L8vzqclSFoq5HSfWLtv1Ud-cP9sTWUGrfqXHOFmicZ9J-danmxMNEXv3ydD3k_Wu331rOx3vMT5NzT5IVVp2_RG9PXWNJZrPxyjcfHebGIQ-SGo8SanDEUHNpTG24Nb6eghp-kl1XCmyJp-GrtedST8PPfM8lngbr67OJp22KfFbl9Lxu2tFue9W_I6tyICU-S3Hmhe1eafKgIwT63xk1MVwx_LJusUDWDdT9fnUyfVzVDVfdkZNmlNMYmC11FitInedbv02AzICldVZKpfpgy5GNJPNsad1UBiyphtLqKKWlfLCVyI4Q2dEhOzJko-8zki5tK0GXUV0pKZLpr2TIRnGVO7aSIRtdmZIha-2XliEbW4ZntHNKhmx0ckqGzF0Zso5PyY4nto5Xy5CNLDl3bCVDNv6VDNnIipXMN3Fsna-SJY8yYebYjuyXO7Jf7sh-lSw5c2TJo61kv8a_kvkamXDi2DK-URYs48t0PZUsOTOyY-HYMr5M11PJknPtX8mSjQxYyZJz07-EtpIhj7aS-ZpngDk2d2zh2KljZ46dO3bh2I7MV8mQS_33SoZsZLlKhmxkuUqGPNrq-Un0ACgdstWgxI9GhGsajE8lfUyMU639NWJmrag16mKtqDV8Qd0G9eAb3W7uKmpzrag1EmetqDVetKLWESlTpodTq5THhtJp0CrlsUFrf8tZyaZU94nZLf0DEGzGijXnjh0PtlyTSb0hzec3zA-2XnNISE3bmY39IwpMpsSEZu22Dz0TIaLsyoCEMpk9tUy6ytMYhxrGUX1pKSAp2ls4qlGjgExzsJP36y_P_Kp5W3YfQ-d0oYDS2WDdTE-R3mPwrIJyBhMeD72anFn95LIwfTqPb4BFb9HPijIXZY99FhXmXrrVJ7KOxJFzOoTazRnf8HT82Pt2-9bzeHFpWZnQC8rmfrLdKRqP2nM5jfebnC37fE7Yq5_cugI6Xm5aBIne7gKQHId03g1474IATBESpufWCgBNnwM0W6Og1L6ny3zMNMXEr8EIAOqhphDQAoB6WCQg-xJgelhkZj559LI2qIceZkCx55hRc_nZ7jX39DIfdYBXWN4suHU3kYcRAvadkmUA08MIkzC94lQb1MMJE1BU7sgApIcSJpDo9OUwTA8jTDCx2ctzALkKH3D7Uq4I4wN8jBzUIELw7SvKp8Oi-4oEYHpoJmCOOqDe3crC51MwAOlhmcXTXsBRWoNFUjvxNIxFPJ--Uvp0WFQfxgDmOuTkgIaQE_6PnGQAM4SdPIFC0BB68kjVbEgPPS2GzOzpNN6cgi-CQ8nJAWUBoKj4jQJIjkIu5vqMAUSxTuYQNF0jcw4gs-WZ4-pEe5kb7zbB1_WBURYAkqGQAU-Qg8mXY6JRlgBRBCSOHskogEwDIFFpHByebIXhye1SFis95g5oyGOOKhILo7WxOsHDNfh-DUWbU9fgq6-v6IV9eb3w0MEE0aPHgpg4GzwdE6eDp2KWHj4IeHgdzFUIwcEMIITFmDglPB0T54TFG0kgAys9lLB8ESiBWiPxcMJkJqHvfVIIiTPCYsaGsqIk5En3vPVxQAMedvQScsIg5ioP-wQ14HHH309xqNXz7PUnoL7Lc1D-E4aLB5tC0JBDhEdUVkLUVU4RlDqFDTlH4OIepwAh5wifEseBDTlL4FocRwOIU0pAVVkCQVcglUHaMavXXPBYoQPFHGFpAKngmIhScwEmrsAo5oWaC-rp04oUUPtn9hDgzk4o_bmo7FlQ-XJUfEadGQVcoDWfKrenrjv_b47sa5rDv20zQNTH06GXN8ru9s1Q601zOhweHv4P" title="A live scorecard on a phone" loading="lazy" tabindex="-1"></iframe></div>
+      </a>
     </div>
   </div>
 </header>
 
+<section id="scoring" class="scoring">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Scoring</p>
+      <h2>A proper scorer in your pocket</h2>
+      <p class="lede">No stream needed. It's the easiest way to score a match and let everyone follow it live.</p>
+      <ul class="ticks">
+        <li><b>Big, one-thumb buttons</b> for runs, extras and wickets, with undo when you slip.</li>
+        <li><b>The maths done for you:</b> batting and bowling figures, extras, fall of wickets, partnerships and run rates.</li>
+        <li><b>A live scorecard link</b> for parents, players and supporters, updating ball by ball.</li>
+        <li><b>Wicket and boundary alerts</b> on their phones.</li>
+        <li><b>Every match saved,</b> with a PDF scorecard at the end.</li>
+        <li><b>Safe as you go:</b> every ball is saved to the cloud, and a second scorer can join on another device.</li>
+        <li><b>Already on PlayHQ?</b> Follow the official scoring instead of tapping every ball.</li>
+      </ul>
+      <a class="btn primary" href="score.html">Start scoring</a>
+    </div>
+    <!-- A model of the scoring screen (not a live scorer, which would make a channel for every visitor). -->
+    <div class="pad-phone" aria-hidden="true">
+      <div class="pp-score"><span class="pp-badge">TIG</span><div><b>Tigers</b><small>1st innings · Run rate 7.46</small></div><span class="pp-big">87-2<small>11.4</small></span></div>
+      <div class="pp-rows">
+        <div class="pp-row on"><span>Liam Carter *</span><b>41</b><i>29</i></div>
+        <div class="pp-row"><span>Noah Bennett</span><b>18</b><i>22</i></div>
+        <div class="pp-over"><small>This over</small><em class="c d">•</em><em class="c">1</em><em class="c f">4</em><em class="c">2</em></div>
+      </div>
+      <div class="pp-pad">
+        <span>0<small>DOT</small></span><span>1</span><span>2</span><span>3</span>
+        <span class="four">4<small>FOUR</small></span><span class="six">6<small>SIX</small></span><span class="ex">Wide</span><span class="ex">No ball</span>
+        <span class="ex">Bye</span><span class="ex">Leg bye</span><span class="wkt">WICKET</span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section id="how">
   <div class="wrap">
     <p class="eyebrow">How it works</p>
-    <h2>Three parts, one match</h2>
-    <p class="lede">Everything runs in a web browser. Each scorer gets a private channel the first time it opens, and the same links work for every match.</p>
+    <h2>One set of taps, three ways to follow</h2>
+    <p class="lede">Everything runs in a web browser. Each scorer gets a private channel the first time it opens, and the same links work for every match. Use the scorecard on its own, or add the stream as well.</p>
     <div class="pieces">
       <div class="piece">
         <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></svg></div>
@@ -198,16 +285,16 @@
         <p>Record each ball on a phone or tablet, or let the PlayHQ relay take the score directly from the official scorer.</p>
       </div>
       <div class="piece">
-        <div class="ico" style="background:var(--red)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M10 9.5v5l4-2.5z" fill="currentColor"/></svg></div>
-        <span class="who">On the stream</span>
-        <h3>The overlay</h3>
-        <p>A transparent graphics layer for your stream. The score bar updates within a second, with cards at the end of overs, at wickets and at the innings break.</p>
+        <div class="ico" style="background:var(--amber)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+        <span class="who">For everyone following</span>
+        <h3>The live scorecard</h3>
+        <p>A live scorecard page for anyone following remotely: ball-by-ball commentary, the full scorecard, and alerts for wickets and boundaries.</p>
       </div>
       <div class="piece">
-        <div class="ico" style="background:var(--amber)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
-        <span class="who">For supporters</span>
-        <h3>The match centre</h3>
-        <p>A live scorecard page for anyone following remotely: ball-by-ball commentary, the full scorecard, and alerts for wickets and boundaries.</p>
+        <div class="ico" style="background:var(--red)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M10 9.5v5l4-2.5z" fill="currentColor"/></svg></div>
+        <span class="who">On the stream (optional)</span>
+        <h3>The overlay</h3>
+        <p>A transparent graphics layer for your stream. The score bar updates within a second, with cards at the end of overs, at wickets and at the innings break.</p>
       </div>
     </div>
   </div>
@@ -262,9 +349,9 @@
   </div>
 </section>
 
-<section id="features">
+<section id="stream">
   <div class="wrap">
-    <p class="eyebrow">On the stream</p>
+    <p class="eyebrow">Streaming</p>
     <h2>Broadcast-quality graphics</h2>
     <p class="lede">Graphics appear automatically at the right moments, so the operator can concentrate on the cricket.</p>
     <div class="feats">
@@ -298,7 +385,8 @@
     <p class="eyebrow">Questions</p>
     <h2>Good to know</h2>
     <div class="faq">
-      <details><summary>What do I need at the ground?</summary><p>A streaming device running PRISM with your overlay link in a Web widget, plus either a phone or tablet to score on, or a laptop or tablet running the PlayHQ relay.</p></details>
+      <details><summary>Do I need to stream the match to use it?</summary><p>No. Plenty of teams use it just to score: the live scorecard link, the alerts and the PDF scorecard all work without a stream. The stream graphics are there when you want them.</p></details>
+      <details><summary>What do I need at the ground?</summary><p>To score: just a phone or tablet. To stream as well: a streaming device running PRISM with your overlay link in a Web widget, plus either a phone or tablet to score on, or a laptop or tablet running the PlayHQ relay.</p></details>
       <details><summary>Does it work with apps other than PRISM?</summary><p>It is built and tested with PRISM. Any streaming software that can display a web page over the camera at 16:9 should work, but PRISM is the tested setup.</p></details>
       <details><summary>Do I need PlayHQ?</summary><p>No. The relay is only for matches already being scored live on PlayHQ. Otherwise, use the scorer.</p></details>
       <details><summary>Can two people score the same game?</summary><p>Yes. In the scorer's Settings, open <b>Score from another phone or iPad</b> on the second device. Keep that link private, as it can change the score.</p></details>
@@ -312,14 +400,14 @@
 <div class="band">
   <div class="wrap">
     <h2>Ready for your next match?</h2>
-    <p>Set up your teams once and every match after that is ready to stream.</p>
+    <p>Set up your teams once and every match after that is ready to score, share and stream.</p>
     <a class="btn primary" href="score.html">Open the scorer</a>
   </div>
 </div>
 
 <footer>
   <div class="wrap">
-    <span>Made in Auckland, New Zealand. Not affiliated with PlayHQ or PRISM.</span>
+    <span class="fbrand"><img src="brand/horizontal-on-dark.svg" alt="cricketscores.co">Made in Auckland, New Zealand. Not affiliated with PlayHQ or PRISM.</span>
     <span><a href="score.html">Scorer</a><a href="overlay.html?demo=sample">Demo</a><a href="#faq">Questions</a></span>
   </div>
 </footer>

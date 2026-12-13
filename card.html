@@ -6,13 +6,16 @@
      even if something slipped through, it couldn't load outside scripts or send data anywhere but our own API.
      If the API address changes (infra/deploy.sh rewrites backend.js), update connect-src here too. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'">
+<!-- Tab icon: one transparent SVG that switches lime shade with the browser theme (brand kit v2);
+     favicon.ico at the root is found automatically by browsers without SVG icons. -->
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#10142e">
+<meta name="theme-color" content="#040C1B">
 <link rel="manifest" href="live.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png?v=3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Live Cricket">
+<meta name="apple-mobile-web-app-title" content="Live scores">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Scorecard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -720,7 +723,7 @@ function openAlerts() {
   if (ios && !home) body = `<p class="m">On iPhone, alerts come through the Home Screen app:</p>
     <ol><li>Tap <b>Safari's own Share button</b> in the toolbar at the bottom of the screen (tap the address bar first if the toolbar is hidden) – not the share icon on this page</li>
       <li>Scroll down the list and tap <b>Add to Home Screen</b>, then <b>Add</b>. Not there? Tap <b>Edit Actions</b> at the bottom of the list to add it.</li>
-      <li>Open <b>Live Cricket</b> from your Home Screen and tap 🔔 there</li></ol>
+      <li>Open <b>Live scores</b> from your Home Screen and tap 🔔 there</li></ol>
     <p class="m small">Opened from WhatsApp, Messages or Facebook? Open the link in Safari first (⋯ or the compass button → Open in Safari).</p>`;
   else if (!can) body = `<p class="m">This browser can't show alerts. On iPhone use Safari and add this page to your Home Screen; on Android use Chrome.</p>`;
   else body = `<p class="m">A notification on your lock screen when something happens:</p>
@@ -737,7 +740,7 @@ async function saveAlerts() {
   try {
     msg.textContent = 'Turning on…';
     const perm = await Notification.requestPermission();   // ask straight away, while it's still the tap
-    if (perm !== 'granted') { msg.textContent = 'Notifications are blocked. Allow them for Live Cricket in Settings → Notifications.'; return; }
+    if (perm !== 'granted') { msg.textContent = 'Notifications are blocked. Allow them for Live scores in Settings → Notifications.'; return; }
     const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) { const { key } = await fetch(API() + '/push/key').then(r => r.json()); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64dec(key) }); }

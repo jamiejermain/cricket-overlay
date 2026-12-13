@@ -1,0 +1,23 @@
+{
+  "name": "cricketscores.co scorer",
+  "short_name": "Scorer",
+  "description": "Ball-by-ball cricket scoring, live scorecard and stream graphics",
+  "start_url": "score.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#040C1B",
+  "theme_color": "#040C1B",
+  "icons": [
+    {
+      "src": "icon-192.png?v=4",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png?v=4",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
