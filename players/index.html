@@ -5,8 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <title>Cricket careers</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="page-version" content="1797160924">
+<script>
+// Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
+// and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
+(async () => { try {
+  const mine = document.querySelector('meta[name="page-version"]').content;
+  const t = await (await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })).text();
+  const live = (t.match(/name="page-version" content="([0-9]+)"/) || [])[1];
+  if (live && live !== mine && sessionStorage.pageReloadedFor !== live) { sessionStorage.pageReloadedFor = live; location.replace(location.pathname + '?v=' + live + location.hash); }
+} catch (e) {} })();
+</script>
 
 <!-- Player career pages. This file is only the design: the stats load from the API (GET /players/{code})
      using the code in the link, so no player's name or numbers are in the public repo. Made from a private
