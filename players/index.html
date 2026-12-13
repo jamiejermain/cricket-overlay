@@ -960,14 +960,14 @@ function wrapSlides(y) {
     const mine = g => { const x = J.games.find(h => h.id === g.id && h.team === g.team) || g, r = x.bat.reduce((a, b) => a + b.r, 0), w = x.bowl.reduce((a, b) => a + b.w, 0), c = x.fld.cf + x.fld.cwk + x.fld.st, ro = x.fld.rou + x.fld.roa;
       return [x.bat.length && r ? `${r}${x.bat.every(b => !b.out) ? '*' : ''} runs` : '', w ? pl(w, 'wicket') : '', c ? pl(c, 'catch') : '', ro ? pl(ro, 'run out') : ''].filter(Boolean).join(' · '); };
     if (big.length) X.push([t => `<circle class="drift" cx="330" cy="60" r="110" fill="${t[2]}" opacity=".3"/><circle class="drift" style="animation-delay:-3s" cx="20" cy="610" r="130" fill="${t[3]}" opacity=".3"/>`,
-      `<div class="wr-k">${words('Big days you were part of')}</div><div class="wr-list" style="gap:12px;margin-top:14px">${big.map((g, k) => `<div class="rv" style="--d:${(.3 + k * .15).toFixed(2)}s;background:rgba(20,6,30,.32);border-radius:18px;padding:${big.length < 3 ? 18 : 14}px 16px">` +
+      `<div class="wr-k">${words('Big days you were part of')}</div><div class="wr-list" style="gap:12px;margin-top:14px">${big.map((g, k) => `<div class="rv" style="--d:${(.3 + k * .15).toFixed(2)}s;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:${big.length < 3 ? 18 : 14}px 16px">` +
         `<div style="display:flex;justify-content:space-between;font:700 11px Inter;letter-spacing:1.5px;text-transform:uppercase;opacity:.85"><span>${esc(sideName(g.team))}</span><span>${esc(dateStr(g.date))}</span></div>` +
         `<b style="display:block;font:800 italic ${big.length < 3 ? 30 : 26}px/1.05 var(--num);margin:4px 0 8px">v ${esc(g.opp.replace(/ (Colts \d|\(.*\)| - .*)$/, ''))}</b>` +
-        (sc(g.teamTotal) ? `<div style="display:flex;gap:8px;margin-bottom:8px"><span style="flex:1;background:#D7F953;color:#1a0f3d;border-radius:10px;padding:6px 10px;font:800 italic 20px var(--num)">${sc(g.teamTotal)} <small style="font:700 10px Inter;letter-spacing:1px">US</small></span><span style="flex:1;background:rgba(255,255,255,.14);border-radius:10px;padding:6px 10px;font:800 italic 20px var(--num)">${sc(g.oppTotal) || '–'} <small style="font:700 10px Inter;letter-spacing:1px;opacity:.8">THEM</small></span></div>` : '') +
+        (sc(g.teamTotal) ? `<div style="display:flex;gap:8px;margin-bottom:8px"><span style="flex:1;background:#D7F953;color:#1a0f3d;border-radius:10px;padding:6px 10px;font:800 italic 20px var(--num)">${sc(g.teamTotal)} <small style="font:700 10px Inter;letter-spacing:1px">US</small></span><span style="flex:1;background:rgba(255,255,255,.1);border-radius:10px;padding:6px 10px;font:800 italic 20px var(--num)">${sc(g.oppTotal) || '–'} <small style="font:700 10px Inter;letter-spacing:1px;opacity:.8">THEM</small></span></div>` : '') +
         `<div style="font:700 14px Inter">Won by ${esc((g.result.match(/won by (.*)$/) || ['', ''])[1])}</div>` +
-        (star(g) ? `<div style="font:600 13px Inter;opacity:.9;margin-top:3px">⭐ ${esc(star(g))}</div>` : '') +
-        (mine(g) && !(star(g).includes(J.short + ' ') && /^\d+\*? runs$/.test(mine(g))) ? `<div style="font:600 13px Inter;margin-top:3px"><span style="opacity:.75">You:</span> ${esc(mine(g))}</div>` : '') +
-        `</div>`).join('')}</div>`, 13, 'flex-start']);
+        (star(g) ? `<div style="font:600 13px Inter;margin-top:5px"><span style="font:800 10px Inter;letter-spacing:1.5px;color:#D7F953;margin-right:6px">STARS</span>${esc(star(g))}</div>` : '') +
+        (mine(g) && !(star(g).includes(J.short + ' ') && /^\d+\*? runs$/.test(mine(g))) ? `<div style="font:600 13px Inter;margin-top:3px"><span style="font:800 10px Inter;letter-spacing:1.5px;color:#9cf0e1;margin-right:6px">YOU</span>${esc(mine(g))}</div>` : '') +
+        `</div>`).join('')}</div>`, 8, 'flex-start']);
   }
   // 8 · wickets: stumps and flying bails
   if (w >= 1) X.push([t => blobs(t[2], t[3]),
