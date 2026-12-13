@@ -125,7 +125,8 @@
   .rv { display:inline-block; opacity:0; transform:translateY(40px) rotate(2deg); }
   .wr-slide.on .rv { animation:rv .8s cubic-bezier(.16,1,.3,1) forwards; animation-delay:var(--d, 0s); }
   @keyframes rv { to { opacity:1; transform:none; } }
-  .mask { display:block; overflow:hidden; }
+  /* the reveal mask clips, so leave room for italic letters leaning past the last glyph */
+  .mask { display:block; overflow:hidden; padding-right:.18em; margin-right:-.18em; }
   .mask > .rv { transform:translateY(105%); }
   .pop { opacity:0; transform:scale(.2); transform-box:fill-box; transform-origin:center; }
   .wr-slide.on .pop { animation:pop .55s cubic-bezier(.34,1.56,.64,1) forwards; animation-delay:var(--d, 0s); }
@@ -140,6 +141,8 @@
   .dash { stroke-dasharray:var(--len); stroke-dashoffset:var(--len); }
   .wr-slide.on .dash { animation:dash 1.6s cubic-bezier(.16,1,.3,1) forwards; animation-delay:var(--d, .2s); }
   @keyframes dash { to { stroke-dashoffset:var(--to, 0); } }
+  .wr-chart { display:block; width:100%; height:auto; margin-top:22px; overflow:visible; }
+  .wr-chart.bottom { margin-top:auto; }
   .wr-list { display:grid; gap:12px; margin-top:14px; }
   .wr-li { display:grid; grid-template-columns:44px 1fr auto; gap:12px; align-items:center; }
   .wr-li .n { font:800 italic 46px/1 var(--num); opacity:.55; }
@@ -151,7 +154,9 @@
   @keyframes holo { to { --a:360deg; } }
   .holo::after { content:''; position:absolute; inset:0; background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.75) 48%, transparent 66%); transform:translateX(-100%); animation:shine 2.8s ease-in-out infinite; }
   @keyframes shine { 60%,100% { transform:translateX(100%); } }
-  .holo .wr-h { margin:4px 0 8px; }
+  .holo .wr-h { margin:4px 0 8px; white-space:nowrap; }
+  .wr-h { white-space:nowrap; }
+  .wr-h .mask { white-space:nowrap; }
   .share { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
   .share div { background:rgba(255,255,255,.14); border-radius:16px; padding:12px 14px; backdrop-filter:blur(4px); }
   .share b { display:block; font:800 italic 40px/1 var(--num); }
@@ -829,6 +834,7 @@ const THEMES = [
 const W_ = 360, H_ = 640;   // artwork drawn in phone proportions
 const words = (t, d0 = 0, step = .07) => t.split(' ').map((w, i) => `<span class="rv" style="--d:${(d0 + i * step).toFixed(2)}s">${w}</span>`).join(' ');
 const lines = (arr, d0 = 0, step = .12) => arr.map((l, i) => `<span class="mask"><span class="rv" style="--d:${(d0 + i * step).toFixed(2)}s">${l}</span></span>`).join('');
+const chart = (w, h, inner, extra = '') => `<svg class="wr-chart" viewBox="0 0 ${w} ${h}" style="${extra}">${inner}</svg>`;
 const blobs = (a, b) => `<circle class="drift" cx="300" cy="90" r="150" fill="${a}" opacity=".55"/><circle class="drift" style="animation-delay:-3s" cx="40" cy="560" r="170" fill="${b}" opacity=".45"/>`;
 function wrapSlides(y) {
   const G = J.games.filter(g => g.date && g.date.startsWith(y)), I = G.flatMap(g => g.bat.map(b => ({ ...b, g }))), S = G.flatMap(g => g.bowl.map(b => ({ ...b, g }))), Dz = G.flatMap(g => g.dis.map(d => ({ ...d, g })));
@@ -849,11 +855,13 @@ function wrapSlides(y) {
   X.push([t => `${blobs(t[2], t[3])}${[60, 110, 160, 210, 260].map((r, i) => `<circle class="pop" style="--d:${.1 + i * .08}s" cx="180" cy="330" r="${r}" fill="none" stroke="${t[1]}" stroke-opacity="${.5 - i * .08}" stroke-width="2"/>`).join('')}`,
     `<div class="wr-k">${words(first + "'s")}</div><div class="wr-h xl">${lines([y], .15)}</div><div class="wr-h">${lines(['Cricket', 'Wrapped'], .4)}</div><p class="wr-p">${words(`${pl(G.length, 'game')}. ${pl(teams.length, 'team')}. Let’s go.`, .9)}</p>`, 0]);
   // 2 · every game as a dot, coloured by result
-  X.push([t => { const n = G.length, cols = 6, sz = 46; return G.map((g, i) => { const c = g.outcome === 'W' ? t[3] : g.outcome === 'L' ? t[2] : 'rgba(255,255,255,.35)'; return `<circle class="pop" style="--d:${(.3 + i * .04).toFixed(2)}s" cx="${42 + (i % cols) * sz}" cy="${330 + Math.floor(i / cols) * sz}" r="17" fill="${c}"/>`; }).join(''); },
-    `<div class="wr-k">${words('This year you played')}</div><div class="wr-h l">${lines([`<span data-v="${G.length}">0</span> games`], .1)}</div><p class="wr-p">${words(byTeam ? `Most of them for ${byTeam.name}. Every dot is a game: bright for a win.` : 'Every dot is a game: bright for a win.', .4)}</p>`, 1, 'flex-start']);
-  // 3 · runs, with every innings rising behind
-  X.push([t => { const mx = Math.max(30, ...I.map(i => i.r)), bw = W_ / Math.max(I.length, 1); return I.map((i, k) => { const h = 40 + i.r / mx * 300; return `<rect class="grow" style="--d:${(.2 + k * .03).toFixed(2)}s" x="${k * bw + 2}" y="${H_ - h}" width="${Math.max(2, bw - 4)}" height="${h}" rx="3" fill="${i.r >= 50 ? t[3] : t[2]}" opacity="${i.r >= 50 ? 1 : .75}"/>`; }).join(''); },
-    `<div class="wr-k">${words('You scored')}</div><div class="wr-h xl">${lines([`<span data-v="${b.runs}">0</span>`], .1)}</div><div class="wr-h">${lines(['runs'], .3)}</div><p class="wr-p">${words(`Average ${fmt(b.avg, 1)}. Strike rate ${fmt(b.sr, 0)}. Each bar is an innings.`, .5)}</p>`, 2, 'flex-start']);
+  X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('This year you played')}</div><div class="wr-h l">${lines([`<span data-v="${G.length}">0</span> games`], .1)}</div><p class="wr-p">${words(byTeam ? `Most of them for ${byTeam.name}. Every dot is a game: bright ones are wins.` : 'Every dot is a game: bright ones are wins.', .4)}</p>` +
+    chart(300, Math.ceil(G.length / 7) * 42, G.map((g, i) => `<circle class="pop" style="--d:${(.5 + i * .04).toFixed(2)}s" cx="${21 + (i % 7) * 43}" cy="${21 + Math.floor(i / 7) * 42}" r="16" fill="${g.outcome === 'W' ? THEMES[1][2] : g.outcome === 'L' ? THEMES[1][3] : 'rgba(255,255,255,.35)'}"/>`).join('')), 1, 'flex-start']);
+  // 3 · runs, with every innings as a bar
+  X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('You scored')}</div><div class="wr-h xl">${lines([`<span data-v="${b.runs}">0</span>`], .1)}</div><div class="wr-h">${lines(['runs'], .3)}</div><p class="wr-p">${words(`Average ${fmt(b.avg, 1)}. Strike rate ${fmt(b.sr, 0)}. Each bar is an innings.`, .5)}</p>` +
+    (() => { const mx = Math.max(30, ...I.map(i => i.r)), bw = 300 / Math.max(I.length, 1); return chart(300, 170, I.map((i, k) => { const h = 6 + i.r / mx * 160; return `<rect class="grow" style="--d:${(.6 + k * .03).toFixed(2)}s" x="${k * bw + 1.5}" y="${170 - h}" width="${Math.max(2, bw - 3)}" height="${h}" rx="2" fill="${i.r >= 50 ? THEMES[2][3] : THEMES[2][2]}"/>`; }).join(''), '') ; })().replace('class="wr-chart"', 'class="wr-chart bottom"'), 2, 'flex-start']);
   // 4 · top score, inside a spinning seam
   if (hs) X.push([t => `${blobs(t[2], t[3])}<g class="spin"><circle cx="180" cy="300" r="150" fill="none" stroke="${t[1]}" stroke-width="3" stroke-dasharray="4 10" opacity=".7"/><circle cx="180" cy="300" r="128" fill="none" stroke="${t[1]}" stroke-width="3" stroke-dasharray="4 10" opacity=".7"/></g>`,
     `<div class="wr-k">${words('Your biggest knock')}</div><div class="wr-h xl" style="text-align:center">${lines([`${hs.r}${hs.out ? '' : '*'}`], .1)}</div><p class="wr-p" style="text-align:center;margin:auto;margin-top:40px">${words(`v ${hs.g.opp}. ${hs.b ?? '?'} balls, ${pl(hs.f4, 'four')}, ${pl(hs.s6, 'six', 'sixes')}. ${dateStr(hs.g.date)}.`, .4, .05)}</p>`, 3]);
@@ -862,14 +870,18 @@ function wrapSlides(y) {
   if (top5.length >= 3) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Your top knocks')}</div><div class="wr-h">${lines(['Top 5'], .05)}</div><div class="wr-list" style="gap:16px">${top5.map((i, k) => `<div class="wr-li rv" style="--d:${(.2 + k * .14).toFixed(2)}s"><span class="n">${k + 1}</span><span class="t">v ${esc(i.g.opp)}<small>${dateStr(i.g.date)} · ${i.b ?? '?'} balls</small></span><span class="v">${i.r}${i.out ? '' : '*'}</span></div>`).join('')}</div>`, 4, 'flex-start']);
   // 6 · boundaries: a dot for every four and six
-  X.push([t => { const dots = [...Array(b.s6).fill(1), ...Array(b.f4).fill(0)], cols = 10, sz = 28; return dots.map((s6, i) => `<circle class="pop" style="--d:${(.3 + i * .012).toFixed(3)}s" cx="${54 + (i % cols) * sz}" cy="${300 + Math.floor(i / cols) * sz}" r="${s6 ? 11 : 8}" fill="${s6 ? t[3] : t[2]}"/>`).join(''); },
-    `<div class="wr-k">${words('Boundaries')}</div><div class="wr-h l">${lines([`<span data-v="${b.f4}">0</span> fours`, `<span data-v="${b.s6}">0</span> sixes`], .1)}</div><p class="wr-p">${words(`That’s ${b.f4 * 4 + b.s6 * 6} runs without running a step.`, .5)}</p>`, 5, 'flex-start']);
+  X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('Boundaries')}</div><div class="wr-h l">${lines([`<span data-v="${b.f4}">0</span> fours`, `<span data-v="${b.s6}">0</span> sixes`], .1)}</div><p class="wr-p">${words(`That’s ${b.f4 * 4 + b.s6 * 6} runs without running a step.`, .5)}</p>` +
+    (() => { const dots = [...Array(b.s6).fill(1), ...Array(b.f4).fill(0)], cols = 10, sz = 30; return chart(300, Math.ceil(dots.length / cols) * sz, dots.map((s6, i) => `<circle class="pop" style="--d:${(.6 + i * .012).toFixed(3)}s" cx="${15 + (i % cols) * sz}" cy="${15 + Math.floor(i / cols) * sz}" r="${s6 ? 12 : 8}" fill="${s6 ? THEMES[5][3] : THEMES[5][2]}"/>`).join('')); })() +
+    `<div class="rv" style="--d:1s;font:700 13px Inter;margin-top:10px;display:flex;gap:16px"><span>● <span style="color:${THEMES[5][3]}">six</span></span><span>● <span style="color:${THEMES[5][2]}">four</span></span></div>`, 5, 'flex-start']);
   // 7 · hottest month: twelve columns
-  if (month[bmI]) X.push([t => { const mx = Math.max(...month), cw = W_ / 12; return month.map((r, i) => `<rect class="grow" style="--d:${(.2 + i * .05).toFixed(2)}s" x="${i * cw + 3}" y="${H_ - 40 - r / mx * 260}" width="${cw - 6}" height="${Math.max(3, r / mx * 260)}" rx="4" fill="${i === bmI ? t[3] : t[2]}" opacity="${i === bmI ? 1 : .5}"/><text x="${i * cw + cw / 2}" y="${H_ - 18}" text-anchor="middle" font-size="11" font-weight="700" fill="${t[1]}" opacity=".8">${MONTHS[i][0]}</text>`).join(''); },
-    `<div class="wr-k">${words('Your hottest month')}</div><div class="wr-h l">${lines([MONTHS[bmI]], .1)}</div><p class="wr-p">${words(`${month[bmI]} runs. You were seeing it like a beach ball.`, .4)}</p>`, 6, 'flex-start']);
-  // 8 · wickets: stumps
-  if (S.length) X.push([t => `${blobs(t[2], t[3])}<g transform="translate(110 360)">${[0, 55, 110].map((x, i) => `<rect class="grow" style="--d:${.2 + i * .1}s" x="${x}" y="0" width="22" height="210" rx="6" fill="${t[1]}"/>`).join('')}<rect class="pop" style="--d:.7s" x="-6" y="-16" width="70" height="12" rx="6" fill="${t[3]}" transform="rotate(-25 30 -10)"/><rect class="pop" style="--d:.8s" x="70" y="-30" width="70" height="12" rx="6" fill="${t[3]}" transform="rotate(30 105 -24)"/></g>`,
-    `<div class="wr-k">${words('With the ball')}</div><div class="wr-h xl">${lines([`<span data-v="${w}">0</span>`], .1)}</div><div class="wr-h">${lines(['wickets'], .3)}</div><p class="wr-p">${words(bb && bb.w ? `Best figures ${bb.w}/${bb.r} v ${bb.g.opp}.` : `${S.length} spells.`, .5)}</p>`, 7, 'flex-start']);
+  if (month[bmI]) X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('Your hottest month')}</div><div class="wr-h l">${lines([MONTHS[bmI]], .1)}</div><p class="wr-p">${words(`${month[bmI]} runs. You were seeing it like a beach ball.`, .4)}</p>` +
+    (() => { const mx = Math.max(...month), cw = 25; return chart(300, 210, month.map((r, i) => `<rect class="grow" style="--d:${(.5 + i * .05).toFixed(2)}s" x="${i * cw + 3}" y="${185 - r / mx * 180}" width="${cw - 6}" height="${Math.max(3, r / mx * 180)}" rx="4" fill="${i === bmI ? THEMES[6][3] : THEMES[6][2]}" opacity="${i === bmI ? 1 : .55}"/><text x="${i * cw + cw / 2}" y="205" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor" opacity=".85">${MONTHS[i][0]}</text>`).join('')).replace('class="wr-chart"', 'class="wr-chart bottom"'); })(), 6, 'flex-start']);
+  // 8 · wickets: stumps and flying bails
+  if (S.length) X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('With the ball')}</div><div class="wr-h xl">${lines([`<span data-v="${w}">0</span>`], .1)}</div><div class="wr-h">${lines(['wickets'], .3)}</div><p class="wr-p">${words(bb && bb.w ? `Best figures ${bb.w}/${bb.r} v ${bb.g.opp}.` : `${S.length} spells.`, .5)}</p>` +
+    chart(300, 200, `<g transform="translate(85 40)">${[0, 55, 110].map((x, i) => `<rect class="grow" style="--d:${.5 + i * .1}s" x="${x}" y="0" width="22" height="160" rx="6" fill="currentColor"/>`).join('')}<rect class="pop" style="--d:.9s" x="-10" y="-22" width="70" height="12" rx="6" fill="${THEMES[7][2]}" transform="rotate(-25 25 -16)"/><rect class="pop" style="--d:1s" x="72" y="-36" width="70" height="12" rx="6" fill="${THEMES[7][2]}" transform="rotate(30 107 -30)"/></g>`).replace('class="wr-chart"', 'class="wr-chart bottom"'), 7, 'flex-start']);
   // 9 · gloves and field: a donut
   const ct = G.reduce((a, g) => a + g.fld.cwk, 0), st = G.reduce((a, g) => a + g.fld.st, 0), cf = G.reduce((a, g) => a + g.fld.cf, 0), ro = G.reduce((a, g) => a + g.fld.rou + g.fld.roa, 0), tot = ct + st + cf + ro;
   const ring = (parts, total, label, t) => { const R = 80, C = 2 * Math.PI * R; let off = 0;
@@ -877,8 +889,9 @@ function wrapSlides(y) {
   if (tot) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('In the field')}</div><div class="wr-h">${lines(['Dismissals'], .1)}</div>${ring([[ct, THEMES[8][3]], [st, THEMES[8][2]], [cf, '#ffffff'], [ro, '#5ab0ff']], tot, `<span data-v="${tot}">0</span>`)}<div class="wr-list" style="margin-top:18px">${[[ct, 'caught behind', THEMES[8][3]], [st, 'stumped', THEMES[8][2]], [cf, 'caught in the field', '#ffffff'], [ro, 'run outs', '#5ab0ff']].filter(x => x[0]).map((x, k) => `<div class="rv" style="--d:${.5 + k * .1}s;font:700 16px Inter;display:flex;gap:10px;align-items:center"><i style="width:14px;height:14px;border-radius:50%;background:${x[2]}"></i><b style="font:800 italic 26px var(--num)">${x[0]}</b> ${x[1]}</div>`).join('')}</div>`, 8, 'flex-start']);
   // 10 · partner in crime: two circles meeting
-  if (mates) X.push([t => `<circle class="pop" style="--d:.15s" cx="130" cy="300" r="105" fill="${t[2]}" opacity=".85"/><circle class="pop" style="--d:.3s" cx="230" cy="300" r="105" fill="${t[3]}" opacity=".85"/>`,
-    `<div class="wr-k">${words('Your partner in crime')}</div><div class="wr-h l" style="margin-top:auto">${lines(mates.name.split(' '), .4)}</div><p class="wr-p">${words(`${pl(mates.n, 'dismissal')} together. The dream team.`, .7)}</p>`, 9, 'space-between']);
+  if (mates) X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('Your partner in crime')}</div>` + chart(300, 190, `<circle class="pop" style="--d:.15s" cx="110" cy="95" r="90" fill="${THEMES[9][2]}" opacity=".9"/><circle class="pop" style="--d:.3s" cx="190" cy="95" r="90" fill="${THEMES[9][3]}" opacity=".9"/><text x="70" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">${esc(J.short[0])}</text><text x="230" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="#1e3264">${esc(mates.name[0])}</text>`) +
+    `<div class="wr-h l" style="margin-top:26px">${lines(mates.name.split(' '), .4)}</div><p class="wr-p">${words(`${pl(mates.n, 'dismissal')} together. The dream team.`, .7)}</p>`, 9, 'flex-start']);
   // 11 · squad goals: games with the other players on this page
   if (pals.length) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Squad goals')}</div><div class="wr-list">${pals.map((x, k) => `<div class="rv" style="--d:${(.2 + k * .14).toFixed(2)}s"><div style="font:800 italic 44px/1 var(--num)">${x.n} games</div><div style="font:600 15px Inter;margin:4px 0 6px">with ${esc(x.p.name)}</div><div style="height:10px;border-radius:6px;background:rgba(255,255,255,.25);overflow:hidden"><div class="grow" style="height:100%;width:${Math.round(x.n / G.length * 100)}%;background:currentColor;transform-origin:left;--d:${(.4 + k * .14).toFixed(2)}s"></div></div><div style="font:700 12px Inter;margin-top:4px;opacity:.85">${Math.round(x.n / G.length * 100)}% of your games</div></div>`).join('')}</div>`, 10, 'flex-start']);
@@ -939,8 +952,21 @@ function wrapGo(i) {
   slides.forEach((s, k) => { s.classList.toggle('on', k === i); if (k === i) s.querySelectorAll('.rv,.pop,.grow,.dash').forEach(e => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }); });
   $('#wrBlur').style.background = `radial-gradient(circle at 30% 30%, ${slides[i].style.getPropertyValue('--bg')}, transparent 60%), radial-gradient(circle at 70% 70%, ${slides[i].style.getPropertyValue('--bg')}, transparent 60%)`;
   document.querySelectorAll('.wr-bars b').forEach((b, k) => { b.style.transition = 'none'; b.style.width = k < i ? '100%' : '0'; });
+  fitSlide(slides[i]);
   countUp(slides[i]);
   wrapLeft = SLIDE_MS; resumeWrap();
+}
+// big words never run off the card: shrink each heading until its widest line fits (numbers are measured at their final value)
+function fitSlide(sl) {
+  sl.querySelectorAll('[data-v]').forEach(e => { e.dataset.w = e.textContent; e.textContent = fmt(+e.dataset.v); });
+  sl.querySelectorAll('.wr-h, .holo .wr-h').forEach(h => {
+    h.style.fontSize = ''; let fs = parseFloat(getComputedStyle(h).fontSize), n = 0;
+    const pe = h.parentElement, ps = getComputedStyle(pe), box = pe.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+    // the words themselves (each line's inline span), plus a little for the italic lean; plain headings use their own width
+    const rvs = [...h.querySelectorAll('.rv')], widest = () => rvs.length ? Math.max(...rvs.map(m => m.getBoundingClientRect().width / (m.getBoundingClientRect().width ? 1 : 1))) * 1.06 : h.scrollWidth;
+    while (widest() > box && n++ < 40 && fs > 20) { fs *= .94; h.style.fontSize = fs.toFixed(1) + 'px'; }
+  });
+  sl.querySelectorAll('[data-v]').forEach(e => { e.textContent = e.dataset.w; });
 }
 function pauseWrap() { clearTimeout(wrapTimer); wrapLeft -= performance.now() - wrapT0; const b = document.querySelectorAll('.wr-bars b')[wrapI]; if (b) { const w = getComputedStyle(b).width; b.style.transition = 'none'; b.style.width = w; } }
 function resumeWrap() {
