@@ -1,3 +1,323 @@
-<!doctype html><meta charset="utf-8"><title>Cricket Overlay</title>
-<meta http-equiv="refresh" content="0; url=overlay.html?demo">
-<a href="overlay.html?demo">Open the overlay demo</a>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1130">
+<title>Live Cricket · a proper scoreboard for your kid's cricket stream</title>
+<meta name="description" content="Score ball by ball on your phone, or follow the PlayHQ live score, and put a TV-style scoreboard on your YouTube stream. Free, no app to install.">
+<meta property="og:title" content="Live Cricket">
+<meta property="og:description" content="A TV-style scoreboard for youth and club cricket streams. Score on your phone or follow PlayHQ.">
+<link rel="icon" href="icon-192.png?v=3">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Same palette and type as the scorer and the overlay, so the front page reads as part of the same thing. */
+  :root { --navy:#141a4a; --navy2:#232a6b; --deep:#0d1130; --ink:#10142e; --muted:#5a6286; --line:#dde2ee; --bg:#eef1f7;
+    --blue:#1e6fe5; --amber:#f59e0b; --red:#e53935; --green:#16a34a;
+    --num:'Barlow Condensed','Arial Narrow',sans-serif; --w:1120px; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:72px; }
+  body { margin:0; color:var(--ink); background:#fff; font:17px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--blue); }
+  .wrap { max-width:var(--w); margin:0 auto; padding:0 22px; }
+  h1, h2, h3, .num { font-family:var(--num); letter-spacing:.5px; }
+  h2 { font-size:clamp(34px,5vw,48px); line-height:1.02; margin:0 0 14px; text-transform:uppercase; }
+  .eyebrow { font:700 14px var(--num); letter-spacing:3px; text-transform:uppercase; color:var(--blue); margin:0 0 10px; }
+  .lede { font-size:19px; color:var(--muted); max-width:640px; margin:0 0 34px; }
+  section { padding:88px 0; }
+
+  /* ── nav ── */
+  nav { position:sticky; top:0; z-index:50; background:rgba(13,17,48,.86); backdrop-filter:saturate(1.4) blur(14px); -webkit-backdrop-filter:saturate(1.4) blur(14px);
+    border-bottom:1px solid rgba(255,255,255,.07); }
+  nav .wrap { display:flex; align-items:center; gap:24px; height:64px; }
+  .brand { display:flex; align-items:center; gap:10px; color:#fff; text-decoration:none; font:800 24px var(--num); letter-spacing:1px; text-transform:uppercase; margin-right:auto; }
+  .brand img { width:34px; height:34px; border-radius:9px; }
+  nav .links a { color:rgba(255,255,255,.75); text-decoration:none; font-size:15px; font-weight:600; margin-left:22px; }
+  nav .links a:hover { color:#fff; }
+  .btn { display:inline-flex; align-items:center; gap:8px; border-radius:12px; padding:14px 22px; font-weight:700; font-size:16px; text-decoration:none; white-space:nowrap;
+    transition:transform .15s, box-shadow .15s, background .15s; }
+  .btn:hover { transform:translateY(-1px); }
+  .btn.primary { background:var(--blue); color:#fff; box-shadow:0 8px 24px rgba(30,111,229,.4); }
+  .btn.primary:hover { box-shadow:0 12px 30px rgba(30,111,229,.5); }
+  .btn.ghost { color:#fff; background:rgba(255,255,255,.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); }
+  .btn.small { padding:9px 16px; font-size:14px; border-radius:10px; }
+  .brand { white-space:nowrap; }
+  @media (max-width:760px) { nav .links { display:none; } }
+  @media (max-width:420px) { .brand { font-size:21px; gap:8px; } .brand img { width:30px; height:30px; } nav .wrap { gap:12px; } }
+
+  /* ── hero ── */
+  .hero { position:relative; overflow:hidden; color:#fff; padding:80px 0 100px;
+    background:radial-gradient(1200px 600px at 75% -10%, #2b3590 0%, transparent 60%), radial-gradient(900px 500px at -10% 110%, #1c2470 0%, transparent 55%), var(--deep); }
+  .hero::after { content:''; position:absolute; inset:auto 0 0 0; height:120px; background:linear-gradient(transparent, rgba(0,0,0,.18)); pointer-events:none; }
+  .hero .wrap { display:grid; grid-template-columns:1fr 1.25fr; gap:56px; align-items:center; position:relative; z-index:1; }
+  .hero h1 { font-size:clamp(46px,6.4vw,80px); line-height:.94; margin:0 0 20px; text-transform:uppercase; font-weight:800; }
+  .hero h1 em { font-style:normal; color:var(--amber); }
+  .hero p { font-size:19px; color:rgba(255,255,255,.78); margin:0 0 30px; max-width:470px; }
+  .hero .ctas { display:flex; gap:12px; flex-wrap:wrap; }
+  .hero .small-print { margin-top:22px; font-size:14px; color:rgba(255,255,255,.55); }
+  .hero .small-print b { color:rgba(255,255,255,.85); font-weight:600; }
+  /* The live demo: the real overlay, running, in a stream-shaped frame. Not a screenshot, so it never goes stale. */
+  .screen { position:relative; border-radius:18px; padding:10px; background:linear-gradient(160deg,#2a3170,#141a4a); box-shadow:0 40px 80px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12); }
+  .screen .frame { position:relative; aspect-ratio:16/9; border-radius:11px; overflow:hidden; background:#2f6b2c; }
+  .screen iframe { position:absolute; inset:0; width:100%; height:100%; border:0; pointer-events:none; }
+  .screen .tag { position:absolute; top:-14px; left:22px; z-index:2; display:flex; align-items:center; gap:8px; padding:6px 12px; border-radius:99px;
+    background:var(--red); font:700 14px var(--num); letter-spacing:2px; text-transform:uppercase; box-shadow:0 6px 16px rgba(229,57,53,.45); }
+  .screen .tag i { width:8px; height:8px; border-radius:50%; background:#fff; animation:pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity:.3; transform:scale(.7); } }
+  .screen .cap { text-align:center; font-size:13px; color:rgba(255,255,255,.5); margin:12px 0 2px; }
+  @media (max-width:900px) { .hero .wrap { grid-template-columns:1fr; gap:48px; } .hero { padding:56px 0 80px; } }
+
+  /* ── three pieces ── */
+  .pieces { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+  .piece { position:relative; padding:28px; border-radius:20px; background:var(--bg); }
+  .piece .ico { width:52px; height:52px; border-radius:14px; display:grid; place-items:center; margin-bottom:16px; background:var(--navy); color:#fff; }
+  .piece h3 { font-size:28px; margin:0 0 6px; text-transform:uppercase; }
+  .piece p { margin:0; color:var(--muted); font-size:16px; }
+  .piece .who { display:inline-block; margin-bottom:12px; font:700 13px var(--num); letter-spacing:2px; text-transform:uppercase; color:var(--blue); }
+  .piece:not(:last-child)::after { content:'→'; position:absolute; right:-17px; top:50%; transform:translateY(-50%); z-index:1; width:34px; height:34px; border-radius:50%;
+    display:grid; place-items:center; background:#fff; color:var(--blue); font-weight:800; box-shadow:0 4px 14px rgba(16,20,46,.12); }
+  @media (max-width:860px) { .pieces { grid-template-columns:1fr; } .piece:not(:last-child)::after { content:'↓'; right:50%; top:auto; bottom:-17px; transform:translateX(50%); } }
+
+  /* ── setup guide ── */
+  .guide { background:var(--bg); }
+  .choose { display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-bottom:22px; }
+  .path { background:#fff; border-radius:22px; padding:34px; box-shadow:0 1px 2px rgba(16,20,46,.05), 0 10px 30px rgba(16,20,46,.06); }
+  .badge { display:inline-block; font:700 13px var(--num); letter-spacing:2px; text-transform:uppercase; padding:5px 11px; border-radius:99px; background:#e7efff; color:var(--blue); margin-bottom:14px; }
+  .badge.pq { background:#fff2dc; color:#b45309; }
+  .path h3 { font-size:32px; margin:0 0 6px; text-transform:uppercase; }
+  .path > p { color:var(--muted); margin:0 0 22px; }
+  ol.steps { list-style:none; counter-reset:s; margin:0; padding:0; }
+  ol.steps li { counter-increment:s; position:relative; padding:0 0 18px 50px; }
+  ol.steps li:last-child { padding-bottom:0; }
+  ol.steps li::before { content:counter(s); position:absolute; left:0; top:-2px; width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    background:var(--navy); color:#fff; font:700 18px var(--num); }
+  ol.steps li:not(:last-child)::after { content:''; position:absolute; left:16.5px; top:36px; bottom:4px; width:1px; background:var(--line); }
+  ol.steps b { display:block; font-size:17px; margin-bottom:2px; }
+  ol.steps span { color:var(--muted); font-size:15.5px; }
+  kbd { font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace; padding:2px 7px; border-radius:6px; background:var(--bg); border:1px solid var(--line); color:var(--ink); white-space:nowrap; }
+  .path .go { margin-top:26px; }
+  .prism { display:grid; grid-template-columns:1.1fr 1fr; gap:40px; align-items:center; background:var(--deep); color:#fff; border-radius:22px; padding:40px; overflow:hidden; }
+  .prism h3 { font-size:32px; margin:0 0 6px; text-transform:uppercase; }
+  .prism > div > p { color:rgba(255,255,255,.7); margin:0 0 22px; }
+  .prism ol.steps li::before { background:var(--blue); }
+  .prism ol.steps li:not(:last-child)::after { background:rgba(255,255,255,.15); }
+  .prism ol.steps span { color:rgba(255,255,255,.68); }
+  .prism kbd { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.18); color:#fff; }
+  /* a phone, landscape, streaming: shows where the overlay link ends up */
+  .phone { position:relative; aspect-ratio:19.5/9; border-radius:30px; padding:9px; background:#05060f; box-shadow:0 30px 60px rgba(0,0,0,.5), inset 0 0 0 2px #2a2f55; }
+  .phone .glass { position:relative; height:100%; border-radius:22px; overflow:hidden; background:#2f6b2c; }
+  .phone iframe { position:absolute; inset:0; width:100%; height:100%; border:0; pointer-events:none; }
+  .phone .rec { position:absolute; top:10px; right:14px; z-index:2; font:700 12px var(--num); letter-spacing:1.5px; color:#fff; background:rgba(0,0,0,.45); padding:3px 8px; border-radius:6px; }
+  .phone .rec::before { content:'●'; color:var(--red); margin-right:5px; }
+  @media (max-width:900px) { .choose, .prism { grid-template-columns:1fr; } .path, .prism { padding:26px; } }
+
+  /* ── features ── */
+  .feats { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+  .feat { padding:26px; border-radius:18px; border:1px solid var(--line); background:#fff; }
+  .feat .dot { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; margin-bottom:14px; color:#fff; }
+  .feat h3 { font-size:24px; margin:0 0 4px; text-transform:uppercase; }
+  .feat p { margin:0; color:var(--muted); font-size:15.5px; }
+  @media (max-width:900px) { .feats { grid-template-columns:1fr 1fr; } }
+  @media (max-width:600px) { .feats { grid-template-columns:1fr; } }
+
+  /* ── every game is its own ── */
+  .own { background:linear-gradient(180deg,#fff,var(--bg)); }
+  .own .wrap { display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:center; }
+  .keys { display:grid; gap:14px; }
+  .key { display:flex; gap:16px; align-items:flex-start; padding:20px 22px; border-radius:16px; background:#fff; box-shadow:0 1px 2px rgba(16,20,46,.05), 0 8px 24px rgba(16,20,46,.06); }
+  .key .k { flex:0 0 auto; font:700 13px var(--num); letter-spacing:1.5px; text-transform:uppercase; padding:4px 10px; border-radius:8px; }
+  .key .k.pub { background:#e6f6ea; color:var(--green); } .key .k.priv { background:#fdeaea; color:#c62828; } .key .k.mine { background:#e7efff; color:var(--blue); }
+  .key b { display:block; } .key span { color:var(--muted); font-size:15.5px; }
+  @media (max-width:900px) { .own .wrap { grid-template-columns:1fr; gap:32px; } }
+
+  /* ── faq ── */
+  .faq { max-width:800px; }
+  details { border-bottom:1px solid var(--line); padding:4px 0; }
+  summary { cursor:pointer; list-style:none; display:flex; justify-content:space-between; gap:20px; padding:18px 0; font-weight:700; font-size:18px; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:'+'; font:700 26px/1 var(--num); color:var(--blue); transition:transform .2s; }
+  details[open] summary::after { transform:rotate(45deg); }
+  details p { margin:0 0 20px; color:var(--muted); }
+
+  /* ── closing band + footer ── */
+  .band { background:var(--deep); color:#fff; text-align:center; padding:84px 0; position:relative; overflow:hidden; }
+  .band::before { content:''; position:absolute; inset:0; background:radial-gradient(700px 300px at 50% 0%, rgba(30,111,229,.35), transparent 70%); }
+  .band .wrap { position:relative; }
+  .band h2 { margin-bottom:12px; } .band p { color:rgba(255,255,255,.7); font-size:19px; margin:0 0 30px; }
+  footer { background:#080b22; color:rgba(255,255,255,.5); font-size:14px; padding:34px 0; }
+  footer .wrap { display:flex; flex-wrap:wrap; gap:12px 28px; justify-content:space-between; }
+  footer a { color:rgba(255,255,255,.7); text-decoration:none; margin-left:18px; }
+  footer a:first-child { margin-left:0; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="icon-192.png?v=3" alt="">Live Cricket</a>
+    <div class="links"><a href="#how">How it works</a><a href="#setup">Set up</a><a href="#faq">Questions</a></div>
+    <a class="btn primary small" href="score.html">Open the scorer</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <h1>A proper scoreboard for your kid's <em>cricket stream</em></h1>
+      <p>Score ball by ball on your phone, or follow the club's PlayHQ scoring, and a TV-style score bar, batting cards and run charts appear on your YouTube stream on their own.</p>
+      <div class="ctas">
+        <a class="btn primary" href="#setup">Set up your stream</a>
+        <a class="btn ghost" href="overlay.html?demo=sample" target="_blank" rel="noopener">Try the demo ↗</a>
+      </div>
+      <div class="small-print"><b>Free.</b> Nothing to install. Works with PRISM on the phone you stream from.</div>
+    </div>
+    <div class="screen">
+      <span class="tag"><i></i>Live demo</span>
+      <div class="frame"><iframe src="overlay.html?demo=sample&embed" title="The overlay, playing a pretend match" loading="eager" tabindex="-1"></iframe></div>
+      <div class="cap">The real overlay, playing a pretend match</div>
+    </div>
+  </div>
+</header>
+
+<section id="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>Three links, one game</h2>
+    <p class="lede">Everything runs in a web browser. Your phone gets its own channel the first time you open the scorer, and the same links work every week.</p>
+    <div class="pieces">
+      <div class="piece">
+        <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></svg></div>
+        <span class="who">On the boundary</span>
+        <h3>The scorer</h3>
+        <p>Tap each ball on a phone or iPad, or let the PlayHQ relay do it for you while the club scorer scores as normal.</p>
+      </div>
+      <div class="piece">
+        <div class="ico" style="background:var(--red)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M10 9.5v5l4-2.5z" fill="currentColor"/></svg></div>
+        <span class="who">On the stream</span>
+        <h3>The overlay</h3>
+        <p>A see-through layer in PRISM. The score bar updates within a second, and cards pop up at overs, wickets and the innings break.</p>
+      </div>
+      <div class="piece">
+        <div class="ico" style="background:var(--amber)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+        <span class="who">For the family</span>
+        <h3>The match centre</h3>
+        <p>A live scorecard for grandparents who can't watch: ball by ball, the full card, and alerts for wickets and boundaries.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="guide" id="setup">
+  <div class="wrap">
+    <p class="eyebrow">Set up</p>
+    <h2>Pick how the score gets in</h2>
+    <p class="lede">Either way, the stream looks the same. If the club is already scoring on PlayHQ, the relay saves you tapping every ball.</p>
+
+    <div class="choose">
+      <div class="path">
+        <span class="badge">Option A</span>
+        <h3>Score it yourself</h3>
+        <p>Best when nobody is scoring live on PlayHQ, or you want full control.</p>
+        <ol class="steps">
+          <li><b>Open the scorer on your phone or iPad</b><span>Add it to your Home Screen so it opens full screen like an app.</span></li>
+          <li><b>Set up the match</b><span>Team names, colours, logos, players and overs. Teams are saved for next week.</span></li>
+          <li><b>Copy your overlay link</b><span>Tap <kbd>☰</kbd> then <kbd>Settings</kbd> and copy <kbd>Overlay link for PRISM</kbd>.</span></li>
+          <li><b>Score each ball</b><span>The stream follows along. Want a second scorer? Settings has a link to score from another phone.</span></li>
+        </ol>
+        <a class="btn primary go" href="score.html">Open the scorer</a>
+      </div>
+      <div class="path">
+        <span class="badge pq">Option B</span>
+        <h3>Follow PlayHQ</h3>
+        <p>Best when the club scorer is scoring the game live on PlayHQ. Needs a laptop or iPad at the ground.</p>
+        <ol class="steps">
+          <li><b>Get your relay link</b><span>In the scorer, tap <kbd>☰</kbd> then <kbd>Settings</kbd> and open the link under <kbd>Follow PlayHQ instead of scoring</kbd> on your laptop or iPad.</span></li>
+          <li><b>Add the relay bookmark, once</b><span>Drag the <kbd>📡 Cricket relay</kbd> button on that page to your bookmarks bar.</span></li>
+          <li><b>Open the game on playhq.com</b><span>The game page with the Scorecard and Ball-by-ball tabs, then tap the bookmark. A small relay window opens.</span></li>
+          <li><b>Leave it running</b><span>Keep the PlayHQ page open and the screen on. Don't score the same game in the scorer at the same time.</span></li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="prism">
+      <div>
+        <span class="badge" style="background:rgba(255,255,255,.12);color:#fff">Then, once</span>
+        <h3>Put it on your stream</h3>
+        <p>On the phone you stream from. Your overlay link never changes, so this is a one-off.</p>
+        <ol class="steps">
+          <li><b>Add a Web widget in PRISM</b><span>And paste your overlay link into it.</span></li>
+          <li><b>Make it fill the screen</b><span>It's see-through apart from the graphics, designed for a 16:9 landscape stream.</span></li>
+          <li><b>Go live</b><span>Share the match centre link with family so they can follow from anywhere.</span></li>
+        </ol>
+      </div>
+      <div class="phone"><span class="rec">LIVE</span><div class="glass"><iframe src="overlay.html?demo=sample&embed" title="The overlay on a streaming phone" loading="lazy" tabindex="-1"></iframe></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <p class="eyebrow">On the stream</p>
+    <h2>Looks like the telly</h2>
+    <p class="lede">The cards come up by themselves at the right moments, so you can keep your eyes on the cricket.</p>
+    <div class="feats">
+      <div class="feat"><div class="dot" style="background:var(--navy)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 12h18M3 6h18M3 18h12"/></svg></div><h3>Score bar</h3><p>Team logos and colours, batters, bowler, this over ball by ball, and what's needed in a chase.</p></div>
+      <div class="feat"><div class="dot" style="background:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></div><h3>Big moments</h3><p>Fours, sixes, wickets and fifties get their own animation on screen.</p></div>
+      <div class="feat"><div class="dot" style="background:var(--blue)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20 9 12l4 4 8-11"/></svg></div><h3>Score worm</h3><p>Both innings on one chart with every wicket marked, so you can see who's ahead.</p></div>
+      <div class="feat"><div class="dot" style="background:var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 20V10M12 20V4M18 20v-7"/></svg></div><h3>Runs by phase</h3><p>Runs and wickets in blocks of overs: how each side paced their innings.</p></div>
+      <div class="feat"><div class="dot" style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><h3>Cards</h3><p>Batting and bowling cards, partnerships and the fall of wickets, between overs and at the break.</p></div>
+      <div class="feat"><div class="dot" style="background:#7c3aed"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg></div><h3>Scorecard to keep</h3><p>Download the full scorecard as a PDF after the game, and every match is saved.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="own" id="safe">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Your game stays yours</p>
+      <h2>No mix-ups with other games</h2>
+      <p class="lede" style="margin-bottom:0">Every scorer gets its own channel, with a random code nobody could guess. Lots of parents can stream different games at the same time on the same weekend and none of them touch each other.</p>
+    </div>
+    <div class="keys">
+      <div class="key"><span class="k pub">Share</span><div><b>Overlay and match centre links</b><span>Watch-only. Anyone with them can see the score, but nobody can change it.</span></div></div>
+      <div class="key"><span class="k priv">Keep private</span><div><b>Score-from-another-phone and relay links</b><span>These carry your scorer key. Only devices with your key can post scores to your channel.</span></div></div>
+      <div class="key"><span class="k mine">Private</span><div><b>Your saved teams</b><span>Kept on your channel and only readable with your scorer key.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <p class="eyebrow">Questions</p>
+    <h2>Good to know</h2>
+    <div class="faq">
+      <details><summary>What do I need at the ground?</summary><p>The phone you stream from, running PRISM with your overlay link in a Web widget. Then either a second phone or iPad to score on, or a laptop or iPad running the PlayHQ relay.</p></details>
+      <details><summary>Does it work with apps other than PRISM?</summary><p>It's built and tested with PRISM. Any streaming app that can show a web page over the camera at 16:9 should work, but PRISM is the one we know works.</p></details>
+      <details><summary>Do I need PlayHQ?</summary><p>No. The relay is only for when the club scorer is already scoring live on PlayHQ. Otherwise, score it yourself in the scorer.</p></details>
+      <details><summary>Can two people score the same game?</summary><p>Yes. In the scorer's Settings, open <b>Score from another phone or iPad</b> on the second device. Keep that link private, because it can change the score.</p></details>
+      <details><summary>What if I change or lose my phone?</summary><p>Your channel and saved teams belong to your scorer key, which lives on the phone. Copy the <b>Score from another phone</b> link somewhere safe, like a note to yourself, and open it on the new phone to carry on with the same overlay link.</p></details>
+      <details><summary>How do family get wicket and boundary alerts?</summary><p>Send them your match centre link and they tap the bell. On an iPhone they need to add the page to their Home Screen first, which Apple requires for alerts.</p></details>
+      <details><summary>What about the kids' names?</summary><p>Players' names appear on the stream and the match centre, the same as on a scoreboard. Saved team lists can only be read with your scorer key. If you'd rather not show full names, put first names or initials in the team list.</p></details>
+    </div>
+  </div>
+</section>
+
+<div class="band">
+  <div class="wrap">
+    <h2>Ready for the weekend?</h2>
+    <p>Set up your teams tonight and your stream is ready to go.</p>
+    <a class="btn primary" href="score.html">Open the scorer</a>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Made by a cricket parent in Auckland. Not affiliated with PlayHQ or PRISM.</span>
+    <span><a href="score.html">Scorer</a><a href="overlay.html?demo=sample">Demo</a><a href="#faq">Questions</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

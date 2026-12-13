@@ -386,6 +386,9 @@ const { Match, fromState, normaliseSetup, statusList, other, oversStr, surname, 
 const params = new URLSearchParams(location.search);
 const LIVE = params.has('ch');
 const DEMO = !LIVE && params.has('demo');
+// ?demo&embed: the demo as a picture on the front page – no controls, pitch behind it, already into a
+// chase so the bar has something to say, and it starts again after the result instead of sitting still.
+const EMBED = DEMO && params.has('embed');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function hexRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -1058,6 +1061,7 @@ function savedSetup() {
   return null;
 }
 let demoSetup = null, demoShared = false;
+function embedStart() { simStart(); sim.fastForward(() => m.current === 1 && m.inn.legal >= 36); }
 function simStart() {
   m = new Match(demoSetup || CFG);
   m.apply({ t: 'open', striker: 0, nonStriker: 1, bowler: chooseBowler() });
@@ -1082,7 +1086,7 @@ const sim = {
         m.apply({ t: 'open', striker: 0, nonStriker: 1 }); m.apply({ t: 'bowler', name: chooseBowler() });
         lastScore = ''; renderBug(); continue;
       }
-      if (m.status === 'complete') continue;
+      if (m.status === 'complete') { if (EMBED) { await sleep(8000); embedStart(); } continue; }
       this.step();
     }
   },
@@ -1161,7 +1165,8 @@ setInterval(rotateStatus, CFG.statusRotateMs || 6000);
 if (LIVE) startLive();
 else (async () => {
   if (DEMO) { demoSetup = await sharedSetup(); demoShared = !!demoSetup; demoSetup = demoSetup || savedSetup(); }
-  simStart(); setChrome(true); if (DEMO) buildControls();
+  if (EMBED) { document.body.classList.add('field'); embedStart(); } else simStart();
+  setChrome(true); if (DEMO && !EMBED) buildControls();
   await document.fonts.ready; sim.loop();
 })();
 document.fonts.ready.then(() => stage.classList.add('ready'));
