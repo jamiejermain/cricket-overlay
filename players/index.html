@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797164107">
+<meta name="page-version" content="1797164167">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -508,7 +508,7 @@ const fmt = (n, d = 0) => n == null || !isFinite(n) ? '–' : Number(n).toFixed(
 const shortSeason = k => k.replace('Summer ', '').replace(' – ', '–');
 const dateStr = d => d ? new Date(d + 'T12:00').toLocaleDateString('en-NZ', { day:'numeric', month:'short', year:'numeric' }) : '';
 // the club behind the team name (worked out in the build from the team's prefix); school and tournament sides get their own labels
-const clubOf = P => { const n = {}; P.games.filter(g => !/WBHS|Westlake/i.test(g.team) && g.club && g.club !== 'Westlake Boys').forEach(g => n[g.club] = (n[g.club] || 0) + 1); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; };
+const clubOf = P => (P.games.filter(g => !/WBHS|Westlake/i.test(g.team) && g.club && g.club !== 'Westlake Boys' && g.date).sort((a, b) => b.date.localeCompare(a.date))[0] || {}).club;   // the club of his latest club game, so a move this season shows straight away
 const club = g => /WBHS|Westlake/i.test(g.team) ? 'Westlake Boys High' : (g.club && g.club !== 'Westlake Boys' ? g.club : 'Tournament sides');
 // the kind of side: club league cricket, school cricket, or a rep or tournament team
 const side = g => /WBHS|Westlake/i.test(g.team) ? 'School' : /Year|Y8|Y10|Allstars/i.test(g.team) ? 'Rep & tournaments' : 'Club';
