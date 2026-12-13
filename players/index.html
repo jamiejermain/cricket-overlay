@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797160924">
+<meta name="page-version" content="1797161069">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -1103,8 +1103,8 @@ function teamSlides(tk, y) {
     field && field.n >= 3 && ['Best day in the field', `${field.n}`, field.r.p.name, `v ${opp(field.r.g)} · ${[field.r.g.fld.cf + field.r.g.fld.cwk ? pl(field.r.g.fld.cf + field.r.g.fld.cwk, 'catch') : '', field.r.g.fld.st ? pl(field.r.g.fld.st, 'stumping') : '', field.r.g.fld.rou + field.r.g.fld.roa ? pl(field.r.g.fld.rou + field.r.g.fld.roa, 'run out') : ''].filter(Boolean).join(', ')}`],
   ].filter(Boolean).slice(0, 5);
   if (MOM.length) X.push([t => `<circle class="drift" cx="330" cy="60" r="110" fill="${t[2]}" opacity=".25"/><circle class="drift" style="animation-delay:-3s" cx="20" cy="610" r="130" fill="${t[3]}" opacity=".25"/>`,
-    `<div class="wr-k">${words('Moments of the season')}</div><div class="wr-list" style="gap:10px;margin-top:14px">${MOM.map(([lab, big, who, det], k) => `<div class="rv" style="--d:${(.3 + k * .13).toFixed(2)}s;display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px 14px">` +
-      `<b style="min-width:${big.length > 5 ? 108 : 86}px;font:800 italic ${big.length > 5 ? 28 : 40}px/1 var(--num);color:#D7F953;letter-spacing:-1px">${esc(big)}</b>` +
+    `<div class="wr-k">${words('Moments of the season')}</div><div class="wr-list" style="gap:10px;margin-top:14px">${MOM.map(([lab, big, who, det], k) => `<div class="rv" style="--d:${(.3 + k * .13).toFixed(2)}s;display:grid;grid-template-columns:96px 1fr;align-items:center;gap:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px 14px">` +
+      `<b style="font:800 italic ${big.length > 5 ? 24 : big.length > 3 ? 32 : 40}px/1 var(--num);color:#D7F953;letter-spacing:-1px;white-space:nowrap">${esc(big)}</b>` +
       `<div style="min-width:0"><div style="font:800 10px Inter;letter-spacing:1.5px;text-transform:uppercase;color:#9cf0e1">${esc(lab)}</div><div style="font:800 italic 19px/1.15 var(--num);margin-top:2px">${esc(who)}</div><div style="font:600 12px Inter;opacity:.8;margin-top:2px">${esc(det)}</div></div></div>`).join('')}</div>`, 8, 'flex-start']);
   // partnership of the year: two badges joined by the stand, then the best pairs as bars with paired badges
   if (bigSt) { const [a1, a2] = bigSt.pair.split(' & '), pmx = pairs[0] ? pairs[0][1] : 1;
