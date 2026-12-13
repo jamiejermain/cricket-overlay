@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797164238">
+<meta name="page-version" content="1797164290">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -107,6 +107,7 @@ addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
   .wraprow { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 26px; }
   .wtile { position:relative; overflow:hidden; aspect-ratio:1/1; border:0; border-radius:24px; padding:14px; color:#fff; text-align:left; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 14px 34px rgba(0,0,0,.3); }
   .wtile:only-child { grid-column:1/-1; aspect-ratio:2.2/1; }
+  @media (min-width:560px) { .wtile { aspect-ratio:1.7/1; } .wtile:only-child { aspect-ratio:3.4/1; } }   /* square cards suit a phone; on an iPad or laptop they'd swallow the screen */
   .wtile.me { background:linear-gradient(150deg,#ff3d7f,#7b2ff7 75%); }
   .wtile.team { background:linear-gradient(150deg,#2d46b9 10%,#1ed760 110%); }
   .wtile::before, .wtile::after { content:''; position:absolute; border-radius:50%; pointer-events:none; }
