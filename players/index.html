@@ -106,15 +106,17 @@
   .wrapped { position:fixed; inset:0; z-index:80; display:none; background:#07070c; color:#fff; overflow:hidden; }
   .wrapped.on { display:flex; align-items:center; justify-content:center; }
   .wr-blur { position:absolute; inset:-10%; filter:blur(60px) saturate(1.4); opacity:.55; transition:background 1s; }
-  .wr-phone { position:relative; width:min(100vw, calc(100vh * 9 / 16), 480px); height:min(100vh, 860px); aspect-ratio:9/16; border-radius:28px; overflow:hidden; box-shadow:0 30px 90px rgba(0,0,0,.6); background:#111; touch-action:pan-y; user-select:none; -webkit-user-select:none; }
+  /* size to the visible screen (dvh), not the full height behind a browser's toolbars, so the bottom never hides */
+  .wr-phone { position:relative; width:min(100vw, calc(100dvh * 9 / 16), 480px); height:min(100dvh, 860px); aspect-ratio:9/16; border-radius:28px; overflow:hidden; box-shadow:0 30px 90px rgba(0,0,0,.6); background:#111; touch-action:pan-y; user-select:none; -webkit-user-select:none; }
   @media (max-width:560px) { .wr-phone { width:100vw; height:100dvh; border-radius:0; } }
+  .wrapped { height:100dvh; }
   .wr-slide { position:absolute; inset:0; opacity:0; visibility:hidden; transition:opacity .45s, visibility 0s .45s; color:var(--ink); background:var(--bg); }
   .wr-slide.on { opacity:1; visibility:visible; transition:opacity .45s; }
   .wr-art { position:absolute; inset:0; width:100%; height:100%; }
   .wr-grain { position:absolute; inset:-50%; pointer-events:none; opacity:.22; mix-blend-mode:overlay; animation:grain 1s steps(6) infinite;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='.9'/%3E%3C/svg%3E"); }
   @keyframes grain { 0%{transform:translate(0,0)} 20%{transform:translate(-3%,2%)} 40%{transform:translate(2%,-3%)} 60%{transform:translate(-2%,-1%)} 80%{transform:translate(3%,3%)} }
-  .wr-cnt { position:absolute; left:7%; right:7%; top:13%; bottom:14%; display:flex; flex-direction:column; justify-content:var(--j, center); z-index:2; }
+  .wr-cnt { position:absolute; left:7%; right:7%; top:13%; bottom:calc(80px + env(safe-area-inset-bottom, 0px)); display:flex; flex-direction:column; justify-content:var(--j, center); z-index:2; }
   .wr-k { font:800 13px var(--num); letter-spacing:4px; text-transform:uppercase; opacity:.9; }
   .wr-h { font:800 italic 58px/.9 var(--num); text-transform:uppercase; letter-spacing:-.5px; margin:10px 0; }
   .wr-h.xl { font-size:clamp(110px, 34vw, 190px); line-height:.82; letter-spacing:-4px; }
@@ -168,9 +170,9 @@
   .wr-top .who { font:800 13px var(--num); letter-spacing:2px; text-transform:uppercase; display:flex; gap:8px; align-items:center; }
   .wr-top .who i { width:26px; height:26px; border-radius:50%; background:#fff; color:#000; display:grid; place-items:center; font-style:normal; font-size:12px; }
   .wr-top select, .wr-top button { background:rgba(0,0,0,.28); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:99px; padding:6px 12px; font:700 13px Inter; min-height:36px; cursor:pointer; backdrop-filter:blur(6px); }
-  .wr-tap { position:absolute; inset:70px 0 80px; display:grid; grid-template-columns:1fr 2fr; z-index:4; }
+  .wr-tap { position:absolute; inset:70px 0 76px; display:grid; grid-template-columns:1fr 2fr; z-index:4; }
   .wr-tap button { background:none; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  .wr-foot { position:absolute; bottom:16px; left:0; right:0; display:flex; justify-content:center; z-index:6; }
+  .wr-foot { position:absolute; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); left:0; right:0; display:flex; justify-content:center; z-index:6; }
   .wr-foot button { background:#fff; color:#000; border:0; border-radius:99px; padding:12px 22px; font:800 14px Inter; min-height:44px; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.3); }
   .wr-paused .wr-bars b { animation-play-state:paused !important; }
   @media (prefers-reduced-motion:reduce) { .fade, .wr-grain, .spin, .drift, .holo, .holo::after { transition:none; animation:none; } .rv, .pop, .grow, .dash { opacity:1 !important; transform:none !important; stroke-dashoffset:0 !important; animation:none !important; } }
@@ -390,7 +392,8 @@
   <section id="leaders" class="fade">
     <div class="sh"><div><h2>The <em>leaderboard</em></h2><p id="ldSub"></p></div><div class="chips" id="ldMode"></div></div>
     <div class="grid g3" id="ld"></div>
-    <div class="card" style="margin-top:16px"><h3>Together</h3><div class="sub" id="tgSub"></div><div class="kv" id="tg"></div></div>
+    <div class="card scroll" style="margin-top:16px"><h3>Played together</h3><div class="sub">Games on the same side for every pair. The percentage is how much of that row player’s cricket was with them. Tap a square to see those games.</div><div id="tgGrid"></div></div>
+    <div class="card" style="margin-top:16px"><h3 id="tgTitle">With your mates</h3><div class="sub" id="tgSub"></div><div class="grid g3" id="tg"></div></div>
   </section>
 
   <section id="seasons" class="fade career-only">
@@ -803,19 +806,26 @@ function leaders() {
   $('#ld').innerHTML = cats.map(([t, f, d, show]) => {
     const rows = P.map(x => ({ x, v: f(x) })).filter(r => r.v != null && isFinite(r.v)).sort((a, b) => b.v - a.v);
     const max = Math.max(...rows.map(r => Math.abs(r.v)), 1), lowGood = t.includes('lowest') || t.includes('Best bowling');
-    return `<div class="card ldc"><h3>${esc(t)}</h3>${rows.map((r, i) => `<div class="row ${i === 0 && rows.length > 1 && r.v !== rows[1].v ? 'first' : ''}"><span class="nm">${esc(r.x.p.short)}</span><span class="v">${show ? esc(show(r.x)) : fmt(r.v, d || 0)}</span><div class="bar"><i style="width:${lowGood ? (rows.length > 1 ? 100 - i * 30 : 100) : Math.max(4, r.v / max * 100)}%"></i></div></div>`).join('')}</div>`;
+    return `<div class="card ldc"><h3>${esc(t)}</h3>${rows.map((r, i) => `<div class="row ${i === 0 && rows.length > 1 && r.v !== rows[1].v ? 'first' : ''}"><span class="nm">${esc(r.x.p.short)}</span><span class="v">${show ? esc(show(r.x)) : fmt(r.v, d || 0)}</span><div class="bar"><i style="width:${lowGood ? Math.max(12, 100 - i * (80 / Math.max(1, rows.length - 1))) : Math.max(4, r.v / max * 100)}%"></i></div></div>`).join('')}</div>`;
   }).join('');
-  // the two of them together: shared games, combined dismissals, and head-to-heads
-  const [A, B] = P.map(x => x.p), shared = A.games.filter(g => B.games.some(h => h.id === g.id && h.team === g.team));
-  const opp = A.games.filter(g => B.games.some(h => h.id === g.id && h.team !== g.team));
-  const combo = (X, Y) => X.games.flatMap(g => g.dis).filter(d => d.mate === Y.name);
-  const out = (X, Y) => Y.games.flatMap(g => g.bat).filter(b => b.out && (b.bowler === X.name || b.fielder === X.name)).length;
-  const ab = combo(A, B), ba = combo(B, A);
-  $('#tgSub').textContent = `${A.short} and ${B.short} on the same side and against each other.`;
-  $('#tg').innerHTML = [['Games together', shared.length], ['Wins together', shared.filter(g => g.outcome === 'W').length], [`${A.short} + ${B.short} dismissals`, ab.length + ba.length],
-    [`Stumped: ${A.short} off ${B.short}`, ab.filter(d => d.code === 'fst').length], [`Caught: ${A.short} off ${B.short}`, ab.filter(d => d.code === 'fc').length], [`Caught: ${B.short} off ${A.short}`, ba.filter(d => d.code === 'fc').length],
-    ['Run outs together', ab.filter(d => d.code === 'fro').length], ['Games against', opp.length], [`${A.short} got ${B.short} out`, out(A, B)], [`${B.short} got ${A.short} out`, out(B, A)]]
-    .map(([l, v]) => `<div><div class="num">${v}</div><span>${esc(l)}</span></div>`).join('');
+  // every pair: games on the same side, as a grid
+  const same = (X, Y) => X.games.filter(g => Y.games.some(h => h.id === g.id && h.team === g.team));
+  const ps = P.map(x => x.p), mx = Math.max(1, ...ps.flatMap(X => ps.filter(Y => Y !== X).map(Y => same(X, Y).length)));
+  $('#tgGrid').innerHTML = `<div class="heat" style="grid-template-columns:minmax(90px,1fr) repeat(${ps.length}, minmax(68px,1fr))"><div></div>${ps.map(Y => `<div class="h" style="text-align:center">${esc(Y.short)}</div>`).join('')}` +
+    ps.map(X => `<div class="r">${esc(X.short)}<div style="font-size:11px;color:var(--muted);font-weight:500">${X.games.length} games</div></div>` + ps.map(Y => {
+      if (X === Y) return `<div class="c empty"><b>${X.games.length}</b><span>own games</span></div>`;
+      const n = same(X, Y).length, t = n / mx, pc = X.games.length ? Math.round(n / X.games.length * 100) : 0;
+      return n ? `<div class="c" data-a="${X.key}" data-b="${Y.key}" style="background:rgba(${Math.round(45 + t * 170)},${Math.round(111 + t * 138)},${Math.round(209 - t * 126)},${.2 + t * .75});color:${t > .55 ? '#040C1B' : '#fff'}"><b>${n}</b><span>${pc}% of ${esc(X.short)}’s</span></div>` : '<div class="c empty">·</div>';
+    }).join('')).join('') + '</div>';
+  $('#tgGrid').querySelectorAll('.c[data-a]').forEach(el => el.onclick = () => { const Y = PL[el.dataset.b]; go(el.dataset.a); setTimeout(() => { F.team = ''; renderKeep(); const ids = new Set(same(PL[el.dataset.a], Y).map(g => g.id)); document.querySelectorAll('#gtab tr.row').forEach(tr => tr.style.outline = ids.has(tr.dataset.g) ? '2px solid var(--lime)' : ''); $('#games').scrollIntoView({ behavior: 'smooth' }); }, 300); });
+  // this player with each mate: games, wins, shared dismissals, and when they met as opponents
+  const A = J, combo = (X, Y) => X.games.flatMap(g => g.dis).filter(d => d.mate === Y.name);
+  const outBy = (X, Y) => Y.games.flatMap(g => g.bat).filter(b => b.out && (b.bowler === X.name || b.fielder === X.name)).length;
+  $('#tgTitle').textContent = `${A.short} with his mates`;
+  $('#tgSub').textContent = 'Same side unless it says otherwise. Dismissals count both ways: one bowling, the other catching, stumping or running out.';
+  $('#tg').innerHTML = ps.filter(Y => Y !== A).map(Y => { const sh = same(A, Y), ab = combo(A, Y), ba = combo(Y, A), vs = A.games.filter(g => Y.games.some(h => h.id === g.id && h.team !== g.team));
+    const st = [...ab, ...ba].filter(d => d.code === 'fst' || d.code === 'stb').length;
+    return `<div class="card" style="background:rgba(255,255,255,.03)"><h3>${esc(Y.short)}</h3><div class="kv" style="margin-top:10px">${[['Games together', sh.length], ['Wins together', sh.filter(g => g.outcome === 'W').length], ['Dismissals together', ab.length + ba.length], ['Stumpings together', st], ...(vs.length ? [['Games against', vs.length], [`${A.short} got ${Y.short} out`, outBy(A, Y)], [`${Y.short} got ${A.short} out`, outBy(Y, A)]] : [])].map(([l, v]) => `<div><div class="num">${v}</div><span>${esc(l)}</span></div>`).join('')}</div></div>`; }).join('');
 }
 
 /* ---------- Wrapped: a year in a story ---------- */
@@ -873,7 +883,7 @@ function wrapSlides(y) {
   X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Boundaries')}</div><div class="wr-h l">${lines([`<span data-v="${b.f4}">0</span> fours`, `<span data-v="${b.s6}">0</span> sixes`], .1)}</div><p class="wr-p">${words(`That’s ${b.f4 * 4 + b.s6 * 6} runs without running a step.`, .5)}</p>` +
     (() => { const dots = [...Array(b.s6).fill(1), ...Array(b.f4).fill(0)], cols = 10, sz = 30; return chart(300, Math.ceil(dots.length / cols) * sz, dots.map((s6, i) => `<circle class="pop" style="--d:${(.6 + i * .012).toFixed(3)}s" cx="${15 + (i % cols) * sz}" cy="${15 + Math.floor(i / cols) * sz}" r="${s6 ? 12 : 8}" fill="${s6 ? THEMES[5][3] : THEMES[5][2]}"/>`).join('')); })() +
-    `<div class="rv" style="--d:1s;font:700 13px Inter;margin-top:10px;display:flex;gap:16px"><span>● <span style="color:${THEMES[5][3]}">six</span></span><span>● <span style="color:${THEMES[5][2]}">four</span></span></div>`, 5, 'flex-start']);
+    `<div class="rv" style="--d:1s;font:700 14px Inter;margin-top:12px;display:flex;gap:18px;align-items:center"><span style="display:flex;gap:6px;align-items:center"><i style="width:18px;height:18px;border-radius:50%;background:${THEMES[5][3]}"></i>six</span><span style="display:flex;gap:6px;align-items:center"><i style="width:13px;height:13px;border-radius:50%;background:${THEMES[5][2]}"></i>four</span></div>`, 5, 'flex-start']);
   // 7 · hottest month: twelve columns
   if (month[bmI]) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Your hottest month')}</div><div class="wr-h l">${lines([MONTHS[bmI]], .1)}</div><p class="wr-p">${words(`${month[bmI]} runs. You were seeing it like a beach ball.`, .4)}</p>` +
@@ -888,13 +898,24 @@ function wrapSlides(y) {
     return `<div style="position:relative;width:min(78%,300px);margin:18px auto 0"><svg viewBox="0 0 200 200" style="width:100%;display:block;transform:rotate(-90deg)"><circle cx="100" cy="100" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="30"/>${parts.filter(p => p[0]).map(([v, c], k) => { const len = v / total * C, o = off; off += len; return `<circle class="dash" style="--len:${C};--to:${C - len};--d:${.2 + k * .15}s" cx="100" cy="100" r="${R}" fill="none" stroke="${c}" stroke-width="30" transform="rotate(${o / C * 360} 100 100)"/>`; }).join('')}</svg><div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center"><div><div class="wr-h l" style="margin:0">${label}</div></div></div></div>`; };
   if (tot) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('In the field')}</div><div class="wr-h">${lines(['Dismissals'], .1)}</div>${ring([[ct, THEMES[8][3]], [st, THEMES[8][2]], [cf, '#ffffff'], [ro, '#5ab0ff']], tot, `<span data-v="${tot}">0</span>`)}<div class="wr-list" style="margin-top:18px">${[[ct, 'caught behind', THEMES[8][3]], [st, 'stumped', THEMES[8][2]], [cf, 'caught in the field', '#ffffff'], [ro, 'run outs', '#5ab0ff']].filter(x => x[0]).map((x, k) => `<div class="rv" style="--d:${.5 + k * .1}s;font:700 16px Inter;display:flex;gap:10px;align-items:center"><i style="width:14px;height:14px;border-radius:50%;background:${x[2]}"></i><b style="font:800 italic 26px var(--num)">${x[0]}</b> ${x[1]}</div>`).join('')}</div>`, 8, 'flex-start']);
-  // 10 · partner in crime: two circles meeting
+  // 10 · partner in crime: a web of every teammate he has shared a dismissal with
+  const webAll = tally(Dz.filter(d => d.mate), d => d.mate, () => ''), web = webAll.slice(0, 10);
   if (mates) X.push([t => blobs(t[2], t[3]),
-    `<div class="wr-k">${words('Your partner in crime')}</div>` + chart(300, 190, `<circle class="pop" style="--d:.15s" cx="110" cy="95" r="90" fill="${THEMES[9][2]}" opacity=".9"/><circle class="pop" style="--d:.3s" cx="190" cy="95" r="90" fill="${THEMES[9][3]}" opacity=".9"/><text x="70" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">${esc(J.short[0])}</text><text x="230" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="#1e3264">${esc(mates.name[0])}</text>`) +
-    `<div class="wr-h l" style="margin-top:26px">${lines(mates.name.split(' '), .4)}</div><p class="wr-p">${words(`${pl(mates.n, 'dismissal')} together. The dream team.`, .7)}</p>`, 9, 'flex-start']);
-  // 11 · squad goals: games with the other players on this page
+    `<div class="wr-k">${words('Your dismissal web')}</div>` + chart(300, 300, (() => {
+      const cx = 150, cy = 150, R = 112, mxn = web[0].n;
+      const nodes = web.map((m, k) => { const a = -Math.PI / 2 + k * 2 * Math.PI / web.length; return { m, x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), r: 12 + 16 * Math.sqrt(m.n / mxn), top: k === 0 }; });
+      const ini = n => n.split(' ').map(w => w[0]).join('').slice(0, 2);
+      return nodes.map((n, k) => `<line class="dash" style="--len:200;--d:${(.3 + k * .07).toFixed(2)}s" x1="${cx}" y1="${cy}" x2="${n.x.toFixed(1)}" y2="${n.y.toFixed(1)}" stroke="#fff" stroke-opacity="${n.top ? .9 : .35}" stroke-width="${1 + n.m.n / mxn * 5}"/>`).join('') +
+        `<circle class="pop" style="--d:.1s" cx="${cx}" cy="${cy}" r="34" fill="#fff"/><text x="${cx}" y="${cy + 8}" text-anchor="middle" font-size="24" font-weight="800" fill="${THEMES[9][0]}">${esc(ini(J.name))}</text>` +
+        nodes.map((n, k) => `<g class="pop" style="--d:${(.5 + k * .07).toFixed(2)}s"><circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.r.toFixed(1)}" fill="${n.top ? '#D7F953' : THEMES[9][3]}"/><text x="${n.x.toFixed(1)}" y="${(n.y + 5).toFixed(1)}" text-anchor="middle" font-size="${n.r > 20 ? 14 : 11}" font-weight="800" fill="#1e3264">${n.m.n}</text><text x="${n.x.toFixed(1)}" y="${(n.y + n.r + 13).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${esc(n.m.name.split(' ')[0])}</text></g>`).join('');
+    })()) +
+    `<div class="wr-k" style="margin-top:14px">${words('Your partner in crime', .8)}</div><div class="wr-h">${lines([esc(mates.name)], .9)}</div><p class="wr-p">${words(`${pl(mates.n, 'dismissal')} together, out of ${Dz.filter(d => d.mate).length} you shared with ${pl(webAll.length, 'teammate')}.`, 1.1)}</p>`, 9, 'flex-start']);
+  // 11 · squad goals: everyone on this page he played with this year
   if (pals.length) X.push([t => blobs(t[2], t[3]),
-    `<div class="wr-k">${words('Squad goals')}</div><div class="wr-list">${pals.map((x, k) => `<div class="rv" style="--d:${(.2 + k * .14).toFixed(2)}s"><div style="font:800 italic 44px/1 var(--num)">${x.n} games</div><div style="font:600 15px Inter;margin:4px 0 6px">with ${esc(x.p.name)}</div><div style="height:10px;border-radius:6px;background:rgba(255,255,255,.25);overflow:hidden"><div class="grow" style="height:100%;width:${Math.round(x.n / G.length * 100)}%;background:currentColor;transform-origin:left;--d:${(.4 + k * .14).toFixed(2)}s"></div></div><div style="font:700 12px Inter;margin-top:4px;opacity:.85">${Math.round(x.n / G.length * 100)}% of your games</div></div>`).join('')}</div>`, 10, 'flex-start']);
+    `<div class="wr-k">${words('Squad goals')}</div><div class="wr-h">${lines([`${pals.reduce((a, x) => a + x.n, 0)} games`, 'with the crew'], .05)}</div>` +
+    `<div class="rv" style="--d:.3s;display:flex;margin:6px 0 14px">${[J, ...pals.map(x => x.p)].map((p, k) => `<span style="width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 16px Inter;margin-left:${k ? -10 : 0}px;border:3px solid ${THEMES[10][0]};background:${k ? ['#9cf0e1', '#ffc864', '#ff4632', '#cdf564', '#f037a5'][(k - 1) % 5] : '#fff'};color:#1a0f3d">${esc(p.short[0])}</span>`).join('')}</div>` +
+    `<div class="wr-list" style="gap:10px">${pals.map((x, k) => { const sh = G.filter(g => x.p.games.some(h => h.id === g.id && h.team === g.team)), wn = sh.filter(g => g.outcome === 'W').length, dz = Dz.filter(d => d.mate === x.p.name).length + x.p.games.filter(g => sh.some(h => h.id === g.id)).flatMap(g => g.dis).filter(d => d.mate === J.name).length;
+      return `<div class="rv" style="--d:${(.45 + k * .12).toFixed(2)}s;background:rgba(255,255,255,.14);border-radius:16px;padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font:800 italic 26px var(--num)">${esc(x.p.name)}</b><span style="font:800 italic 30px var(--num)">${x.n}</span></div><div style="height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden;margin:6px 0"><div class="grow" style="height:100%;width:${Math.round(x.n / G.length * 100)}%;background:#fff;transform-origin:left;--d:${(.6 + k * .12).toFixed(2)}s"></div></div><div style="font:600 13px Inter;opacity:.9">${Math.round(x.n / G.length * 100)}% of your games · ${pl(wn, 'win')} together${dz ? ` · ${pl(dz, 'dismissal')} together` : ''}</div></div>`; }).join('')}</div>`, 10, 'flex-start']);
   // 12 · rivals
   if ((vic && vic.n > 1) || (nem && nem.n > 1)) X.push([t => blobs(t[2], t[3]),
     `${vic && vic.n > 1 ? `<div class="wr-k">${words('You had their number')}</div><div class="wr-h">${lines([esc(vic.name)], .2)}</div><p class="wr-p">${words(`Out ${vic.n} times to you. Sorry, ${vic.name.split(' ')[0]}.`, .4)}</p>` : ''}${nem && nem.n > 1 ? `<div class="wr-k" style="margin-top:34px">${words('Your nemesis', .6)}</div><div class="wr-h">${lines([esc(nem.name)], .8)}</div><p class="wr-p">${words(`Got you out ${nem.n} times. Next year.`, 1)}</p>` : ''}`, 11]);
@@ -951,10 +972,9 @@ function wrapGo(i) {
   const slides = document.querySelectorAll('.wr-slide');
   slides.forEach((s, k) => { s.classList.toggle('on', k === i); if (k === i) s.querySelectorAll('.rv,.pop,.grow,.dash').forEach(e => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }); });
   $('#wrBlur').style.background = `radial-gradient(circle at 30% 30%, ${slides[i].style.getPropertyValue('--bg')}, transparent 60%), radial-gradient(circle at 70% 70%, ${slides[i].style.getPropertyValue('--bg')}, transparent 60%)`;
-  document.querySelectorAll('.wr-bars b').forEach((b, k) => { b.style.transition = 'none'; b.style.width = k < i ? '100%' : '0'; });
+  document.querySelectorAll('.wr-bars b').forEach((b, k) => { b.style.transition = 'width .3s'; b.style.width = k <= i ? '100%' : '0'; });
   fitSlide(slides[i]);
   countUp(slides[i]);
-  wrapLeft = SLIDE_MS; resumeWrap();
 }
 // big words never run off the card: shrink each heading until its widest line fits (numbers are measured at their final value)
 function fitSlide(sl) {
@@ -968,13 +988,9 @@ function fitSlide(sl) {
   });
   sl.querySelectorAll('[data-v]').forEach(e => { e.textContent = e.dataset.w; });
 }
-function pauseWrap() { clearTimeout(wrapTimer); wrapLeft -= performance.now() - wrapT0; const b = document.querySelectorAll('.wr-bars b')[wrapI]; if (b) { const w = getComputedStyle(b).width; b.style.transition = 'none'; b.style.width = w; } }
-function resumeWrap() {
-  if (wrapHold || wrapI >= wrapN) return;
-  const b = document.querySelectorAll('.wr-bars b')[wrapI]; wrapT0 = performance.now();
-  requestAnimationFrame(() => { b.style.transition = `width ${Math.max(0, wrapLeft)}ms linear`; b.style.width = '100%'; });
-  if (wrapI < wrapN - 1) wrapTimer = setTimeout(() => wrapGo(wrapI + 1), wrapLeft);
-}
+// no auto-advance (the players asked for it): a story moves only when you tap or swipe
+function pauseWrap() {}
+function resumeWrap() {}
 function closeWrap() { clearTimeout(wrapTimer); const el = $('#wrapped'); if (!el.classList.contains('on')) return; el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); el.innerHTML = ''; document.body.style.overflow = ''; }
 addEventListener('keydown', e => { if (!$('#wrapped').classList.contains('on')) return; if (e.key === 'ArrowRight' || e.key === ' ') wrapGo(wrapI + 1); if (e.key === 'ArrowLeft') wrapGo(wrapI - 1); });
 
