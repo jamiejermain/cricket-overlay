@@ -380,6 +380,7 @@
   <section id="people" class="fade">
     <div class="sh"><div><h2>Mates & <em>rivals</em></h2><p>The teammates he combines with and the opponents he keeps running into, straight from the scorecards. Follows the filters at the top.</p></div></div>
     <div class="grid g3">
+      <div class="card"><h3>Batting partners</h3><div class="sub">Runs added together at the crease, every stand added up. The best single stand is underneath.</div><div class="top" id="pPart"></div></div>
       <div class="card"><h3>Keeping partners</h3><div class="sub">Bowlers he has caught or stumped batters off.</div><div class="top" id="pKeep"></div></div>
       <div class="card"><h3>Catching for him</h3><div class="sub">Teammates who took catches off his bowling.</div><div class="top" id="pCatch"></div></div>
       <div class="card"><h3>Run-out partners</h3><div class="sub">Who was on the other end of his run outs.</div><div class="top" id="pRun"></div></div>
@@ -393,6 +394,8 @@
     <div class="sh"><div><h2>The <em>leaderboard</em></h2><p id="ldSub"></p></div><div class="chips" id="ldMode"></div></div>
     <div class="grid g3" id="ld"></div>
     <div class="card scroll" style="margin-top:16px"><h3>Played together</h3><div class="sub">Games on the same side for every pair. The percentage is how much of that row player’s cricket was with them. Tap a square to see those games.</div><div id="tgGrid"></div></div>
+    <div class="card" style="margin-top:16px"><h3>Club <em>v</em> club</h3><div class="sub">School teammates play for different clubs on Sundays. Club cricket only (no school games), from the scorecards, following the years picked at the top.</div><div id="clubs"></div></div>
+    <div class="card" style="margin-top:16px"><h3>Teammates, then opponents</h3><div class="sub">Every time two players on this page lined up against each other, usually for their clubs.</div><div id="rivalry"></div></div>
     <div class="card" style="margin-top:16px"><h3 id="tgTitle">With your mates</h3><div class="sub" id="tgSub"></div><div class="grid g3" id="tg"></div></div>
   </section>
 
@@ -417,13 +420,17 @@
   try {
     const r = await fetch(window.CRICKET_BACKEND.api + '/players/' + code);
     if (!r.ok) return say(r.status === 404 ? 'This link doesn’t match a group of players.' : 'Couldn’t load the stats just now. Try again in a minute.');
-    const d = await r.json(); window.PLAYERS = d.players; window.BUILT = d.built; window.PLAYERS_CODE = code;
+    const d = await r.json(); window.PLAYERS = d.players; window.GAMES = d.games || {}; window.BUILT = d.built; window.PLAYERS_CODE = code;
   } catch (e) { return say('Couldn’t load the stats just now. Check your connection and try again.'); }
   const m = document.createElement('script'); m.textContent = document.getElementById('main').textContent; document.body.appendChild(m);
 })();
 </script>
 <script type="text/plain" id="main">
+// school sides that get a team Wrapped of their own
+const TEAMS = { colts1: { name: 'Westlake Colts 1', short: 'Colts 1', test: g => /WBHS Colts 1/.test(g.team) } };
 const PL = window.PLAYERS || {}, PKEYS = Object.keys(PL);
+// games are stored once and shared between players: put each player's lines back with the game's details
+Object.values(PL).forEach(p => { p.games = p.games.map(g => ({ ...(window.GAMES || {})[g.id], ...g })); });
 // On cricketscores.co the address is #<group code>~<view>: the code fetched the data and must stay in the link.
 const CODE = window.PLAYERS_CODE || '';
 const viewOf = () => { const h = decodeURIComponent(location.hash.slice(1)); return CODE ? (h.startsWith(CODE) ? h.slice(CODE.length + 1) : '') : h; };
@@ -436,7 +443,8 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&
 const fmt = (n, d = 0) => n == null || !isFinite(n) ? '–' : Number(n).toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const shortSeason = k => k.replace('Summer ', '').replace(' – ', '–');
 const dateStr = d => d ? new Date(d + 'T12:00').toLocaleDateString('en-NZ', { day:'numeric', month:'short', year:'numeric' }) : '';
-const club = g => /WBHS|Westlake/i.test(g.team) ? 'Westlake Boys High' : 'East Coast Bays';
+// the club behind the team name (worked out in the build from the team's prefix); school and tournament sides get their own labels
+const club = g => /WBHS|Westlake/i.test(g.team) ? 'Westlake Boys High' : (g.club && g.club !== 'Westlake Boys' ? g.club : 'Tournament sides');
 // the kind of side: club league cricket, school cricket, or a rep or tournament team
 const side = g => /WBHS|Westlake/i.test(g.team) ? 'School' : /Year|Y8|Y10|Allstars/i.test(g.team) ? 'Rep & tournaments' : 'Club';
 let CAREER = J.career;
@@ -556,8 +564,9 @@ $('#players').innerHTML = PKEYS.length > 1 ? PKEYS.map(k => `<button class="${k 
 $('#players').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.p));
 $('#tags').innerHTML = [[J.role, ''], ['East Coast Bays', 'CC'], ['Westlake Boys', 'High School'], [`${J.games.length}`, 'scorecards on file']].map(([a, b]) => `<span class="tag"><b>${esc(a)}</b> ${b}</span>`).join('');
 const wy = Math.max(...PKEYS.flatMap(k => PL[k].games.map(g => +(g.date || '0').slice(0, 4))));
-$('#wraprow').innerHTML = `<button class="wrapbtn main" data-w="${J.key}">${esc(J.short)}'s ${wy} Cricket Wrapped ▶</button>` + (PKEYS.length > 1 ? `<span class="wrapothers">${PKEYS.filter(k => k !== J.key).map(k => `<button data-w="${k}" aria-label="${esc(PL[k].short)}'s ${wy} Wrapped">${esc(PL[k].short)} ▶</button>`).join('')}</span>` : '');
+$('#wraprow').innerHTML = `<button class="wrapbtn main" data-w="${J.key}">${esc(J.short)}'s ${wy} Cricket Wrapped ▶</button>` + Object.entries(TEAMS).filter(([k, t]) => J.games.some(g => t.test(g))).map(([k, t]) => `<button class="wrapbtn" data-t="${k}">${esc(t.name)} ${2026} Team Wrapped ▶</button>`).join('');   // just this player's Wrapped and the team's: anyone else's is one tap away in the player switcher at the top
 $('#wraprow').querySelectorAll('[data-w]').forEach(b => b.onclick = () => go(`wrapped-${b.dataset.w}-${wy}`));
+$('#wraprow').querySelectorAll('[data-t]').forEach(b => b.onclick = () => go(`team-${b.dataset.t}-2026`));
 if (scoped()) {
   // a side, team, format or competition is picked: the career totals don't apply, so show the scorecards' numbers
   const I = IS(), S = SS(), b = batStats(I), w = S.reduce((a, x) => a + x.w, 0), G = GS(), kd = G.reduce((a, g) => a + g.fld.cwk + g.fld.st, 0);
@@ -806,7 +815,8 @@ function leaders() {
   $('#ld').innerHTML = cats.map(([t, f, d, show]) => {
     const rows = P.map(x => ({ x, v: f(x) })).filter(r => r.v != null && isFinite(r.v)).sort((a, b) => b.v - a.v);
     const max = Math.max(...rows.map(r => Math.abs(r.v)), 1), lowGood = t.includes('lowest') || t.includes('Best bowling');
-    return `<div class="card ldc"><h3>${esc(t)}</h3>${rows.map((r, i) => `<div class="row ${i === 0 && rows.length > 1 && r.v !== rows[1].v ? 'first' : ''}"><span class="nm">${esc(r.x.p.short)}</span><span class="v">${show ? esc(show(r.x)) : fmt(r.v, d || 0)}</span><div class="bar"><i style="width:${lowGood ? Math.max(12, 100 - i * (80 / Math.max(1, rows.length - 1))) : Math.max(4, r.v / max * 100)}%"></i></div></div>`).join('')}</div>`;
+    const shown = rows.slice(0, 5);   // top five only: fun and competitive, never a list of who's at the bottom
+    return `<div class="card ldc"><h3>${esc(t)}</h3>${shown.map((r) => { const i = rows.indexOf(r); return `<div class="row ${i === 0 && rows.length > 1 && r.v !== rows[1].v ? 'first' : ''}" style="${r.x.p === J ? 'outline:1px solid rgba(215,249,83,.5);border-radius:8px' : ''}"><span class="nm">${i + 1}. ${esc(r.x.p.short)}</span><span class="v">${show ? esc(show(r.x)) : fmt(r.v, d || 0)}</span><div class="bar"><i style="width:${lowGood ? Math.max(12, 100 - i * (80 / Math.max(1, rows.length - 1))) : Math.max(4, r.v / max * 100)}%"></i></div></div>`; }).join('')}</div>`;
   }).join('');
   // every pair: games on the same side, as a grid
   const same = (X, Y) => X.games.filter(g => Y.games.some(h => h.id === g.id && h.team === g.team));
@@ -818,14 +828,29 @@ function leaders() {
       return n ? `<div class="c" data-a="${X.key}" data-b="${Y.key}" style="background:rgba(${Math.round(45 + t * 170)},${Math.round(111 + t * 138)},${Math.round(209 - t * 126)},${.2 + t * .75});color:${t > .55 ? '#040C1B' : '#fff'}"><b>${n}</b><span>${pc}% of ${esc(X.short)}’s</span></div>` : '<div class="c empty">·</div>';
     }).join('')).join('') + '</div>';
   $('#tgGrid').querySelectorAll('.c[data-a]').forEach(el => el.onclick = () => { const Y = PL[el.dataset.b]; go(el.dataset.a); setTimeout(() => { F.team = ''; renderKeep(); const ids = new Set(same(PL[el.dataset.a], Y).map(g => g.id)); document.querySelectorAll('#gtab tr.row').forEach(tr => tr.style.outline = ids.has(tr.dataset.g) ? '2px solid var(--lime)' : ''); $('#games').scrollIntoView({ behavior: 'smooth' }); }, 300); });
+  // club v club: each player's club is the one he has played most club games for
+  const yrs = g => SEL.has(g.season) || !J.seasons.some(s => s.key === g.season);
+  const clubG = X => X.games.filter(g => g.side === 'Club' && !/Westlake|Tournament/.test(g.club) && yrs(g));
+  const clubOf = X => { const c = tally(clubG(X).map(g => ({ g })), x => x.g.club, () => '')[0]; return c && c.name; };
+  const CL = {}; ps.forEach(X => { const c = clubOf(X); if (!c) return; const e = CL[c] = CL[c] || { name: c, ps: [], g: 0, r: 0, w: 0, wins: 0 }; const gs = clubG(X).filter(g => g.club === c);
+    e.ps.push(X); e.g += gs.length; e.wins += gs.filter(g => g.outcome === 'W').length; e.r += gs.flatMap(g => g.bat).reduce((a, b) => a + b.r, 0); e.w += gs.flatMap(g => g.bowl).reduce((a, b) => a + b.w, 0); });
+  const cls = Object.values(CL).sort((a, b) => b.r + b.w * 20 - (a.r + a.w * 20)), cmx = Math.max(1, ...cls.map(c => c.r));
+  $('#clubs').innerHTML = cls.length ? `<div class="kv" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px">${cls.map((c, i) => `<div style="background:rgba(255,255,255,.04);border-radius:14px;padding:12px 14px;${c.ps.includes(J) ? 'outline:1px solid rgba(215,249,83,.5)' : ''}"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${esc(c.name)}</b><span class="pill">${pl(c.ps.length, 'player')}</span></div><div class="sub" style="margin:4px 0 8px">${c.ps.map(X => esc(X.short)).join(', ')}</div><div style="height:8px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden"><i style="display:block;height:100%;width:${Math.max(4, c.r / cmx * 100)}%;background:var(--lime)"></i></div><div style="display:flex;gap:14px;margin-top:8px;font-size:13px"><span><b class="num" style="font-size:18px">${c.r}</b> runs</span><span><b class="num" style="font-size:18px">${c.w}</b> wkts</span><span><b class="num" style="font-size:18px">${c.g}</b> games</span><span><b class="num" style="font-size:18px">${c.g ? Math.round(c.wins / c.g * 100) : 0}%</b> won</span></div></div>`).join('')}</div>` : '<div class="sub">No club games under these filters.</div>';
+  // teammates, then opponents: every pair that met on opposite sides
+  const meets = []; ps.forEach((X, i) => ps.slice(i + 1).forEach(Y => { const vs = X.games.filter(g => yrs(g) && Y.games.some(h => h.id === g.id && h.team !== g.team)); if (vs.length) meets.push({ X, Y, vs }); }));
+  meets.sort((a, b) => b.vs.length - a.vs.length);
+  const outBy2 = (X, Y, ids) => Y.games.filter(g => ids.has(g.id)).flatMap(g => g.bat).filter(b => b.out && (b.bowler === X.name || b.fielder === X.name)).length;
+  $('#rivalry').innerHTML = meets.length ? meets.slice(0, 24).map(m => { const ids = new Set(m.vs.map(g => g.id)), xw = m.vs.filter(g => g.outcome === 'W').length, yw = m.vs.filter(g => g.outcome === 'L').length;
+    return `<div class="inn" data-g="${m.vs[0].id}" style="${m.X === J || m.Y === J ? 'outline:1px solid rgba(215,249,83,.4);border-radius:10px' : ''}"><div class="num" style="min-width:52px">${m.vs.length}</div><div class="d"><b>${esc(m.X.short)}</b> <span class="sub">(${esc(m.vs[0].team)})</span> v <b>${esc(m.Y.short)}</b> <span class="sub">(${esc(m.vs[0].opp)})</span><br>${esc(`${pl(m.vs.length, 'game')} on opposite sides` + ((x, y) => x + y ? ` · ${[x && `${m.X.short} ${pl(x, 'wicket')}`, y && `${m.Y.short} ${pl(y, 'wicket')}`].filter(Boolean).join(', ')} in those games` : '')(outBy2(m.X, m.Y, ids), outBy2(m.Y, m.X, ids)))}</div></div>`; }).join('') : '<div class="sub">No games against each other under these filters.</div>';
+  $('#rivalry').querySelectorAll('.inn').forEach(x => x.onclick = () => openGame(x.dataset.g));
   // this player with each mate: games, wins, shared dismissals, and when they met as opponents
   const A = J, combo = (X, Y) => X.games.flatMap(g => g.dis).filter(d => d.mate === Y.name);
   const outBy = (X, Y) => Y.games.flatMap(g => g.bat).filter(b => b.out && (b.bowler === X.name || b.fielder === X.name)).length;
   $('#tgTitle').textContent = `${A.short} with his mates`;
   $('#tgSub').textContent = 'Same side unless it says otherwise. Dismissals count both ways: one bowling, the other catching, stumping or running out.';
-  $('#tg').innerHTML = ps.filter(Y => Y !== A).map(Y => { const sh = same(A, Y), ab = combo(A, Y), ba = combo(Y, A), vs = A.games.filter(g => Y.games.some(h => h.id === g.id && h.team !== g.team));
+  $('#tg').innerHTML = ps.filter(Y => Y !== A && A.games.some(g => Y.games.some(h => h.id === g.id))).sort((Y, Z) => same(A, Z).length - same(A, Y).length).map(Y => { const sh = same(A, Y), ab = combo(A, Y), ba = combo(Y, A), vs = A.games.filter(g => Y.games.some(h => h.id === g.id && h.team !== g.team));
     const st = [...ab, ...ba].filter(d => d.code === 'fst' || d.code === 'stb').length;
-    return `<div class="card" style="background:rgba(255,255,255,.03)"><h3>${esc(Y.short)}</h3><div class="kv" style="margin-top:10px">${[['Games together', sh.length], ['Wins together', sh.filter(g => g.outcome === 'W').length], ['Dismissals together', ab.length + ba.length], ['Stumpings together', st], ...(vs.length ? [['Games against', vs.length], [`${A.short} got ${Y.short} out`, outBy(A, Y)], [`${Y.short} got ${A.short} out`, outBy(Y, A)]] : [])].map(([l, v]) => `<div><div class="num">${v}</div><span>${esc(l)}</span></div>`).join('')}</div></div>`; }).join('');
+    return `<div class="card" style="background:rgba(255,255,255,.03)"><h3>${esc(Y.short)}</h3><div class="kv" style="margin-top:10px">${[['Games together', sh.length], ['Wins together', sh.filter(g => g.outcome === 'W').length], ['Dismissals together', ab.length + ba.length], ['Stumpings together', st], ...(vs.length ? [['Games against', vs.length]] : [])].map(([l, v]) => `<div><div class="num">${v}</div><span>${esc(l)}</span></div>`).join('')}</div></div>`; }).join('');
 }
 
 /* ---------- Wrapped: a year in a story ---------- */
@@ -868,35 +893,54 @@ function wrapSlides(y) {
   X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('This year you played')}</div><div class="wr-h l">${lines([`<span data-v="${G.length}">0</span> games`], .1)}</div><p class="wr-p">${words(byTeam ? `Most of them for ${byTeam.name}. Every dot is a game: bright ones are wins.` : 'Every dot is a game: bright ones are wins.', .4)}</p>` +
     chart(300, Math.ceil(G.length / 7) * 42, G.map((g, i) => `<circle class="pop" style="--d:${(.5 + i * .04).toFixed(2)}s" cx="${21 + (i % 7) * 43}" cy="${21 + Math.floor(i / 7) * 42}" r="16" fill="${g.outcome === 'W' ? THEMES[1][2] : g.outcome === 'L' ? THEMES[1][3] : 'rgba(255,255,255,.35)'}"/>`).join('')), 1, 'flex-start']);
-  // 3 · runs, with every innings as a bar
-  X.push([t => blobs(t[2], t[3]),
-    `<div class="wr-k">${words('You scored')}</div><div class="wr-h xl">${lines([`<span data-v="${b.runs}">0</span>`], .1)}</div><div class="wr-h">${lines(['runs'], .3)}</div><p class="wr-p">${words(`Average ${fmt(b.avg, 1)}. Strike rate ${fmt(b.sr, 0)}. Each bar is an innings.`, .5)}</p>` +
+  // 3 · runs, with every innings as a bar (only when it's a highlight: every Wrapped celebrates, none of them shames)
+  if (b.runs >= 40 || I.length >= 4) X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('You scored')}</div><div class="wr-h xl">${lines([`<span data-v="${b.runs}">0</span>`], .1)}</div><div class="wr-h">${lines(['runs'], .3)}</div><p class="wr-p">${words(`${b.avg >= 15 ? `Average ${fmt(b.avg, 1)}. ` : ''}${b.sr >= 60 ? `Strike rate ${fmt(b.sr, 0)}. ` : ''} Each bar is an innings.`, .5)}</p>` +
     (() => { const mx = Math.max(30, ...I.map(i => i.r)), bw = 300 / Math.max(I.length, 1); return chart(300, 170, I.map((i, k) => { const h = 6 + i.r / mx * 160; return `<rect class="grow" style="--d:${(.6 + k * .03).toFixed(2)}s" x="${k * bw + 1.5}" y="${170 - h}" width="${Math.max(2, bw - 3)}" height="${h}" rx="2" fill="${i.r >= 50 ? THEMES[2][3] : THEMES[2][2]}"/>`; }).join(''), '') ; })().replace('class="wr-chart"', 'class="wr-chart bottom"'), 2, 'flex-start']);
   // 4 · top score, inside a spinning seam
-  if (hs) X.push([t => `${blobs(t[2], t[3])}<g class="spin"><circle cx="180" cy="300" r="150" fill="none" stroke="${t[1]}" stroke-width="3" stroke-dasharray="4 10" opacity=".7"/><circle cx="180" cy="300" r="128" fill="none" stroke="${t[1]}" stroke-width="3" stroke-dasharray="4 10" opacity=".7"/></g>`,
+  if (hs && hs.r >= 10) X.push([t => `${blobs(t[2], t[3])}<g class="spin"><circle cx="180" cy="300" r="150" fill="none" stroke="${t[1]}" stroke-width="3" stroke-dasharray="4 10" opacity=".7"/><circle cx="180" cy="300" r="128" fill="none" stroke="${t[1]}" stroke-width="3" stroke-dasharray="4 10" opacity=".7"/></g>`,
     `<div class="wr-k">${words('Your biggest knock')}</div><div class="wr-h xl" style="text-align:center">${lines([`${hs.r}${hs.out ? '' : '*'}`], .1)}</div><p class="wr-p" style="text-align:center;margin:auto;margin-top:40px">${words(`v ${hs.g.opp}. ${hs.b ?? '?'} balls, ${pl(hs.f4, 'four')}, ${pl(hs.s6, 'six', 'sixes')}. ${dateStr(hs.g.date)}.`, .4, .05)}</p>`, 3]);
   // 5 · top five knocks, like a top songs list
   const top5 = [...I].sort((a, x) => x.r - a.r).slice(0, 5);
-  if (top5.length >= 3) X.push([t => blobs(t[2], t[3]),
+  // a short list of small scores reads badly as a "top 5", so those get a podium of the best three instead
+  const podium = top5.length >= 3 && top5[2].r >= 5 && (top5.length < 5 || top5[4].r < 10);
+  if (podium) X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('Your podium')}</div><div class="wr-h">${lines(['Top 3 knocks'], .05)}</div>` +
+    chart(300, 250, [[1, 0, 150], [0, 1, 110], [2, 2, 80]].map(([slot, k, h], j) => { const i = top5[k], x = 8 + slot * 98, c = ['#D7F953', '#ffffff', '#ffc864'][k];
+      return `<g class="pop" style="--d:${(.4 + j * .25).toFixed(2)}s"><text x="${x + 44}" y="${235 - h - 46}" text-anchor="middle" font-size="34" font-weight="800" font-style="italic" fill="#fff">${i.r}${i.out ? '' : '*'}</text><text x="${x + 44}" y="${235 - h - 26}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" opacity=".85">v ${esc(i.g.opp.split(' ').slice(0, 2).join(' '))}</text><rect class="grow" style="--d:${(.3 + j * .25).toFixed(2)}s" x="${x}" y="${235 - h}" width="88" height="${h}" rx="10" fill="${c}"/><text x="${x + 44}" y="${235 - h + 40}" text-anchor="middle" font-size="34" font-weight="800" fill="#1a0f3d">${k + 1}</text></g>`; }).join('')) +
+    `<p class="wr-p rv" style="--d:1.3s">Gold, silver and bronze. Your three best days with the bat.</p>`, 4, 'flex-start']);
+  else if (top5.length >= 5 && top5[4].r >= 10) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Your top knocks')}</div><div class="wr-h">${lines(['Top 5'], .05)}</div><div class="wr-list" style="gap:16px">${top5.map((i, k) => `<div class="wr-li rv" style="--d:${(.2 + k * .14).toFixed(2)}s"><span class="n">${k + 1}</span><span class="t">v ${esc(i.g.opp)}<small>${dateStr(i.g.date)} · ${i.b ?? '?'} balls</small></span><span class="v">${i.r}${i.out ? '' : '*'}</span></div>`).join('')}</div>`, 4, 'flex-start']);
   // 6 · boundaries: a dot for every four and six
-  X.push([t => blobs(t[2], t[3]),
+  if (b.f4 + b.s6 >= 3) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Boundaries')}</div><div class="wr-h l">${lines([`<span data-v="${b.f4}">0</span> fours`, `<span data-v="${b.s6}">0</span> sixes`], .1)}</div><p class="wr-p">${words(`That’s ${b.f4 * 4 + b.s6 * 6} runs without running a step.`, .5)}</p>` +
     (() => { const dots = [...Array(b.s6).fill(1), ...Array(b.f4).fill(0)], cols = 10, sz = 30; return chart(300, Math.ceil(dots.length / cols) * sz, dots.map((s6, i) => `<circle class="pop" style="--d:${(.6 + i * .012).toFixed(3)}s" cx="${15 + (i % cols) * sz}" cy="${15 + Math.floor(i / cols) * sz}" r="${s6 ? 12 : 8}" fill="${s6 ? THEMES[5][3] : THEMES[5][2]}"/>`).join('')); })() +
     `<div class="rv" style="--d:1s;font:700 14px Inter;margin-top:12px;display:flex;gap:18px;align-items:center"><span style="display:flex;gap:6px;align-items:center"><i style="width:18px;height:18px;border-radius:50%;background:${THEMES[5][3]}"></i>six</span><span style="display:flex;gap:6px;align-items:center"><i style="width:13px;height:13px;border-radius:50%;background:${THEMES[5][2]}"></i>four</span></div>`, 5, 'flex-start']);
   // 7 · hottest month: twelve columns
-  if (month[bmI]) X.push([t => blobs(t[2], t[3]),
+  if (month[bmI] >= 20) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Your hottest month')}</div><div class="wr-h l">${lines([MONTHS[bmI]], .1)}</div><p class="wr-p">${words(`${month[bmI]} runs. You were seeing it like a beach ball.`, .4)}</p>` +
     (() => { const mx = Math.max(...month), cw = 25; return chart(300, 210, month.map((r, i) => `<rect class="grow" style="--d:${(.5 + i * .05).toFixed(2)}s" x="${i * cw + 3}" y="${185 - r / mx * 180}" width="${cw - 6}" height="${Math.max(3, r / mx * 180)}" rx="4" fill="${i === bmI ? THEMES[6][3] : THEMES[6][2]}" opacity="${i === bmI ? 1 : .55}"/><text x="${i * cw + cw / 2}" y="205" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor" opacity=".85">${MONTHS[i][0]}</text>`).join('')).replace('class="wr-chart"', 'class="wr-chart bottom"'); })(), 6, 'flex-start']);
+  // 7b · fun facts: always there and always positive, so a quieter year still gets a great slide
+  const FF = [];
+  const dec2 = G.filter(g => g.outcome === 'W' || g.outcome === 'L');
+  if (wins && wins / Math.max(1, dec2.length) >= .5) FF.push(['🍀', `${wins} wins`, `Your team won ${wins} of the ${dec2.length} games you played. Lucky charm?`]);
+  const nos = I.filter(i => !i.out).length; if (nos >= 2) FF.push(['🧱', `${nos} not outs`, `${nos} times they just couldn't get you out.`]);
+  const bf = I.reduce((a, i) => a + (i.b || 0), 0); if (bf >= 30) FF.push(['⏱️', `${bf} balls`, `faced at the crease. That's ${Math.floor(bf / 6)} overs of batting.`]);
+  const mates2 = uniq(G.flatMap(g => (g.pp || []).map(p => p.mate)).filter(Boolean)); if (mates2.length >= 3) FF.push(['🤝', `${mates2.length} partners`, `You batted alongside ${mates2.length} different teammates.`]);
+  const tight = S.filter(x => x.balls >= 12).sort((a, x) => a.r / a.balls - x.r / x.balls)[0]; if (tight && tight.r / tight.balls * 6 <= 5) FF.push(['🔒', `${tight.o}-${tight.m}-${tight.r}-${tight.w}`, `Your tightest spell, v ${tight.g.opp}. Runs were hard to find.`]);
+  const mdn = S.reduce((a, x) => a + x.m, 0); if (mdn) FF.push(['🎯', `${pl(mdn, 'maiden')}`, `${mdn > 1 ? 'Whole overs' : 'A whole over'} without giving a run.`]);
+  const fc = G.reduce((a, g) => a + g.fld.cf + g.fld.cwk, 0), fro = G.reduce((a, g) => a + g.fld.rou + g.fld.roa, 0); if (fc + fro) FF.push(['🧤', `${fc + fro} in the field`, `${fc ? pl(fc, 'catch') : ''}${fc && fro ? ' and ' : ''}${fro ? pl(fro, 'run out') : ''}. Every one a wicket for the team.`]);
+  const opps = uniq(G.map(g => g.opp)).length; if (opps >= 3) FF.push(['🗺️', `${opps} opponents`, `different teams you took on this year.`]);
+  if (FF.length >= 2) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Fun facts')}</div><div class="wr-h">${lines(['Did you know?'], .05)}</div><div class="wr-list" style="gap:12px;margin-top:10px">${FF.slice(0, 4).map((f, k) => `<div class="rv" style="--d:${(.35 + k * .15).toFixed(2)}s;display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.13);border-radius:16px;padding:11px 13px"><span style="font-size:28px">${f[0]}</span><div><b style="font:800 italic 22px var(--num)">${esc(f[1])}</b><div style="font:600 13px Inter;opacity:.9">${esc(f[2])}</div></div></div>`).join('')}</div>`, 7, 'flex-start']);
   // 8 · wickets: stumps and flying bails
-  if (S.length) X.push([t => blobs(t[2], t[3]),
+  if (w >= 1) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('With the ball')}</div><div class="wr-h xl">${lines([`<span data-v="${w}">0</span>`], .1)}</div><div class="wr-h">${lines(['wickets'], .3)}</div><p class="wr-p">${words(bb && bb.w ? `Best figures ${bb.w}/${bb.r} v ${bb.g.opp}.` : `${S.length} spells.`, .5)}</p>` +
     chart(300, 200, `<g transform="translate(85 40)">${[0, 55, 110].map((x, i) => `<rect class="grow" style="--d:${.5 + i * .1}s" x="${x}" y="0" width="22" height="160" rx="6" fill="currentColor"/>`).join('')}<rect class="pop" style="--d:.9s" x="-10" y="-22" width="70" height="12" rx="6" fill="${THEMES[7][2]}" transform="rotate(-25 25 -16)"/><rect class="pop" style="--d:1s" x="72" y="-36" width="70" height="12" rx="6" fill="${THEMES[7][2]}" transform="rotate(30 107 -30)"/></g>`).replace('class="wr-chart"', 'class="wr-chart bottom"'), 7, 'flex-start']);
   const ring = (parts, total, label, t) => { const R = 80, C = 2 * Math.PI * R; let off = 0;
     return `<div style="position:relative;width:min(78%,300px);margin:18px auto 0"><svg viewBox="0 0 200 200" style="width:100%;display:block;transform:rotate(-90deg)"><circle cx="100" cy="100" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="30"/>${parts.filter(p => p[0]).map(([v, c], k) => { const len = v / total * C, o = off; off += len; return `<circle class="dash" style="--len:${C};--to:${C - len};--d:${.2 + k * .15}s" cx="100" cy="100" r="${R}" fill="none" stroke="${c}" stroke-width="30" transform="rotate(${o / C * 360} 100 100)"/>`; }).join('')}</svg><div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center"><div><div class="wr-h l" style="margin:0">${label}</div></div></div></div>`; };
   // 8b · how you got out: types as a donut, and who got you
   const outs = I.filter(i => i.out), outT = ['caught', 'bowled', 'lbw', 'runout', 'stumped', 'hitwicket', 'other'];
-  if (outs.length >= 3) { const by = tally(outs.filter(i => i.bowler || i.fielder), i => i.bowler || i.fielder, () => '').slice(0, 3);
+  if (outs.length >= 5 && b.runs >= 100) { const by = tally(outs.filter(i => i.bowler || i.fielder), i => i.bowler || i.fielder, () => '').slice(0, 3);
     X.push([t => blobs(t[2], t[3]),
       `<div class="wr-k">${words('How you got out')}</div><div class="wr-h">${lines([`${outs.length} dismissals`], .05)}</div>` +
       ring(outT.map((k, n) => [outs.filter(i => i.type === k).length, ['#ffffff', '#ff4632', '#ffc864', '#9cf0e1', '#f037a5', '#cdf564', '#888'][n]]).filter(x => x[0]), outs.length, `<span style="font-size:.6em">${Math.round(outs.filter(i => i.type === 'caught').length / outs.length * 100)}%<br><small style="font-size:.4em;letter-spacing:2px">CAUGHT</small></span>`) +
@@ -925,17 +969,25 @@ function wrapSlides(y) {
         nodes.map((n, k) => `<g class="pop" style="--d:${(.5 + k * .07).toFixed(2)}s"><circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.r.toFixed(1)}" fill="${n.top ? '#D7F953' : THEMES[9][3]}"/><text x="${n.x.toFixed(1)}" y="${(n.y + 5).toFixed(1)}" text-anchor="middle" font-size="${n.r > 20 ? 14 : 11}" font-weight="800" fill="#1e3264">${n.m.n}</text><text x="${n.x.toFixed(1)}" y="${(n.y + n.r + 13).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${esc(n.m.name.split(' ')[0])}</text></g>`).join('');
     })()) +
     `<div class="wr-k" style="margin-top:14px">${words('Your partner in crime', .8)}</div><div class="wr-h">${lines([esc(mates.name)], .9)}</div><p class="wr-p">${words(`${pl(mates.n, 'dismissal')} together, out of ${Dz.filter(d => d.mate).length} you shared with ${pl(webAll.length, 'teammate')}.`, 1.1)}</p>`, 9, 'flex-start']);
+  // 10b · partners in crime at the crease: runs added with each batting partner over the year (anyone, not only players on this page)
+  const PPy = G.flatMap(g => (g.pp || []).filter(p => p.mate).map(p => ({ ...p, g })));
+  const parts = [...PPy.reduce((m, p) => m.set(p.mate, [...(m.get(p.mate) || []), p]), new Map())].map(([name, it]) => ({ name, r: it.reduce((a, p) => a + p.r, 0), n: it.length })).filter(x => x.r >= 5).sort((a, x) => x.r - a.r);   // stands of a few runs aren't a highlight
+  const bestSt = PPy.reduce((a, p) => !a || p.r > a.r ? p : a, null);
+  if (parts.length >= 2 && parts[0].r >= 15) X.push([t => blobs(t[2], t[3]),
+    `<div class="wr-k">${words('Partners in crime')}</div><div class="wr-h">${lines([esc(parts[0].name)], .05)}</div><p class="wr-p" style="margin-bottom:14px">${words(`${parts[0].r} runs added together in ${pl(parts[0].n, 'stand')}`, .3)}</p>` +
+    `<div class="wr-list" style="gap:9px">${parts.slice(0, 6).map((x, k) => `<div class="rv" style="--d:${(.5 + k * .1).toFixed(2)}s"><div style="display:flex;justify-content:space-between;font:700 15px Inter"><span>${esc(x.name)}</span><b style="font:800 italic 22px var(--num)">${x.r}</b></div><div style="height:9px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:4px"><div class="grow" style="height:100%;width:${Math.max(4, Math.round(x.r / parts[0].r * 100))}%;background:${k ? '#fff' : '#D7F953'};transform-origin:left;--d:${(.6 + k * .1).toFixed(2)}s"></div></div></div>`).join('')}</div>` +
+    `<p class="wr-p rv" style="--d:1.3s;font-size:13px;margin-top:14px;opacity:.85">Best single stand: <b>${bestSt.r}${bestSt.nb ? '*' : ''}</b> with ${esc(bestSt.mate)} v ${esc(bestSt.g.opp)}${parts.length > 6 ? ` · ${pl(parts.length, 'partner')} in all` : ''}</p>`, 6, 'flex-start']);
   // 11 · squad goals: everyone on this page he played with this year
   if (pals.length) X.push([t => blobs(t[2], t[3]),
-    `<div class="wr-k">${words('Squad goals')}</div><div class="wr-h">${lines([`${pals.reduce((a, x) => a + x.n, 0)} games`, 'with the crew'], .05)}</div>` +
-    `<div class="rv" style="--d:.3s;display:flex;margin:6px 0 14px">${[J, ...pals.map(x => x.p)].map((p, k) => `<span style="width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 16px Inter;margin-left:${k ? -10 : 0}px;border:3px solid ${THEMES[10][0]};background:${k ? ['#9cf0e1', '#ffc864', '#ff4632', '#cdf564', '#f037a5'][(k - 1) % 5] : '#fff'};color:#1a0f3d">${esc(p.short[0])}</span>`).join('')}</div>` +
-    `<div class="wr-list" style="gap:10px">${pals.map((x, k) => { const sh = G.filter(g => x.p.games.some(h => h.id === g.id && h.team === g.team)), wn = sh.filter(g => g.outcome === 'W').length, dz = Dz.filter(d => d.mate === x.p.name).length + x.p.games.filter(g => sh.some(h => h.id === g.id)).flatMap(g => g.dis).filter(d => d.mate === J.name).length;
-      return `<div class="rv" style="--d:${(.45 + k * .12).toFixed(2)}s;background:rgba(255,255,255,.14);border-radius:16px;padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font:800 italic 26px var(--num)">${esc(x.p.name)}</b><span style="font:800 italic 30px var(--num)">${x.n}</span></div><div style="height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden;margin:6px 0"><div class="grow" style="height:100%;width:${Math.round(x.n / G.length * 100)}%;background:#fff;transform-origin:left;--d:${(.6 + k * .12).toFixed(2)}s"></div></div><div style="font:600 13px Inter;opacity:.9">${Math.round(x.n / G.length * 100)}% of your games · ${pl(wn, 'win')} together${dz ? ` · ${pl(dz, 'dismissal')} together` : ''}</div></div>`; }).join('')}</div>`, 10, 'flex-start']);
+    `<div class="wr-k">${words('Squad goals')}</div><div class="wr-h">${lines([`${pl(pals.length, 'mate')}`, 'in the crew'], .05)}</div>` +
+    `<div class="rv" style="--d:.3s;display:flex;margin:6px 0 14px">${[J, ...pals.slice(0, 8).map(x => x.p)].map((p, k) => `<span style="width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 16px Inter;margin-left:${k ? -10 : 0}px;border:3px solid ${THEMES[10][0]};background:${k ? ['#9cf0e1', '#ffc864', '#ff4632', '#cdf564', '#f037a5'][(k - 1) % 5] : '#fff'};color:#1a0f3d">${esc(p.short[0])}</span>`).join('')}${pals.length > 8 ? `<span style="margin-left:8px;align-self:center;font:800 15px Inter">+${pals.length - 8}</span>` : ''}</div>` +
+    `<div class="wr-list" style="gap:10px">${pals.slice(0, 3).map((x, k) => { const sh = G.filter(g => x.p.games.some(h => h.id === g.id && h.team === g.team)), wn = sh.filter(g => g.outcome === 'W').length, dz = Dz.filter(d => d.mate === x.p.name).length + x.p.games.filter(g => sh.some(h => h.id === g.id)).flatMap(g => g.dis).filter(d => d.mate === J.name).length;
+      return `<div class="rv" style="--d:${(.45 + k * .12).toFixed(2)}s;background:rgba(255,255,255,.14);border-radius:16px;padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font:800 italic 26px var(--num)">${esc(x.p.name)}</b><span style="font:800 italic 30px var(--num)">${x.n}</span></div><div style="height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden;margin:6px 0"><div class="grow" style="height:100%;width:${Math.round(x.n / G.length * 100)}%;background:#fff;transform-origin:left;--d:${(.6 + k * .12).toFixed(2)}s"></div></div><div style="font:600 13px Inter;opacity:.9">${Math.round(x.n / G.length * 100)}% of your games${wn ? ` · ${pl(wn, 'win')} together` : ''}${dz ? ` · ${pl(dz, 'dismissal')} together` : ''}</div></div>`; }).join('')}</div>`, 10, 'flex-start']);
   // 12 · rivals
   if ((vic && vic.n > 1) || (nem && nem.n > 1)) X.push([t => blobs(t[2], t[3]),
     `${vic && vic.n > 1 ? `<div class="wr-k">${words('You had their number')}</div><div class="wr-h">${lines([esc(vic.name)], .2)}</div><p class="wr-p">${words(`Out ${vic.n} times to you. Sorry, ${vic.name.split(' ')[0]}.`, .4)}</p>` : ''}${nem && nem.n > 1 ? `<div class="wr-k" style="margin-top:34px">${words('Your nemesis', .6)}</div><div class="wr-h">${lines([esc(nem.name)], .8)}</div><p class="wr-p">${words(`Got you out ${nem.n} times. Next year.`, 1)}</p>` : ''}`, 11]);
-  // 13 · winning: a ring that fills
-  if (dec) X.push([t => blobs(t[2], t[3]),
+  // 13 · winning: a ring that fills (only when it's a good-news ring)
+  if (dec && wins / dec >= .4) X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('Winning')}</div><div class="wr-h">${lines(['Win rate'], .1)}</div>${ring([[wins, THEMES[0][1]]], dec, `<span data-v="${Math.round(wins / dec * 100)}">0</span>%`)}<p class="wr-p" style="text-align:center;margin:18px auto 0">${words(`${wins} wins from ${dec} results.`, .6)}</p>`, 0, 'flex-start']);
   // 14 · personality: a holographic card
   X.push([t => `${blobs(t[2], t[3])}`,
@@ -945,23 +997,62 @@ function wrapSlides(y) {
     `<div class="wr-k">${words(`${J.name} · ${y}`)}</div><div class="wr-h l">${lines(['Cricket', 'Wrapped'], .1)}</div><div class="share">${[[b.runs, 'Runs'], [hs ? hs.r + (hs.out ? '' : '*') : '–', 'Top score'], [w, 'Wickets'], [tot, 'Dismissals'], [G.length, 'Games'], [b.s6, 'Sixes']].map((x, i) => `<div class="rv" style="--d:${(.35 + i * .07).toFixed(2)}s"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div><p class="wr-p rv" style="--d:.9s;font-size:13px;opacity:.85">${esc(pt)} · cricketscores.co</p>`, 3, 'flex-start']);
   return X.map(([art, html, ti, j]) => { const t = T(ti); return { t, html: `<svg class="wr-art" viewBox="0 0 ${W_} ${H_}" preserveAspectRatio="xMidYMid slice">${art(t)}</svg><div class="wr-grain"></div><div class="wr-cnt" style="--j:${j || 'center'}">${html}</div>` }; });
 }
-function personality(b, w, kd) {
+// ---------- the team Wrapped: one season of one school side, everyone in it together ----------
+function teamSlides(tk, y) {
+  const TM = TEAMS[tk], rows = [];   // rows: one per player per game
+  PKEYS.forEach(k => PL[k].games.filter(g => TM.test(g) && g.date && g.date.startsWith(y)).forEach(g => rows.push({ p: PL[k], g })));
+  const G = [...new Map(rows.map(r => [r.g.id, r.g])).values()].sort((a, b) => a.date.localeCompare(b.date));
+  const I = rows.flatMap(r => r.g.bat.map(b => ({ ...b, p: r.p, g: r.g }))), S = rows.flatMap(r => r.g.bowl.map(b => ({ ...b, p: r.p, g: r.g })));
+  const by = f => PKEYS.map(k => PL[k]).map(p => ({ p, v: f(rows.filter(r => r.p === p)) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  const runs = by(rs => rs.reduce((a, r) => a + r.g.bat.reduce((x, b) => x + b.r, 0), 0)), wk = by(rs => rs.reduce((a, r) => a + r.g.bowl.reduce((x, b) => x + b.w, 0), 0));
+  const ct = by(rs => rs.reduce((a, r) => a + r.g.fld.cf + r.g.fld.cwk + r.g.fld.st, 0)), six = by(rs => rs.reduce((a, r) => a + r.g.bat.reduce((x, b) => x + b.s6, 0), 0));
+  const apps = by(rs => rs.length), wins = G.filter(g => g.outcome === 'W').length, totR = I.reduce((a, b) => a + b.r, 0), totW = S.reduce((a, b) => a + b.w, 0);
+  const hs = [...I].sort((a, x) => x.r - a.r)[0], bb = [...S].sort((a, x) => x.w - a.w || a.r - x.r)[0];
+  // stands: the same partnership appears in both batters' rows, so count each once
+  const st = new Map(); rows.forEach(r => (r.g.pp || []).forEach((q, i) => { if (!q.mate) return; const pair = [r.p.short, PKEYS.map(k => PL[k]).find(p => p.name === q.mate)?.short || q.mate.split(' ')[0]].sort().join(' & '); st.set(r.g.id + pair + q.r, { pair, r: q.r, nb: q.nb, g: r.g }); }));
+  const stands = [...st.values()], bigSt = stands.sort((a, b) => b.r - a.r)[0];
+  const pairs = [...stands.reduce((m, x) => m.set(x.pair, (m.get(x.pair) || 0) + x.r), new Map())].sort((a, b) => b[1] - a[1]);
+  const margin = g => { const m = (g.result || '').match(/won by (\d+) (runs|wickets?)/); return m ? (m[2] === 'runs' ? +m[1] : +m[1] * 20) : 0; };
+  const bigWin = G.filter(g => g.outcome === 'W').sort((a, b) => margin(b) - margin(a))[0];
+  const T = i => THEMES[i % THEMES.length], X = [];
+  // top five only, always: a team Wrapped celebrates the best bits and never lists who's at the bottom
+  const top5 = (list, unit, d0) => `<div class="wr-list" style="gap:9px">${list.slice(0, 5).map((x, k) => `<div class="rv" style="--d:${(d0 + k * .1).toFixed(2)}s"><div style="display:flex;justify-content:space-between;font:700 16px Inter"><span>${k + 1}. ${esc(x.p.name)}</span><b style="font:800 italic 24px var(--num)">${x.v}</b></div><div style="height:9px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:4px"><div class="grow" style="height:100%;width:${Math.max(5, Math.round(x.v / list[0].v * 100))}%;background:${k ? '#fff' : '#D7F953'};transform-origin:left;--d:${(d0 + .1 + k * .1).toFixed(2)}s"></div></div></div>`).join('')}</div>`;
+  X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words(`${TM.name} · ${y}`)}</div><div class="wr-h l">${lines(['Team', 'Wrapped'], .1)}</div><p class="wr-p">${words(`${pl(G.length, 'game')}. ${pl(apps.length, 'player')}. One team.`, .5)}</p>`, 0, 'center']);
+  X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('The season')}</div><div class="wr-h">${lines([`${wins} wins`], .05)}</div><div class="rv" style="--d:.3s;display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:16px 0">${G.map((g, k) => `<span class="pop" title="${esc(g.opp)}" style="--d:${(.4 + k * .05).toFixed(2)}s;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:800 12px Inter;background:${g.outcome === 'W' ? '#D7F953' : 'rgba(255,255,255,.25)'};color:${g.outcome === 'W' ? '#1a0f3d' : '#fff'}">${g.outcome === 'W' ? 'W' : '·'}</span>`).join('')}</div><p class="wr-p">${words(`${totR} runs and ${totW} wickets between you.`, 1)}</p>`, 1, 'flex-start']);
+  if (runs.length) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Run machines')}</div><div class="wr-h">${lines([esc(runs[0].p.short)], .05)}</div><p class="wr-p" style="margin-bottom:14px">${words(`led the way with ${runs[0].v} runs`, .3)}</p>` + top5(runs, 'runs', .5), 2, 'flex-start']);
+  if (wk.length) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Strike force')}</div><div class="wr-h">${lines([esc(wk[0].p.short)], .05)}</div><p class="wr-p" style="margin-bottom:14px">${words(`took ${pl(wk[0].v, 'wicket')}`, .3)}</p>` + top5(wk, 'wickets', .5), 4, 'flex-start']);
+  if (hs || bb) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Moments of the season')}</div>` +
+    (hs ? `<div class="rv" style="--d:.3s;margin:14px 0"><div class="wr-k" style="opacity:.8">Top score</div><div class="wr-h" style="font-size:64px">${hs.r}${hs.out ? '' : '*'}</div><p class="wr-p">${esc(hs.p.name)} v ${esc(hs.g.opp)}</p></div>` : '') +
+    (bb ? `<div class="rv" style="--d:.7s;margin:14px 0"><div class="wr-k" style="opacity:.8">Best bowling</div><div class="wr-h" style="font-size:64px">${bb.w}/${bb.r}</div><p class="wr-p">${esc(bb.p.name)} v ${esc(bb.g.opp)}</p></div>` : ''), 5, 'flex-start']);
+  if (bigSt) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Partnership of the year')}</div><div class="wr-h">${lines([`${bigSt.r}${bigSt.nb ? '*' : ''}`], .05)}</div><p class="wr-p">${words(`${bigSt.pair} v ${bigSt.g.opp}`, .3)}</p>` +
+    `<div class="wr-k" style="margin-top:22px">${words('Best batting pairs', .6)}</div><div class="wr-list" style="gap:7px;margin-top:8px">${pairs.slice(0, 5).map((x, k) => `<div class="rv" style="--d:${(.8 + k * .1).toFixed(2)}s;display:flex;justify-content:space-between;font:700 15px Inter"><span>${esc(x[0])}</span><b style="font:800 italic 20px var(--num)">${x[1]}</b></div>`).join('')}</div>`, 6, 'flex-start']);
+  if (ct.length) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Safe hands')}</div><div class="wr-h">${lines([esc(ct[0].p.short)], .05)}</div><p class="wr-p" style="margin-bottom:14px">${words(`${pl(ct[0].v, 'catch')} and stumping${ct[0].v > 1 ? 's' : ''}`, .3)}</p>` + top5(ct, '', .5), 8, 'flex-start']);
+  if (six.length) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Out of the park')}</div><div class="wr-h">${lines([`${six.reduce((a, x) => a + x.v, 0)} sixes`], .05)}</div>` + top5(six, '', .4), 9, 'flex-start']);
+  if (bigWin) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Biggest win')}</div><div class="wr-h">${lines([`v ${esc(bigWin.opp.replace(/ Colts 1$/, ''))}`], .05)}</div><p class="wr-p">${words(bigWin.result, .3)}</p>`, 10, 'center']);
+  // the squad: everyone who pulled on the shirt, by games played (a team list, not a ranking)
+  X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('The squad')}</div><div class="wr-h">${lines([`${apps.length} of you`], .05)}</div><div class="rv" style="--d:.4s;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">${apps.map((x, k) => `<span class="pop" style="--d:${(.5 + k * .05).toFixed(2)}s;padding:8px 12px;border-radius:99px;background:rgba(255,255,255,.16);font:700 14px Inter">${esc(x.p.short)}</span>`).join('')}</div><p class="wr-p rv" style="--d:1.4s;margin-top:18px">Every one of you made this season.</p>`, 11, 'flex-start']);
+  X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words(`${TM.name} · ${y}`)}</div><div class="wr-h l">${lines(['Team', 'Wrapped'], .1)}</div><div class="share">${[[G.length, 'Games'], [wins, 'Wins'], [totR, 'Runs'], [totW, 'Wickets'], [hs ? hs.r + (hs.out ? '' : '*') : '–', 'Top score'], [apps.length, 'Players']].map((x, i) => `<div class="rv" style="--d:${(.35 + i * .07).toFixed(2)}s"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div><p class="wr-p rv" style="--d:.9s;font-size:13px;opacity:.85">cricketscores.co</p>`, 3, 'flex-start']);
+  return X.map(([art, html, ti, j]) => { const t = T(ti); return { t, html: `<svg class="wr-art" viewBox="0 0 ${W_} ${H_}" preserveAspectRatio="xMidYMid slice">${art(t)}</svg><div class="wr-grain"></div><div class="wr-cnt" style="--j:${j || 'center'}">${html}</div>` }; });
+}
+function personality(b, w, kd, G) {
   if (kd >= 8 && kd >= w) return ['The Glovesmith', 'Nothing gets past you. Edges, stumpings, run outs: if it comes near the stumps, it’s yours.'];
   if (b.sr >= 95 && b.s6 >= 3) return ['The Six Machine', 'Bowlers see you coming and start checking where the fielders are.'];
   if (w >= 10 && w * 12 >= b.runs) return ['The Strike Bowler', 'Hand you the ball and something happens.'];
   if (b.avg >= 28) return ['The Rock', 'Hard to get out, harder to forget. The middle order’s safety net.'];
   if (b.sr >= 85) return ['The Accelerator', 'You don’t wait for the game to happen. You make it happen.'];
+  if (G && G.length) { const dd = G.filter(g => g.outcome === 'W' || g.outcome === 'L'), ww = G.filter(g => g.outcome === 'W').length; if (dd.length >= 4 && ww / dd.length >= .6) return ['The Lucky Charm', 'When you’re in the side, your team wins. Nobody can explain it. Nobody wants to change it.']; }
+  if (G && G.length >= 8) return ['The Glue', 'Always there, always ready. Teams are built on players like you.'];
   return ['The Team Player', 'Bat, bowl, field, keep: wherever the team needs you, you turn up.'];
 }
-function openWrap(y) {
-  wrapYear = y || wrapYears()[0]; const X = wrapSlides(wrapYear); wrapN = X.length; wrapI = 0;
-  const el = $('#wrapped'), ys = wrapYears();
+function openWrap(y, tk) {
+  wrapYear = y || wrapYears()[0]; const X = tk ? teamSlides(tk, wrapYear) : wrapSlides(wrapYear); wrapN = X.length; wrapI = 0;
+  const el = $('#wrapped'), ys = tk ? [wrapYear] : wrapYears(), who = tk ? TEAMS[tk].short : J.short, slug = tk ? `team-${tk}-${wrapYear}` : `wrapped-${J.key}-${wrapYear}`;
   el.innerHTML = `<div class="wr-blur" id="wrBlur"></div><div class="wr-phone" id="wrPhone">
     ${X.map(x => `<div class="wr-slide" style="--bg:${x.t[0]};--ink:${x.t[1]}">${x.html}</div>`).join('')}
     <div class="wr-bars">${X.map(() => '<i><b></b></i>').join('')}</div>
-    <div class="wr-top"><span class="who"><i>${esc(J.short[0])}</i>${esc(J.short)}</span><span style="display:flex;gap:6px"><select id="wrYear" aria-label="Year">${ys.map(v => `<option ${v === wrapYear ? 'selected' : ''}>${v}</option>`).join('')}</select><button id="wrClose" aria-label="Close">✕</button></span></div>
+    <div class="wr-top"><span class="who"><i>${esc(who[0])}</i>${esc(who)}</span><span style="display:flex;gap:6px"><select id="wrYear" aria-label="Year">${ys.map(v => `<option ${v === wrapYear ? 'selected' : ''}>${v}</option>`).join('')}</select><button id="wrClose" aria-label="Close">✕</button></span></div>
     <div class="wr-tap"><button id="wrPrev" aria-label="Previous"></button><button id="wrNext" aria-label="Next"></button></div>
-    <div class="wr-foot"><button id="wrShare">Share my Wrapped</button></div></div>`;
+    <div class="wr-foot"><button id="wrShare">${tk ? 'Share the team Wrapped' : 'Share my Wrapped'}</button></div></div>`;
   el.classList.add('on'); el.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
   $('#wrClose').onclick = () => { closeWrap(); history.replaceState(null, '', linkTo(J.key)); };
   // a tap moves on; a swipe or a long press (to pause and read) doesn't also count as a tap
@@ -969,8 +1060,8 @@ function openWrap(y) {
   $('#wrPrev').onclick = tap(-1); $('#wrNext').onclick = tap(1);
   $('#wrYear').onchange = e => go(`wrapped-${J.key}-${e.target.value}`);
   $('#wrShare').onclick = async () => {
-    const u = linkTo(`wrapped-${J.key}-${wrapYear}`), btn = $('#wrShare');
-    try { if (navigator.share) { await navigator.share({ title: `${J.short}'s ${wrapYear} Cricket Wrapped`, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    const u = linkTo(slug), btn = $('#wrShare');
+    try { if (navigator.share) { await navigator.share({ title: tk ? `${TEAMS[tk].name} ${wrapYear} Team Wrapped` : `${J.short}'s ${wrapYear} Cricket Wrapped`, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(u); btn.textContent = 'Link copied ✓'; } catch (e) { btn.textContent = u; }
   };
   // hold to pause, swipe to move, like a story
@@ -1023,6 +1114,9 @@ function tally(list, key, describe) {
 const countBy = (items, f, words) => Object.entries(items.reduce((a, x) => (a[f(x)] = (a[f(x)] || 0) + 1, a), {})).map(([k, n]) => `${n} ${words[k] || k}`).join(' · ');
 function people() {
   const D = DIS(), I = IS();
+  // partnerships come from the batting order and fall of wickets, so they cover every game, not only ball-by-ball ones
+  const PP = GS().flatMap(g => (g.pp || []).filter(p => p.mate).map(p => ({ ...p, g })));
+  board('#pPart', tally(PP, p => p.mate, it => { const b = it.reduce((a, p) => p.r > a.r ? p : a); return `${it.reduce((a, p) => a + p.r, 0)} runs in ${pl(it.length, 'stand')} · best ${b.r}${b.nb ? '*' : ''} v ${b.g.opp}`; }).map(x => ({ ...x, n: x.items ? x.items.reduce((a, p) => a + p.r, 0) : x.n })).sort((a, x) => x.n - a.n));
   board('#pKeep', tally(D.filter(d => d.code === 'fc' || d.code === 'fst'), d => d.mate, it => countBy(it, d => d.code, { fc: 'caught', fst: 'stumped' })));
   board('#pCatch', tally(D.filter(d => d.code === 'c'), d => d.mate, it => `${it.length} catch${it.length > 1 ? 'es' : ''} off his bowling`));
   board('#pRun', tally(D.filter(d => d.code === 'fro'), d => d.mate, it => `${it.length} run out${it.length > 1 ? 's' : ''} together`));
@@ -1163,9 +1257,9 @@ document.querySelectorAll('main section').forEach(s => navIO.observe(s));
 
 $('#built').textContent = 'updated ' + dateStr(window.BUILT || J.built);
 function route() {
-  const h = viewOf(), m = h.match(/^wrapped-([a-z]+)-(\d{4})$/), k = m ? m[1] : (PL[h] ? h : (J ? J.key : PKEYS[0]));
+  const h = viewOf(), m = h.match(/^wrapped-([a-z]+)-(\d{4})$/), tm = h.match(/^team-([a-z0-9]+)-(\d{4})$/), k = m ? m[1] : (PL[h] ? h : (J ? J.key : PKEYS[0]));
   if (!J || J.key !== k || !INN.length) { loadPlayer(k); renderAll(); }
-  if (m) openWrap(m[2]); else closeWrap();
+  if (tm && TEAMS[tm[1]]) openWrap(tm[2], tm[1]); else if (m) openWrap(m[2]); else closeWrap();
 }
 addEventListener('hashchange', route);
 route();
