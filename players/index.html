@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797192183">
+<meta name="page-version" content="1797193150">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -291,6 +291,19 @@ addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
   .inn .num small { font-size:18px; color:var(--muted); }
   .inn .d { font-size:13px; color:#c9d3ee; line-height:1.35; }
   .inn .d em { font-style:normal; color:var(--muted); }
+  /* the runs map: our own dark North Island rather than a street map, so the dots are the only bright thing on it */
+  .mapbox { position:relative; height:min(72vh, 520px); margin:-6px -6px 0; border-radius:18px; overflow:hidden; background:radial-gradient(120% 90% at 30% 15%, #0b1426, #03060c 75%); }
+  #mapSvg { width:100%; height:100%; display:block; touch-action:pan-y; cursor:grab; user-select:none; -webkit-user-select:none; }   /* pan-y: one finger up or down still scrolls the page; two fingers (or sideways) move the map */
+  #mapSvg.drag { cursor:grabbing; }
+  #mapSvg text { font-family:Inter, system-ui, sans-serif; font-weight:700; paint-order:stroke; stroke:#060b16; stroke-linejoin:round; pointer-events:none; }
+  .mapctl { position:absolute; right:10px; top:10px; display:flex; flex-direction:column; gap:6px; }
+  .mapctl button { width:38px; height:38px; border-radius:12px; border:1px solid rgba(255,255,255,.14); background:rgba(6,11,22,.75); color:#fff; font:700 20px/1 Inter; cursor:pointer; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  .maphint { position:absolute; left:12px; top:12px; font:600 12px Inter; color:rgba(255,255,255,.7); pointer-events:none; transition:opacity .6s; }
+  .mapcred { position:absolute; right:10px; bottom:8px; font:500 10px Inter; color:rgba(255,255,255,.4); pointer-events:none; }
+  .mapinfo { margin-top:14px; }
+  .mapinfo h4 { font:800 italic 26px/1.05 var(--num); text-transform:uppercase; }
+  .mapinfo .meta { color:var(--muted); font-size:13px; margin:4px 0 10px; }
+  @keyframes mappulse { from { r:var(--r0); opacity:.8; } to { r:var(--r1); opacity:0; } }
   .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--muted); margin-top:10px; }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
 
@@ -377,7 +390,7 @@ addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
 
 <div class="bar-top">
   <nav><div class="wrap">
-    <a href="#story">Story</a><a href="#overview">Journey</a><a href="#batting">Batting</a><a href="#splits">Splits</a><a href="#bowling">Bowling</a><a href="#keeping">Keeping</a><a href="#people">Mates & rivals</a><a href="#leaders">Leaderboard</a><a href="#seasons">Seasons</a><a href="#games">Every game</a>
+    <a href="#story">Story</a><a href="#overview">Journey</a><a href="#batting">Batting</a><a href="#map">Map</a><a href="#splits">Splits</a><a href="#bowling">Bowling</a><a href="#keeping">Keeping</a><a href="#people">Mates & rivals</a><a href="#leaders">Leaderboard</a><a href="#seasons">Seasons</a><a href="#games">Every game</a>
   </div></nav>
   <div class="wrap fbar"><button class="fbtn" id="fbtn">Filters<span id="fcount"></span></button><div class="fsum" id="fsum"></div><button class="fclear" id="fclear">Clear</button></div>
 </div>
@@ -410,6 +423,13 @@ addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
       <div class="card"><h3>Score ranges</h3><div class="sub">How often each size of score comes up.</div><div id="dist"></div></div>
       <div class="card"><h3>Batting position</h3><div class="sub">Average at each spot in the order (innings in grey).</div><div id="pos"></div></div>
     </div>
+  </section>
+
+  <section id="map" class="fade">
+    <div class="sh"><div><h2>The runs <em>map</em></h2><p id="mapSub"></p></div><div class="chips" id="mapMetric"></div></div>
+    <div class="card"><div class="mapbox"><svg id="mapSvg" role="img" aria-label="Map of the grounds he has played at"></svg><div class="maphint" id="mapHint">Pinch or use + and − to zoom. Tap a ground.</div><div class="mapctl"><button data-z=".6" aria-label="Zoom in">+</button><button data-z="1.66" aria-label="Zoom out">−</button></div><div class="mapcred">Coastline: LINZ, CC BY 4.0</div></div>
+      <div class="chips" id="mapAreas" style="margin-top:14px"></div>
+      <div class="mapinfo" id="mapInfo"></div></div>
   </section>
 
   <section id="splits" class="fade">
@@ -626,7 +646,7 @@ $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 $('#fReset').onclick = () => { DRAFT = { sel: new Set(J.seasons.map(x => x.key)), f: Object.fromEntries(Object.keys(F).map(k => [k, ''])) }; drawSheet(); };
 $('#fclear').onclick = () => { J.seasons.forEach(x => SEL.add(x.key)); Object.keys(F).forEach(k => F[k] = ''); renderKeep(); };
 addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeWrap(); $('#psheet').classList.remove('on'); } });
-function renderFiltered() { filters(); batting(); splits(); bowling(); wickets(); keepGames(); keepBy(); people(); leaders(); games(); }
+function renderFiltered() { filters(); batting(); runsMap(); splits(); bowling(); wickets(); keepGames(); keepBy(); people(); leaders(); games(); }
 let LAST3 = 0;
 // everything that reads the career totals follows the years too
 function renderAll() { C = agg(); filters(); hero(); story(); arc(); highlights(); keeping(); seasons(); renderFiltered(); countUp($('#big')); countUp($('#facts')); }
@@ -1452,6 +1472,107 @@ const METRICS = { avg: ['Average', s => s.avg, 1], sr: ['Strike rate', s => s.sr
 function cellStats(games) {
   const ids = new Set(games.map(g => g.id)), b = batStats(INN.filter(i => ids.has(i.g.id))), sp = SPELL.filter(s => ids.has(s.g.id));
   const balls = sp.reduce((a, s) => a + s.balls, 0); b.w = sp.reduce((a, s) => a + s.w, 0); b.econ = balls ? sp.reduce((a, s) => a + s.r, 0) / balls * 6 : null; b.games = games.length; return b;
+}
+/* ---------- the runs map ---------- */
+// every ground he has played at, on our own drawing of the North Island (LINZ coastline), each dot sized by what he did there.
+// Map units are the coastline's: 1 = 0.001 degree of latitude, x squeezed by cos 38 degrees (see private/source/coast.py).
+const MAPM = { runs: ['Runs', g => g.bat.reduce((a, b) => a + b.r, 0), 'run'], wkts: ['Wickets', g => g.bowl.reduce((a, b) => a + b.w, 0), 'wicket'], games: ['Games', () => 1, 'game'] };
+const AREAS = [['Auckland', -36.85, 174.75], ['Hamilton', -37.78, 175.28], ['Bay of Plenty', -37.69, 176.17], ['Hawke’s Bay', -39.56, 176.87], ['Northland', -35.72, 174.32]];
+let mapMetric = 'runs', mapSel = null, mapVB = null, mapG = [], coastP = null, mapFly = 0, mapKey = '';
+const mxy = ll => [(ll[1] - 174) * 1000 * Math.cos(38 * Math.PI / 180), (-35.8 - ll[0]) * 1000];
+const areaOf = ll => AREAS.reduce((b, a) => { const d = Math.hypot(ll[0] - a[1], ll[1] - a[2]); return d < b[1] ? [a[0], d] : b; }, ['', 9])[0];
+// the coastline is a separate file, fetched the first time the map is drawn
+function loadCoast() { return coastP || (coastP = new Promise(r => { if (window.COAST) return r(); const sc = document.createElement('script'); sc.src = (location.pathname.includes('/private/') ? '../players/' : '') + 'coast.js'; sc.onload = sc.onerror = () => r(); document.head.appendChild(sc); })); }
+function runsMap() {
+  const [ml, mf, unit] = MAPM[mapMetric], G = GS().filter(g => g.ll);
+  $('#mapMetric').innerHTML = Object.entries(MAPM).map(([k, [l]]) => `<button class="chip ${k === mapMetric ? 'on' : ''}" data-m="${k}">${l}</button>`).join('');
+  $('#mapMetric').querySelectorAll('.chip').forEach(b => b.onclick = () => { mapMetric = b.dataset.m; runsMap(); });
+  const m = new Map(); G.forEach(g => { const e = m.get(g.ground) || { name: g.ground, ll: g.ll, gs: [] }; e.gs.push(g); m.set(g.ground, e); });
+  mapG = [...m.values()].map(e => ({ ...e, xy: mxy(e.ll), v: e.gs.reduce((a, g) => a + mf(g), 0), area: areaOf(e.ll) })).sort((a, b) => b.v - a.v || b.gs.length - a.gs.length);
+  if (mapSel && !mapG.some(e => e.name === mapSel)) mapSel = null;
+  const areas = [...mapG.reduce((a, e) => a.set(e.area, [...(a.get(e.area) || []), e]), new Map())].sort((a, b) => b[1].reduce((x, e) => x + e.gs.length, 0) - a[1].reduce((x, e) => x + e.gs.length, 0));
+  const tot = mapG.reduce((a, e) => a + e.v, 0);
+  $('#mapSub').textContent = mapG.length ? `${pl(mapG.length, 'ground')}${areas.length > 1 ? ` in ${areas.length} parts of the country` : ''}, each dot sized by his ${ml.toLowerCase()} there. Follows the filters at the top.` : 'No grounds on file for these games.';
+  $('#mapAreas').innerHTML = (areas.length > 1 ? `<button class="chip sm" data-a="">Everywhere</button>` : '') + areas.map(([a, es]) => `<button class="chip sm" data-a="${esc(a)}">${esc(a)} · ${fmt(es.reduce((x, e) => x + e.v, 0))}</button>`).join('');
+  $('#mapAreas').querySelectorAll('.chip').forEach(b => b.onclick = () => { mapSel = null; mapInfo(); flyTo(fitBox(b.dataset.a ? mapG.filter(e => e.area === b.dataset.a) : mapG)); });
+  // start on the part of the country he plays most, not zoomed out to fit a one-off trip
+  const key = J.key + '|' + G.length; if (key !== mapKey || !mapVB) { mapKey = key; mapVB = null; }
+  loadCoast().then(() => { if (!mapVB) mapVB = fitBox(areas.length ? areas[0][1] : mapG); drawMap(); mapInfo(); });
+}
+// a view box (in map units) that holds these grounds, shaped like the map on screen
+function fitBox(es) {
+  const svg = $('#mapSvg'), r = svg.getBoundingClientRect(), asp = (r.width || 360) / (r.height || 480);
+  if (!es.length) return [-200, 300, 1400, 1400 / asp];
+  const xs = es.map(e => e.xy[0]), ys = es.map(e => e.xy[1]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), w = Math.max(x1 - x0, 60) * 1.35 + 40, h = Math.max(y1 - y0, 60) * 1.35 + 60;
+  if (w / h > asp) h = w / asp; else w = h * asp;
+  return [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h];
+}
+function flyTo(vb) {
+  const from = mapVB.slice(), t0 = performance.now(), id = ++mapFly;
+  const step = t => { if (id !== mapFly) return; const k = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - k, 3); mapVB = from.map((v, i) => v + (vb[i] - v) * e); drawMap(true); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function drawMap(quick) {
+  const svg = $('#mapSvg'); if (!svg || !mapVB) return;
+  const r = svg.getBoundingClientRect(), px = mapVB[2] / (r.width || 360), mx = Math.max(1, ...mapG.map(e => e.v));   // px: map units per screen pixel, so dots and words stay the same size at any zoom
+  if (!quick || !svg.querySelector('#mapLand')) {
+    const grat = []; for (let lat = -35.5; lat >= -40.5; lat -= .5) grat.push(`M-1500 ${((-35.8 - lat) * 1000).toFixed(0)}h6000`); for (let lng = 173; lng <= 178.5; lng += .5) grat.push(`M${((lng - 174) * 1000 * Math.cos(38 * Math.PI / 180)).toFixed(0)} -1500v8000`);
+    svg.innerHTML = `<path d="${grat.join('')}" fill="none" stroke="#fff" stroke-opacity=".035" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>` +
+      `<path id="mapLand" d="${(window.COAST || {}).d || ''}" fill="#1f2d4a" stroke="#D7F953" stroke-opacity=".35" stroke-width="1" vector-effect="non-scaling-stroke" fill-rule="nonzero"/><g id="mapDots"></g>`;
+  }
+  svg.setAttribute('viewBox', mapVB.map(v => v.toFixed(1)).join(' '));
+  // biggest first underneath, so a small ground next door is never hidden behind a big one
+  const rad = e => e.v ? 3 + 12 * Math.sqrt(e.v / mx) : 3, seen = mapG.filter(e => e.xy[0] > mapVB[0] - 40 * px && e.xy[0] < mapVB[0] + mapVB[2] + 40 * px && e.xy[1] > mapVB[1] - 40 * px && e.xy[1] < mapVB[1] + mapVB[3] + 40 * px);
+  // name the biggest few in view, skipping any that would land on top of one already named
+  const named = [];
+  [...seen].sort((a, b) => (b.name === mapSel) - (a.name === mapSel) || b.v - a.v).forEach(e => { if (named.length >= 5 && e.name !== mapSel) return; if (!e.v && e.name !== mapSel) return; if (named.some(n => Math.abs(n.xy[0] - e.xy[0]) < 140 * px && Math.abs(n.xy[1] - e.xy[1]) < 26 * px)) return; named.push(e); });
+  $('#mapDots').innerHTML = [...seen].sort((a, b) => b.v - a.v).map(e => { const [x, y] = e.xy, rr = rad(e) * px, on = e.name === mapSel;
+    return (e.v ? `<circle cx="${x}" cy="${y}" r="${rr * 1.6}" fill="#D7F953" opacity="${on ? .28 : .1}"/><circle cx="${x}" cy="${y}" r="${rr}" fill="#D7F953" stroke="${on ? '#fff' : '#060b16'}" stroke-width="${(on ? 2.5 : 1) * px}"/>`
+      : `<circle cx="${x}" cy="${y}" r="${rr}" fill="none" stroke="#fff" stroke-opacity="${on ? 1 : .5}" stroke-width="${1.5 * px}"/>`) +
+      (on ? `<circle cx="${x}" cy="${y}" r="${rr}" fill="none" stroke="#fff" stroke-width="${1.5 * px}" style="--r0:${rr}px;--r1:${rr + 18 * px}px;animation:mappulse 1.6s ease-out infinite"/>` : ''); }).join('') +
+    named.map(e => { const [x, y] = e.xy, rr = rad(e) * px, half = (e.name.length * 3.6 + 18) * px, lx = Math.min(Math.max(x, mapVB[0] + half + 6 * px), mapVB[0] + mapVB[2] - half - 6 * px);   // centred above its own dot, nudged in from the edges
+    return `<text x="${lx}" text-anchor="middle" y="${y - rr - 7 * px}" font-size="${12 * px}" stroke-width="${3 * px}" fill="#fff">${esc(e.name)}<tspan fill="#D7F953" dx="${5 * px}">${fmt(e.v)}</tspan></text>`; }).join('');
+  if (!svg.dataset.bound) { svg.dataset.bound = 1; mapInteract(svg); }
+}
+// what's under the tap: the nearest ground within reach of a fingertip
+function mapHit(svg, cx, cy) { const r = svg.getBoundingClientRect(), px = mapVB[2] / r.width, u = [mapVB[0] + (cx - r.left) * px, mapVB[1] + (cy - r.top) * px];
+  const h = mapG.map(e => [e, Math.hypot(e.xy[0] - u[0], e.xy[1] - u[1]) / px]).sort((a, b) => a[1] - b[1])[0]; return h && h[1] < 26 ? h[0] : null; }
+function mapInteract(svg) {
+  const P = new Map(); let moved = 0, downAt = null;
+  const zoomAt = (cx, cy, k) => { const r = svg.getBoundingClientRect(), fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height, w = Math.min(6000, Math.max(25, mapVB[2] * k)), h = w * mapVB[3] / mapVB[2];
+    mapVB = [mapVB[0] + fx * (mapVB[2] - w), mapVB[1] + fy * (mapVB[3] - h), w, h]; };
+  const hint = () => { const el = $('#mapHint'); if (el) el.style.opacity = 0; };
+  svg.addEventListener('pointerdown', e => { mapFly++; P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) { moved = 0; downAt = [e.clientX, e.clientY]; } svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => {
+    if (!P.has(e.pointerId)) return; const before = [...P.values()]; P.set(e.pointerId, [e.clientX, e.clientY]); const after = [...P.values()];
+    const c = a => [a.reduce((s, p) => s + p[0], 0) / a.length, a.reduce((s, p) => s + p[1], 0) / a.length], d = a => a.length > 1 ? Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) : 0;
+    const [c0, c1] = [c(before), c(after)], r = svg.getBoundingClientRect(), px = mapVB[2] / r.width;
+    moved += Math.hypot(c1[0] - c0[0], c1[1] - c0[1]); if (moved < 6 && P.size === 1) return;
+    svg.classList.add('drag'); hint();
+    mapVB[0] -= (c1[0] - c0[0]) * px; mapVB[1] -= (c1[1] - c0[1]) * px;
+    if (P.size > 1 && d(before) && d(after)) { zoomAt(c1[0], c1[1], d(before) / d(after)); moved += 99; }
+    drawMap(true);
+  });
+  const up = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); svg.classList.remove('drag');
+    if (e.type === 'pointerup' && !P.size && moved < 6) { const hit = mapHit(svg, e.clientX, e.clientY); mapSel = hit && hit.name !== mapSel ? hit.name : null; drawMap(true); mapInfo(); } };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  svg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault();   // a trackpad pinch arrives as ctrl+wheel; a plain scroll carries on down the page
+    mapFly++; hint(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * .0025)); drawMap(true); }, { passive: false });
+  svg.addEventListener('dblclick', e => { hint(); const save = mapVB; zoomAt(e.clientX, e.clientY, .5); const to = mapVB; mapVB = save; flyTo(to); });
+  document.querySelectorAll('.mapctl button').forEach(b => b.onclick = () => { const r = svg.getBoundingClientRect(), save = mapVB; hint(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, +b.dataset.z); const to = mapVB; mapVB = save; flyTo(to); });
+  addEventListener('resize', () => { if (!mapVB) return; const r = svg.getBoundingClientRect(); if (r.width) { mapVB[3] = mapVB[2] * r.height / r.width; drawMap(); } });
+}
+// under the map: the ground you tapped and its games, or else the best grounds to go and look at
+function mapInfo() {
+  const [ml, , unit] = MAPM[mapMetric], e = mapG.find(x => x.name === mapSel), el = $('#mapInfo');
+  const gl = g => { const bat = g.bat.map(b => `${b.r}${b.out ? '' : '*'}`).join(' & '), bowl = g.bowl.map(b => `${b.w}/${b.r}`).join(' & ');
+    return `<div class="inn" data-g="${g.id}"><div class="num">${mapMetric === 'wkts' ? (bowl || '–') : (bat || '–')}</div><div class="d"><b>v ${esc(g.opp)}</b><br>${dateStr(g.date)} · ${esc(g.team)}${mapMetric === 'wkts' ? (bat ? ` · batted ${bat}` : '') : (bowl ? ` · bowled ${bowl}` : '')}</div></div>`; };
+  if (e) el.innerHTML = `<h4>${esc(e.name)}</h4><div class="meta">${esc(e.area)} · ${pl(e.gs.length, 'game')}${mapMetric !== 'games' ? ` · ${pl(e.v, unit)}` : ''}. Tap a game for the scorecard.</div><div class="top">${[...e.gs].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(gl).join('')}</div>`;
+  else { const top = mapG.filter(x => x.v).slice(0, 5);
+    el.innerHTML = top.length ? `<div class="meta">His best grounds for ${ml.toLowerCase()}. Tap one to find it on the map.</div><div class="top">${top.map(x => `<div class="inn" data-ground="${esc(x.name)}"><div class="num">${fmt(x.v)}</div><div class="d"><b>${esc(x.name)}</b><br>${esc(x.area)} · ${pl(x.gs.length, 'game')}</div></div>`).join('')}</div>` : ''; }
+  el.querySelectorAll('.inn[data-g]').forEach(x => x.onclick = () => openGame(x.dataset.g));
+  el.querySelectorAll('.inn[data-ground]').forEach(x => x.onclick = () => { mapSel = x.dataset.ground; const g = mapG.find(y => y.name === mapSel); const b = fitBox([g]); flyTo(b); mapInfo(); $('#map').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 function splits() {
   $('#metric').innerHTML = Object.entries(METRICS).map(([k, [l]]) => `<button class="chip ${k === metric ? 'on' : ''}" data-m="${k}">${l}</button>`).join('');
