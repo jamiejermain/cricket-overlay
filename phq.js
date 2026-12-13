@@ -135,8 +135,12 @@
       for (const k of ['home', 'away']) { const t = S[k] && S[k].coinTossWinningResult; if (t && t.preference) battingFirst = /BAT/i.test(t.preference) ? k : other(k); }
       battingFirst = battingFirst || 'home';
     }
-    const anyPer = Object.values(per)[0];
-    const overs = (list[0] && list[0][1].st.OVER_LIMIT) || (anyPer && anyPer.st.OVER_LIMIT) || 20;
+    // Overs per innings from the innings being played now, never the first one. Once an innings
+    // closes early PlayHQ rewrites its OVER_LIMIT to the overs actually faced (ECB 143/9 off 36.4 in
+    // a 40-over game came back as OVER_LIMIT 36.4), which cut the chase to 220 balls. The latest
+    // innings also carries a genuinely reduced chase limit when there is one.
+    const lim = x => +(x && x.st.OVER_LIMIT) || 0;
+    const overs = lim(list.length && list[list.length - 1][1]) || Math.max(0, ...Object.values(per).map(lim)) || 20;
     const byId = {};
     for (const k of ['home', 'away']) for (const p of (g.statistics && g.statistics[k] && g.statistics[k].players) || []) byId[p.id] = p;
     const final = /FINAL|COMPLETE|RESULT/i.test(g.status || '');
