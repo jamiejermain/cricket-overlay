@@ -38,6 +38,7 @@
   .row2, .row3 { display:grid; gap:10px; } .row2 { grid-template-columns:2fr 1fr; } .row3 { grid-template-columns:1fr 1fr 1fr; }
   .primary { border:0; border-radius:12px; padding:13px 18px; background:var(--blue); color:#fff; font-weight:700; }
   .primary.big { width:100%; padding:18px; font-size:19px; }
+  .primary.big + .card { margin-top:20px; }
   .ghost { border:1.5px solid var(--line); border-radius:12px; padding:11px 16px; background:#fff; font-weight:600; text-decoration:none; display:inline-block; }
   .link { border:0; background:none; color:var(--blue); padding:6px 0; font-weight:600; }
   .seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -55,6 +56,8 @@
   .filebtn input { position:absolute; inset:0; opacity:0; }
   .banner { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:#fff7e0; border:1.5px solid #f3d27a; border-radius:14px; padding:12px 14px; margin-bottom:12px; }
   .banner b { flex:1; }
+  .savelink { border:2px solid #9cc0fb; background:#f4f8ff; } .savelink h2 { margin-bottom:6px; }
+  .savedlink { margin:-4px 4px 12px; } .savedlink .link { padding:0; font-size:13px; }
   .pm { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
   .pm .pmt { flex:1; min-width:0; } .pm small { display:block; color:var(--muted); font-size:13px; }
   .pm .pmt b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -80,11 +83,41 @@
   .toggle input { appearance:none; -webkit-appearance:none; width:50px; height:30px; padding:0; border:0; border-radius:99px; background:#cfd5e4; position:relative; transition:background .2s; flex:0 0 50px; margin:0; cursor:pointer; }
   .toggle input::after { content:''; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:left .2s; }
   .toggle input:checked { background:var(--ok); } .toggle input:checked::after { left:23px; }
-  .remote .opts { margin-bottom:8px; }
   .seg3 { grid-template-columns:repeat(3,1fr); margin-bottom:6px; } .seg3 button { padding:11px 6px; }
-  .remote .toggle:first-of-type { padding-bottom:6px; }
-  .opt.brk { width:100%; margin-bottom:8px; background:#e8f0fe; border-color:#b9d0fb; color:var(--blue); }
-  .opt.brk.on { background:var(--blue); border-color:var(--blue); color:#fff; }
+  /* stream controls */
+  .remote h3 { margin-bottom:8px; }
+  .lbl { margin:14px 0 8px; font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted); }
+  .lbl .hint { text-transform:none; letter-spacing:0; font-weight:400; margin-left:4px; }
+  h2 + .lbl { margin-top:0; }
+  .bfline { margin:12px 2px 0; font-size:14px; } .bfline b { color:var(--ink); }
+  .remote .lbl { margin:16px 0 8px; font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted); }
+  .brk { display:flex; align-items:center; gap:12px; width:100%; border:0; border-radius:14px; padding:14px 16px; text-align:left;
+    background:linear-gradient(135deg,#e9f1ff,#dde9ff); color:var(--blue); font-weight:700; font-size:16px; }
+  .brk small { display:block; font-weight:500; font-size:12.5px; color:#4b6fae; margin-top:1px; }
+  .brk svg { flex:none; width:26px; height:26px; }
+  .brk.on { background:linear-gradient(135deg,#1e6fe5,#1657c0); color:#fff; } .brk.on small { color:rgba(255,255,255,.8); }
+  .tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }   /* minmax: never wider than the card on a narrow phone */
+  .tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:76px; padding:10px 4px;
+    border:0; border-radius:14px; background:#f3f5fa; color:var(--ink); font-weight:650; font-size:13.5px; transition:background .15s, transform .06s; }
+  .tile svg { color:var(--navy2); }
+  .tile small { font-size:11px; font-weight:500; color:var(--muted); margin-top:-3px; }
+  .tile:active { transform:scale(.96); background:#e4ebfb; }
+  @media (hover:hover) { .tile:hover { background:#e9eef9; } }
+  .rbar { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); gap:8px; margin-top:8px; }
+  .rb { display:flex; align-items:center; justify-content:center; gap:7px; min-height:46px; border:1.5px solid var(--line); border-radius:12px;
+    background:#fff; font-weight:650; font-size:14px; color:var(--ink); }
+  .rb svg { width:18px; height:18px; color:var(--muted); }
+  .rb.main { background:var(--navy); border-color:var(--navy); color:#fff; } .rb.main svg { color:#9fb3ff; }
+  .rb:active { transform:scale(.97); }
+  .remote > .hint { margin:8px 2px 0; font-size:12.5px; }
+  .group { margin-top:14px; padding:4px 14px 6px; border-radius:14px; background:#f7f8fc; }
+  .group .toggle:first-child { border-top:0; padding-bottom:6px; }
+  .group .seg3 button { background:#fff; }
+  details.fold > summary { list-style:none; cursor:pointer; display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  details.fold > summary::-webkit-details-marker { display:none; }
+  details.fold > summary h3 { margin:0; white-space:nowrap; } details.fold > summary .hint { text-align:right; font-size:12.5px; } details.fold > summary h3::before { content:'▸'; display:inline-block; margin-right:6px; transition:transform .2s; }
+  details.fold[open] > summary h3::before { transform:rotate(90deg); }
+  details.fold[open] > summary { margin-bottom:10px; }
   .sb { border-radius:16px; padding:16px; color:#fff; margin-bottom:12px; background:linear-gradient(135deg,var(--tp),var(--navy) 85%); position:relative; overflow:hidden; }
   .sb-top { display:flex; align-items:center; gap:12px; }
   .sb-team { font:800 26px var(--num); letter-spacing:.5px; flex:1; line-height:1.1; }
@@ -126,7 +159,6 @@
   .k.util { background:#e4e8f2; font:700 16px -apple-system,sans-serif; min-height:54px; }
   .k.span2 { grid-column:span 2; }
   .pad.blocked .k:not(.util) { opacity:.3; pointer-events:none; }
-  .remote .opts { grid-template-columns:repeat(2,1fr); }
   details summary { font-weight:700; cursor:pointer; padding:4px 0; }
   table { width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; }
   th { text-align:right; font-size:11px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; padding:6px 4px; }
@@ -172,7 +204,7 @@
 <div id="toast"></div>
 
 <script src="backend.js"></script>
-<script src="engine.js?v=balls1"></script>
+<script src="engine.js?v=toss1"></script>
 <script src="sync.js"></script>
 <script>
 const { replay, toState, fromState, statusList, other, oversStr, oversToBalls, list, normaliseSetup } = window.CricketEngine;
@@ -357,22 +389,44 @@ function toggleBreak() {
   render();
 }
 /* The overlay controls. On the scoring screen, and on the setup screen for a game the PlayHQ relay is sending. */
-function streamCard(intro = '') {
-  return `      <section class="card remote"><h3>Show on stream</h3>${intro}
-        <button class="opt brk ${breakOn ? 'on' : ''}" data-act="break">${breakOn ? '■ End break – back to score bar' : '☕ Drinks / break<small>batting → bowling → worm, 10s each, on repeat</small>'}</button>
-        <div class="opts">
-          <button class="opt" data-cmd="batting">Batting card</button><button class="opt" data-cmd="bowling">Bowling card</button>
-          <button class="opt" data-cmd="worm">Score worm</button><button class="opt" data-cmd="pships">Partnerships</button><button class="opt" data-cmd="phases">Runs by phase</button><button class="opt" data-cmd="summary">Match summary<small>then every scorecard, on repeat</small></button>
-          <button class="opt" data-cmd="clear">Back to score bar</button>
-          <button class="opt" data-cmd="hide">Hide overlay</button><button class="opt" data-cmd="show">Show overlay</button>
-        </div>
-        <p class="hint">Cards you show here stay up until you tap “Back to score bar” (max 1 min).</p>
-        <div class="toggle"><span>Logo style<small>how team logos sit on the stream</small></span></div>
-        <div class="seg seg3">${[['circle', 'Circle'], ['fill', 'Fill'], ['clean', 'Cut-out']].map(([v, l]) =>
-          `<button data-logostyle="${v}" class="${prefs.logoStyle === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <label class="toggle"><span>Auto cards at end of over<small>batting + bowling, worm every ${esc(String(5))}th over, match summary at the end</small></span><input type="checkbox" data-pref="autoCards" ${prefs.autoCards ? 'checked' : ''}></label>
-        <label class="toggle"><span>Auto FOUR / SIX / WICKET screens<small>plus FIFTY and CENTURY</small></span><input type="checkbox" data-pref="autoHype" ${prefs.autoHype ? 'checked' : ''}></label>
+/* Stream controls: what's on the overlay right now. Cards as icon tiles (one tap each), the score bar and
+   hide/show as one row because they're the "go back to normal" buttons, then settings in their own group.
+   On the new-match screen it folds away (open only while a relay game is on stream), so someone who just
+   wants to score isn't faced with a wall of buttons before their first ball. */
+const SI = {   // stroke icons, 24-unit box
+  batting: '<path d="M4 20 15 9M14 4l6 6-3 3-6-6zM5 19l-1 1"/>',
+  bowling: '<circle cx="12" cy="12" r="8"/><path d="M8 6.5c2 3.5 2 7.5 0 11M16 6.5c-2 3.5-2 7.5 0 11"/>',
+  worm: '<path d="M3 20h18M4 16l5-5 4 3 7-8"/>',
+  pships: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+  phases: '<path d="M5 20V11M10 20V5M15 20v-6M20 20V8"/>',
+  summary: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/>',
+  brk: '<path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
+  bar: '<rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M3 9h18" opacity=".45"/>',
+  hide: '<path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',
+  show: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+};
+const si = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SI[k]}</svg>`;
+let remoteOpen = null;   // the fold on the new-match screen, once the scorer has opened or closed it
+function streamCard(intro = '', fold = false) {
+  const tile = (k, l, sub = '') => `<button class="tile" data-cmd="${k}" aria-label="${l}">${si(k)}<span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  const body = `${intro}
+        <button class="brk ${breakOn ? 'on' : ''}" data-act="break">${si('brk')}<span>${breakOn ? 'End break<small>back to the score bar</small>' : 'Drinks / break<small>batting, bowling and worm cards on repeat</small>'}</span></button>
+        <p class="lbl">Show a card</p>
+        <div class="tiles">${tile('batting', 'Batting')}${tile('bowling', 'Bowling')}${tile('worm', 'Worm')}${tile('pships', 'Partnerships')}${tile('phases', 'By phase')}${tile('summary', 'Summary', 'then all cards')}</div>
+        <div class="rbar"><button class="rb main" data-cmd="clear" aria-label="Back to score bar">${si('bar')}Score bar</button><button class="rb" data-cmd="hide" aria-label="Hide overlay">${si('hide')}Hide</button><button class="rb" data-cmd="show" aria-label="Show overlay">${si('show')}Show</button></div>
+        <p class="hint">A card stays up until you tap Score bar, for up to a minute.</p>
+        <div class="group">
+          <div class="toggle"><span>Logo style<small>how team logos sit on the stream</small></span></div>
+          <div class="seg seg3">${[['circle', 'Circle'], ['fill', 'Fill'], ['clean', 'Cut-out']].map(([v, l]) =>
+            `<button data-logostyle="${v}" class="${prefs.logoStyle === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+          <label class="toggle"><span>Auto cards at end of over<small>batting + bowling, worm every ${esc(String(5))}th over, summary at the end</small></span><input type="checkbox" data-pref="autoCards" ${prefs.autoCards ? 'checked' : ''}></label>
+          <label class="toggle"><span>Auto FOUR / SIX / WICKET screens<small>plus FIFTY and CENTURY</small></span><input type="checkbox" data-pref="autoHype" ${prefs.autoHype ? 'checked' : ''}></label>
+        </div>`;
+  if (!fold) return `      <section class="card remote"><h3>Stream controls</h3>${body}
       </section>`;
+  const open = remoteOpen ?? !!streamLive;
+  return `      <details class="card remote fold" ${open ? 'open' : ''}><summary><h3>Stream controls</h3><span class="hint">${open ? 'Hide' : 'Cards, break and overlay settings'}</span></summary>${body}
+      </details>`;
 }
 function sendCmd(kind, label) {
   if (kind !== 'break' && breakOn) { breakOn = false; setTimeout(render); }
@@ -567,6 +621,25 @@ function cloudBanner() {
   return `<div class="banner"><b>A match is saved online: ${esc(s.teams.home.name)} v ${esc(s.teams.away.name)} (${n} entries).</b>
     <button class="primary" data-act="loadcloud">Continue it here</button><button class="link" data-act="ignorecloud">Ignore</button></div>`;
 }
+/* Save your scorer link: the only way back to this channel (its teams, matches and overlay link) from
+   another device, or after the browser's data is cleared. The score itself is safe on the server, but
+   without this link nobody can reach it, so ask before the first match and keep asking until it's saved.
+   Once saved it shrinks to one line, so it never gets in the way of setting up a match. */
+function saveLinkCard() {
+  if (!sync || sync.mode !== 'cloud') return '';
+  if (LS.get('cc.linkSaved')) return `<p class="hint savedlink">✓ Scorer link saved · <button class="link" data-act="copylink">Copy it again</button></p>`;
+  return `<section class="card savelink"><h2>Save your scorer link</h2>
+    <p class="hint">This link gets you back into your scorer, saved teams and matches on any phone or tablet, and keeps the same overlay link for PRISM. Email it to yourself or save it in Notes. <b>Keep it private</b>: anyone with it can change your score.</p>
+    <div class="copy"><input readonly value="${esc(linkTo('score.html', true))}">${navigator.share ? '<button class="primary" data-act="sharelink">Share</button>' : ''}<button class="ghost" data-act="copylink">Copy</button></div></section>`;
+}
+async function saveLink(how) {
+  const url = linkTo('score.html', true);
+  try {
+    if (how === 'share') await navigator.share({ title: 'My cricket scorer link', text: 'My private scorer link (keep it safe, it can change the score):', url });
+    else { await navigator.clipboard.writeText(url); toast('Copied – paste it somewhere safe'); }
+    LS.set('cc.linkSaved', true); renderSetup();
+  } catch (e) { if (how !== 'share') toast('Copy failed – press and hold the link'); }   // a cancelled share isn't a save
+}
 /* Backup file: the whole match (setup + every ball) saved as a file, and loaded back from one. */
 function downloadBackup() {
   if (!game) return toast('No match to back up');
@@ -751,20 +824,38 @@ const keeperOpts = t => t.players.length ? t.players.map((n, i) => `<option valu
 function renderSetup() {
   if (!draft) draft = LS.get('cc.lastSetup') || defaultSetup();
   const d = draft;
-  app.innerHTML = `${followBanner()}${cloudBanner()}${sync && sync.mode === 'cloud' ? streamCard('<p class="hint">For the game on stream now – e.g. one the PlayHQ relay is sending. To score a match yourself, start one below or open a past match.</p>') : ''}${pastCard()}${takeoverCard()}${restoreCard()}
+  app.innerHTML = `${followBanner()}${cloudBanner()}${saveLinkCard()}${sync && sync.mode === 'cloud' ? streamCard('<p class="hint">For whatever is on stream now, such as a game the PlayHQ relay is sending. To score a match yourself, start one below.</p>', true) : ''}
     <section class="card"><h2>New match</h2>
-      <label>Match title <span class="hint">shown on the stream</span><input data-m="title" value="${esc(d.match.title)}" placeholder="U12 Division 2 · Round 5"></label>
-      <label>Ground <span class="hint">optional, shown on the match summary</span><input data-m="venue" value="${esc(d.match.venue || '')}" placeholder="Kaleen Oval"></label>
+      <label>Match title <span class="hint">shown on the stream</span><input data-m="title" value="${esc(d.match.title)}" placeholder="Premier Men · Round 5"></label>
+      <label>Ground <span class="hint">optional, shown on the match summary</span><input data-m="venue" value="${esc(d.match.venue || '')}" placeholder="Main Oval"></label>
       <div class="row3"><label>Overs<input type="number" inputmode="numeric" data-m="oversPerInnings" value="${d.match.oversPerInnings}"></label>
         <label>Wide runs<input type="number" inputmode="numeric" data-m="wideRuns" value="${d.match.wideRuns}"></label>
         <label>No-ball runs<input type="number" inputmode="numeric" data-m="noBallRuns" value="${d.match.noBallRuns}"></label></div>
     </section>
     ${teamEditor('home')}${teamEditor('away')}
-    <section class="card"><h2>Who bats first?</h2>
-      <div class="seg">${['home', 'away'].map(k => `<button data-bf="${k}" class="${d.battingFirst === k ? 'on' : ''}">${esc(d.teams[k].name || (k === 'home' ? 'Home' : 'Away'))}</button>`).join('')}</div></section>
-    <button class="primary big" data-act="start">Start match</button>`;
+    <section class="card"><h2>Toss</h2>
+      <p class="lbl">Won the toss</p>
+      <div class="seg">${['home', 'away'].map(k => `<button data-tw="${k}" class="${(d.toss || {}).won === k ? 'on' : ''}">${esc(tname(d, k))}</button>`).join('')}</div>
+      <p class="lbl">Chose to</p>
+      <div class="seg">${['bat', 'bowl'].map(c => `<button data-tc="${c}" class="${(d.toss || {}).chose === c ? 'on' : ''}">${c === 'bat' ? 'Bat' : 'Bowl'}</button>`).join('')}</div>
+      <p class="hint bfline" id="bfline">${bfText(d)}</p></section>
+    <button class="primary big" data-act="start">Start match</button>
+    ${pastCard()}${takeoverCard()}${restoreCard()}`;
 }
 function saveDraft() { LS.set('cc.lastSetup', draft); }
+const tname = (d, k) => d.teams[k].name || (k === 'home' ? 'Home' : 'Away');
+// The toss is the only batting-order question: who won it and what they chose decides who bats first,
+// so there's no separate "bats first" control to get out of step with it. The line under it says the result.
+const tossDone = d => !!(d.toss && d.toss.won && d.toss.chose);
+const bfText = d => tossDone(d) ? `<b>${esc(tname(d, d.battingFirst))}</b> bat first` : 'Pick who won the toss and what they chose.';
+function applyToss() {
+  const t = draft.toss || {};
+  if (tossDone(draft)) draft.battingFirst = t.chose === 'bat' ? t.won : (t.won === 'home' ? 'away' : 'home');
+  document.querySelectorAll('[data-tw]').forEach(x => x.classList.toggle('on', x.dataset.tw === t.won));
+  document.querySelectorAll('[data-tc]').forEach(x => x.classList.toggle('on', x.dataset.tc === t.chose));
+  const l = document.getElementById('bfline'); if (l) l.innerHTML = bfText(draft);
+  saveDraft();
+}
 app.addEventListener('input', e => {
   const el = e.target;
   if (!draft || game) return;
@@ -780,7 +871,7 @@ app.addEventListener('input', e => {
     t[f] = f === 'short' ? el.value.toUpperCase() : el.value;
     if (f === 'primary' || f === 'accent') { sec.style.setProperty(f === 'primary' ? '--tp' : '--ta', el.value); }
     sec.querySelector('.lp').innerHTML = logoHTML(t, 52);
-    if (f === 'name') document.querySelector(`[data-bf=${k}]`).textContent = el.value || (k === 'home' ? 'Home' : 'Away');
+    if (f === 'name') { document.querySelectorAll(`[data-tw=${k}]`).forEach(x => { x.textContent = el.value || (k === 'home' ? 'Home' : 'Away'); }); applyToss(); }
   }
   saveDraft();
 });
@@ -887,9 +978,12 @@ function startMatch() {
     if (t.players.length < 2) return toast(`${t.name} needs at least 2 players`);
     if (!t.short) t.short = t.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
   }
+  if (!tossDone(draft)) { document.getElementById('bfline')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast('Pick who won the toss and what they chose'); }
   draft.match.oversPerInnings = Math.max(1, +draft.match.oversPerInnings || 20);
   const now = new Date(); draft.match.date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   draft.match.wideRuns = +draft.match.wideRuns || 0; draft.match.noBallRuns = +draft.match.noBallRuns || 0;
+  const ts = draft.toss || {};   // same wording as the PlayHQ relay sends, so every reader of match.toss works
+  draft.match.toss = `${draft.teams[ts.won].name} won the toss and chose to ${ts.chose}`;
   saveDraft();
   const setup = { ...deep(draft), id: rid(8), created: Date.now() };
   game = { setup, actions: [], seq: 1 };   // keeps logo + logoOriginal so every overlay logo style can use the real artwork
@@ -966,6 +1060,9 @@ function scorecards() {
 }
 
 /* ═══════════════ clicks ═══════════════ */
+// The fold on the new-match screen: remember it, so a re-render (teams arriving from the server) doesn't snap it shut.
+app.addEventListener('toggle', e => { const f = e.target; if (!f.classList || !f.classList.contains('fold')) return;
+  remoteOpen = f.open; const h = f.querySelector('summary .hint'); if (h) h.textContent = f.open ? 'Hide' : 'Cards, break and overlay settings'; }, true);
 app.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
@@ -983,12 +1080,13 @@ app.addEventListener('click', e => {
   if (d.act === 'break') return toggleBreak();
   if (d.logostyle) { setPref('logoStyle', d.logostyle); document.querySelectorAll('[data-logostyle]').forEach(x => x.classList.toggle('on', x === b)); return; }
   if (!game) {   // setup screen
-    if (d.bf) { draft.battingFirst = d.bf; saveDraft(); document.querySelectorAll('[data-bf]').forEach(x => x.classList.toggle('on', x === b)); }
+    if (d.tw || d.tc) { const t = draft.toss = draft.toss || {}; t[d.tw ? 'won' : 'chose'] = d.tw || d.tc; applyToss(); }
     else if (d.clearlogo) { const t = draft.teams[d.clearlogo]; t.logo = ''; delete t.logoOriginal; delete t.logoClean; saveDraft(); renderSetup(); }
     else if (d.logokeep) { const t = draft.teams[d.logokeep]; t.logo = t.logoOriginal || t.logo; t.logoClean = false; saveDraft(); renderSetup(); }
     else if (d.logoclean) { cleanLogo(draft.teams[d.logoclean]).then(() => { saveDraft(); renderSetup(); }); }
     else if (d.save) { const t = draft.teams[d.save]; if (!t.name) return toast('Name the team first'); library[t.name] = deep(t); LS.set('cc.library', library); sync.put('library', library); toast(`Saved ${t.name}`); renderSetup(); }
     else if (d.act === 'start') startMatch();
+    else if (d.act === 'copylink' || d.act === 'sharelink') saveLink(d.act === 'sharelink' ? 'share' : 'copy');
     return;
   }
   if (d.logostyle) { setPref('logoStyle', d.logostyle); document.querySelectorAll('[data-logostyle]').forEach(x => x.classList.toggle('on', x === b)); return; }

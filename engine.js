@@ -239,6 +239,14 @@
     }
   }
 
+  // The toss, for the rotating status in the first innings: "ECB WON THE TOSS, CHOSE TO BAT". match.toss is
+  // the sentence the scorer and the PlayHQ relay both write; the team's short code keeps it on one line.
+  function tossLine(m) {
+    const t = String((m.cfg.match && m.cfg.match.toss) || ''), x = t.match(/^(.*?) won the toss and (?:chose|elected) to (bat|bowl|field)/i);
+    if (!x) return t ? [t.toUpperCase()] : [];
+    const k = ['home', 'away'].find(k => (m.team(k).name || '').toLowerCase() === x[1].toLowerCase()), who = k ? (m.team(k).short || m.team(k).name) : x[1];
+    return [`${who} WON THE TOSS, CHOSE TO ${x[2]}`.toUpperCase()];
+  }
   // Lines the score bar status rotates through (first = main status).
   function statusList(m) {
     const inn = m.inn;
@@ -246,7 +254,7 @@
     if (m.status === 'break') return [`TARGET ${m.target}`, 'INNINGS BREAK'];
     const f = inn.fow[inn.fow.length - 1], pr = inn.runs - (f ? f.r : 0), pb = inn.legal - (f ? f.b : 0);
     const extra = inn.legal >= 6 ? [`P'SHIP ${pr} (${pb})`] : [];
-    if (m.current === 0) return ['1ST INNINGS', ...(inn.legal >= 6 ? [`RUN RATE ${(inn.runs / (inn.legal / 6)).toFixed(2)}`] : []), ...extra];
+    if (m.current === 0) return ['1ST INNINGS', ...tossLine(m), ...(inn.legal >= 6 ? [`RUN RATE ${(inn.runs / (inn.legal / 6)).toFixed(2)}`] : []), ...extra];
     const need = m.target - inn.runs, balls = m.maxBalls - inn.legal;
     return [`NEED ${need} OFF ${balls} BALL${balls === 1 ? '' : 'S'}`, `REQ. RATE ${(need / Math.max(1, balls) * 6).toFixed(2)}`, ...extra];
   }
