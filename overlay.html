@@ -418,7 +418,7 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=score2"></script>
+<script src="engine.js?v=keep1"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 /* ═══════════════ helpers ═══════════════
@@ -594,7 +594,7 @@ function battingCard(idx = m.current) {
     const b = inn.batters[id], batting = b.status === 'batting', yet = b.status === 'yet';
     const star = batting && id === inn.striker && !inn.complete ? '*' : '';
     return `<div class="row ${batting ? 'hl' : yet ? 'dim' : ''}" ${delay(i)}>
-      <span class="nm">${esc(b.name.toUpperCase())}${esc(window.CricketEngine.roleMarks(t, id))}${star}</span>
+      <span class="nm">${esc(b.name.toUpperCase())}${esc(window.CricketEngine.roleMarks(t, id, b.name, window.CricketEngine.keepersOf(m.innings, inn.bat)))}${star}</span>
       <span class="how">${esc(batting ? 'not out' : b.how)}</span><span class="how">${esc(batting ? '' : b.bow)}</span>
       <span class="num">${yet ? '' : b.runs}</span><span class="num">${yet ? '' : b.balls}</span>
       <span class="num">${yet ? '' : b.fours}</span><span class="num">${yet ? '' : b.sixes}</span></div>`;
@@ -1104,7 +1104,7 @@ function randomWicket() {
   if (r < 0.75) return { type: 'caught', fielder: Math.random() < 0.1 ? bw : pick(fl) };
   if (r < 0.85) return { type: 'lbw' };
   if (r < 0.93) return { type: 'run out', fielder: pick(fl) };
-  return { type: 'stumped', fielder: fl[m.team(inn.bowl).keeper ?? 1] };
+  return { type: 'stumped', fielder: inn.keeper || fl[1] };
 }
 function randomBall() {
   const r = Math.random();

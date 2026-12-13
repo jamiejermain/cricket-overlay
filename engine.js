@@ -17,6 +17,8 @@
 //         onStrike: 'new' | 'other' after a wicket – which batter faces next (e.g. after a run out)
 //    { t:'pen', runs: 5, side: 'bat'|'field', why? }  penalty runs (Law 41): to the batting side now, or to the
 //                                                     fielding side's innings (now, or when it bats)
+//    { t:'keeper', name }                          the fielding side's wicketkeeper from now on (keepers change;
+//                                                  earlier balls keep theirs). A ball can carry kp: name to set it first.
 //    { t:'out', type, who: 'striker'|'nonStriker', next? }  out without a delivery: timed out, retired out,
 //                                                     run out backing up before the ball, obstructing
 //    { t:'swap' }                                  change strike
@@ -73,7 +75,18 @@
       const batters = list(this.cfg.teams[batKey].players).map((name, i) => ({ id: i, name, runs: 0, balls: 0, fours: 0, sixes: 0, status: 'yet', how: '', bow: '' }));
       return { bat: batKey, bowl: other(batKey), runs: 0, wkts: 0, legal: 0, extras: { wd: 0, nb: 0, b: 0, lb: 0, pen: 0 }, batters, order: [], bowlers: [],
         striker: -1, nonStriker: -1, bowler: -1, bowlHist: [], thisOver: [], needBowler: true, overStartRuns: 0,
-        worm: [{ b: 0, r: 0 }], fow: [], pships: [], log: [], complete: false };
+        worm: [{ b: 0, r: 0 }], fow: [], pships: [], log: [], complete: false, ...this.startKeeper(other(batKey)) };
+    }
+    // The keeper the fielding side named at setup, if it named one. There's deliberately no default: a wrong keeper
+    // is worse than none, and the scorer can set or change it during the game (t:'keeper').
+    startKeeper(fieldKey) {
+      const t = this.cfg.teams[fieldKey] || {}, name = t.keeper != null ? list(t.players)[+t.keeper] : '';
+      return { keeper: name || '', keepers: name ? [name] : [] };
+    }
+    setKeeper(name) {
+      const inn = this.inn; name = String(name || '');
+      inn.keeper = name; if (!Array.isArray(inn.keepers)) inn.keepers = list(inn.keepers);
+      if (name && !inn.keepers.includes(name)) inn.keepers.push(name);
     }
     get inn() { return this.innings[this.current]; }
     get target() { return this.innings[0].runs + 1; }
@@ -119,6 +132,7 @@
           if (this.status === 'break') this.startSecondInnings();
           this.bringIn('striker', a.striker); this.bringIn('nonStriker', a.nonStriker);
           if (a.bowler) this.setBowler(a.bowler);
+          if (a.keeper) this.setKeeper(a.keeper);
           return null;
         case 'bowler': this.setBowler(a.name, a.mid); return null;
         case 'swap': [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker]; return null;
@@ -132,6 +146,7 @@
         case 'rename': (a.list ? list(a.list) : [a]).forEach(r => this.rename(r)); return null;
         case 'ball': return this.status === 'live' ? this.bowl(a) : null;
         case 'pen': return this.status === 'live' ? this.penalty(a) : null;
+        case 'keeper': this.setKeeper(a.name); return null;
         case 'out': return this.status === 'live' ? this.outNoBall(a) : null;
       }
       return null;
@@ -140,6 +155,7 @@
     bowl(o) {
       const inn = this.inn, mc = this.cfg.match || {};
       if (inn.bowler < 0 || inn.striker < 0) return null;
+      if (o.kp) this.setKeeper(o.kp);   // keeper named as part of this ball (e.g. asked for at a stumping)
       const bw = inn.bowlers[inn.bowler], st = inn.batters[inn.striker];
       // short: runs called one short aren't scored, but the batters still crossed for them (so the ends follow `ran`).
       const short = Math.max(0, +o.short || 0), runs = Math.max(0, (+o.runs || 0) - short), ex = o.extra || null, legal = ex !== 'wd' && ex !== 'nb';
@@ -354,6 +370,7 @@
       batters: list(i.batters).map(b => ({ how: '', bow: '', ...b })),
       bowlers: list(i.bowlers), order: list(i.order), bowlHist: list(i.bowlHist),
       thisOver: list(i.thisOver), worm: list(i.worm).length ? list(i.worm) : [{ b: 0, r: 0 }], fow: list(i.fow), pships: list(i.pships), log: list(i.log),
+      keeper: i.keeper || '', keepers: list(i.keepers),
     }));
     if (!m.innings.length) m.innings = [m.newInnings(setup.battingFirst || 'home')];
     return m;
@@ -411,8 +428,15 @@
   }
 
   // Captain and keeper marks, as a scorecard prints them: "Smith (c)", "Jones †". team.captain / team.keeper are list positions.
-  const roleMarks = (team, id) => `${team && team.captain != null && +team.captain === id ? ' (c)' : ''}${team && team.keeper != null && +team.keeper === id ? ' †' : ''}`;
+  // Keepers can change during a match, so † goes on everyone who kept: the names from the innings that team fielded in
+  // (keepersOf). Matches without that (older ones, PlayHQ relay) fall back to the keeper named at setup.
+  const keepersOf = (innings, teamKey) => [...new Set(list(innings).filter(i => i && i.bowl === teamKey).flatMap(i => list(i.keepers)))];
+  const roleMarks = (team, id, name, keepers) => {
+    const cap = team && team.captain != null && +team.captain === id;
+    const kept = keepers && keepers.length ? keepers.includes(name) : team && team.keeper != null && +team.keeper === id;
+    return `${cap ? ' (c)' : ''}${kept ? ' †' : ''}`;
+  };
   const extrasTotal = x => (+x.wd || 0) + (+x.nb || 0) + (+x.b || 0) + (+x.lb || 0) + (+x.pen || 0);
   const extrasText = x => `wd ${+x.wd || 0}, nb ${+x.nb || 0}, b ${+x.b || 0}, lb ${+x.lb || 0}${+x.pen ? `, pen ${+x.pen}` : ''}`;
-  window.CricketEngine = { roleMarks, wicketsFor, WICKET_TYPES, extrasTotal, extrasText, clean, colour, phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, oversToBalls, surname, shortName, ordinal, list };
+  window.CricketEngine = { roleMarks, keepersOf, wicketsFor, WICKET_TYPES, extrasTotal, extrasText, clean, colour, phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, oversToBalls, surname, shortName, ordinal, list };
 })();

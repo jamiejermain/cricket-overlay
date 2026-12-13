@@ -255,7 +255,7 @@
 <div id="toast"></div>
 
 <script src="backend.js"></script>
-<script src="engine.js?v=score2"></script>
+<script src="engine.js?v=keep1"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 const { replay, toState, fromState, statusList, other, oversStr, oversToBalls, list, normaliseSetup } = window.CricketEngine;
@@ -422,6 +422,7 @@ function undo() {
 }
 function describe(a) {
   if (!a) return '';
+  if (a.t === 'keeper') return `${a.name} keeping wicket`;
   if (a.t === 'pen') return `5 penalty runs to the ${a.side === 'field' ? 'fielding' : 'batting'} side`;
   if (a.t === 'out') return `Out – ${a.type}`;
   if (a.t === 'ball') {
@@ -534,7 +535,12 @@ function openersSheet() {
   const step = () => {
     if (p.striker == null) return openSheet(`${team(batKey).name} – who's on strike?`, opts(bat.map((n, i) => opt(i, n)).join('')), d => { p.striker = +d.v; step(); });
     if (p.nonStriker == null) return openSheet('…and the non-striker?', opts(bat.map((n, i) => opt(i, n, '', i === p.striker ? 'disabled' : '')).join('')), d => { p.nonStriker = +d.v; step(); });
-    openSheet(`${team(bowlKey).name} – opening bowler`, opts(bowl.map(n => opt(n, n)).join('')), d => { closeSheet(); commit({ t: 'open', ...p, bowler: d.v }); });
+    if (p.bowler == null) return openSheet(`${team(bowlKey).name} – opening bowler`, opts(bowl.map(n => opt(n, n)).join('')), d => { p.bowler = d.v; step(); });
+    // No keeper named at setup: ask now, but never force it (it can be set or changed from the menu during play).
+    if (team(bowlKey).keeper == null && p.keeper === undefined)
+      return openSheet(`${team(bowlKey).name} – who's keeping wicket?`, opts(bowl.map(n => opt(n, n, '', n === p.bowler ? 'disabled' : '')).join('')) +
+        `<div class="sheet-foot"><button class="ghost" data-act="skip">Skip – add later</button></div>`, d => { p.keeper = d.act === 'skip' ? '' : d.v; step(); });
+    closeSheet(); commit({ t: 'open', striker: p.striker, nonStriker: p.nonStriker, bowler: p.bowler, ...(p.keeper ? { keeper: p.keeper } : {}) });
   };
   step();
 }
@@ -630,12 +636,15 @@ function wicketSheet() {
 }
 function wicketFlow(base, type, runsKnown) {
   const inn = m.inn, st = inn.batters[inn.striker], ns = inn.batters[inn.nonStriker], bw = inn.bowlers[inn.bowler];
-  const fielders = list(team(inn.bowl).players), keeper = fielders[+team(inn.bowl).keeper || 0];
+  const fielders = list(team(inn.bowl).players), keeper = inn.keeper || '';
   const skip = `<div class="sheet-foot"><button class="ghost" data-act="skip">Not sure – skip</button></div>`;
   const w = { type };
-  if (type === 'stumped') w.fielder = keeper;
+  if (type === 'stumped' && keeper) w.fielder = keeper;
   const eitherEnd = type === 'run out' || type === 'obstructing the field';
   const step = () => {
+    // Stumped with no keeper set yet: ask who's keeping, and record it with this ball (one Undo takes back both).
+    if (type === 'stumped' && w.fielder === undefined)
+      return openSheet("Stumped – who's keeping wicket?", opts(fielders.map(n => opt(n, n, '', n === bw.name ? 'disabled' : '')).join('')), d => { w.fielder = d.v; w.kp = d.v; step(); });
     if (type === 'caught' && w.fielder === undefined)
       return openSheet('Caught by…', opts(fielders.map(n => opt(n, n, n === bw.name ? 'caught & bowled' : n === keeper ? 'keeper' : '')).join('')) + skip,
         d => { w.fielder = d.act === 'skip' ? '' : d.v; step(); });
@@ -654,9 +663,17 @@ function wicketFlow(base, type, runsKnown) {
     }
     closeSheet();
     commit({ ...base, ...(w.runs != null ? { runs: w.runs } : {}), wicket: { type, ...(w.fielder ? { fielder: w.fielder } : {}), ...(w.out ? { out: w.out } : {}) },
-      ...(w.next != null ? { next: w.next } : {}), ...(w.onStrike ? { onStrike: w.onStrike } : {}) });
+      ...(w.next != null ? { next: w.next } : {}), ...(w.onStrike ? { onStrike: w.onStrike } : {}), ...(w.kp ? { kp: w.kp } : {}) });
   };
   step();
+}
+/* Wicketkeeper: who's keeping from the next ball on. Earlier balls keep the keeper they had (stumpings already
+   name theirs), and everyone who kept gets the † on the scorecard. */
+function keeperSheet() {
+  const inn = m.inn, cur = inn.keeper, bw = inn.bowlers[inn.bowler];
+  openSheet(`${team(inn.bowl).name} – who's keeping now?`, opts(list(team(inn.bowl).players).map(n =>
+    opt(n, n, n === cur ? 'keeping now' : list(inn.keepers).includes(n) ? 'kept earlier' : '', n === cur || (bw && n === bw.name) ? 'disabled' : '')).join('')),
+  d => { closeSheet(); commit({ t: 'keeper', name: d.v }); });
 }
 /* Penalty runs (Law 41): 5 to either side, for the times the umpires award them. */
 function penaltySheet() {
@@ -696,6 +713,7 @@ function moreSheet() {
     opt('retire', 'Retire batter', 'retired not out', live ? '' : 'disabled') +
     opt('bowler', 'Change bowler', 'injury / mid-over', live ? '' : 'disabled') +
     opt('ball', 'Other ball…', 'overthrows, 5+, one short, anything unusual', live && !m.needBowler ? '' : 'disabled') +
+    opt('keeper', 'Change wicketkeeper', game && m.inn && m.inn.keeper ? `${m.inn.keeper} keeping now` : 'nobody set yet', live ? '' : 'disabled') +
     opt('pen', 'Penalty runs', '5 to either side', live ? '' : 'disabled') +
     opt('out', 'Out without a ball', 'timed out, retired out, backing up', live ? '' : 'disabled') +
     opt('end', 'End innings', 'declared / out of time', game && m.status === 'live' ? '' : 'disabled') +
@@ -711,7 +729,7 @@ function moreSheet() {
     opt('settings', 'Settings', 'overlay link & database')), d => {
     closeSheet();
     ({
-      retire: retireSheet, bowler: () => bowlerSheet(true), ball: () => ballSheet({ title: 'Other ball' }), pen: penaltySheet, out: outSheet,
+      retire: retireSheet, bowler: () => bowlerSheet(true), keeper: keeperSheet, ball: () => ballSheet({ title: 'Other ball' }), pen: penaltySheet, out: outSheet,
       end: () => confirmSheet('End this innings now?', () => commit({ t: 'end' })),
       newmatch: () => confirmSheet('Start a new match? This one stays saved under Past matches.', newMatch),
       settings: settingsSheet, past: pastSheet,
@@ -762,7 +780,7 @@ function settingsSheet() {
 }
 
 /* ═══════════════ setup screen ═══════════════ */
-const blankTeam = (name, short, primary, accent) => ({ name, short, primary, accent, logo: '', keeper: 0, players: [] });
+const blankTeam = (name, short, primary, accent) => ({ name, short, primary, accent, logo: '', keeper: null, players: [] });   // no default keeper: see startKeeper() in engine.js
 function defaultSetup() {
   return { match: { title: '', oversPerInnings: 20, wideRuns: 1, noBallRuns: 1 },
     teams: { home: blankTeam('', '', '#f47b20', '#ffd166'), away: blankTeam('', '', '#1f4fd1', '#7cc4ff') }, battingFirst: 'home' };
@@ -979,11 +997,11 @@ function teamEditor(k) {
    list as you type. One captain and one keeper per team; moving or removing a player keeps C and WK on the
    right person. (The textarea this replaced is still there as "Paste a list".) */
 function playerRows(k) {
-  const t = draft.teams[k], cap = t.captain == null ? -1 : +t.captain, wk = +t.keeper || 0;
+  const t = draft.teams[k], cap = t.captain == null ? -1 : +t.captain, wk = t.keeper == null ? -1 : +t.keeper;
   const row = (n, i) => `<div class="prow" data-pi="${i}"><span class="pno">${i + 1}</span>
       <input class="pname" data-pk="${k}" data-pi="${i}" value="${esc(n)}" placeholder="Player ${i + 1}" autocomplete="off" autocapitalize="words" enterkeyhint="next">
       <button class="ptag ${cap === i ? 'on' : ''}" data-pcap="${k}" data-pi="${i}" aria-label="Captain" title="Captain">C</button>
-      <button class="ptag wk ${wk === i && t.players.length ? 'on' : ''}" data-pwk="${k}" data-pi="${i}" aria-label="Wicketkeeper" title="Wicketkeeper">WK</button>
+      <button class="ptag wk ${wk === i ? 'on' : ''}" data-pwk="${k}" data-pi="${i}" aria-label="Wicketkeeper" title="Wicketkeeper">WK</button>
       <button class="pbtn" data-pdel="${k}" data-pi="${i}" aria-label="Remove">×</button>
       <button class="pgrip" data-pgrip="${k}" data-pi="${i}" aria-label="Drag to reorder (or use the arrow keys)" title="Drag to reorder"><svg viewBox="0 0 12 18" width="12" height="18" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></button></div>`;
   return t.players.map(row).join('') + `<div class="prow add"><span class="pno">${t.players.length + 1}</span>
@@ -998,7 +1016,7 @@ function redrawPlayers(k, focusIdx) {
 // Keep C and WK pointing at the same people when the list changes: map old index -> new index (or -1 if removed).
 function remapRoles(t, fn) {
   if (t.captain != null) { const c = fn(+t.captain); t.captain = c < 0 ? null : c; }
-  const w = fn(+t.keeper || 0); t.keeper = w < 0 ? 0 : w;
+  if (t.keeper != null) { const w = fn(+t.keeper); t.keeper = w < 0 ? null : w; }
 }
 // Move a player within the batting order, keeping C and WK on the same people.
 function movePlayer(k, from, to) {
@@ -1330,7 +1348,7 @@ app.addEventListener('click', e => {
     else if (d.logoclean) { cleanLogo(draft.teams[d.logoclean]).then(() => { saveDraft(); renderSetup(); }); }
     else if (d.pcap || d.pwk) { const k = d.pcap || d.pwk, t = draft.teams[k], i = +d.pi;
       if (i >= t.players.length) return;
-      if (d.pcap) t.captain = +t.captain === i && t.captain != null ? null : i; else t.keeper = i;
+      if (d.pcap) t.captain = +t.captain === i && t.captain != null ? null : i; else t.keeper = +t.keeper === i && t.keeper != null ? null : i;   // tap again to clear
       saveDraft(); redrawPlayers(k); }
 
     else if (d.pdel) { const k = d.pdel, t = draft.teams[k], i = +d.pi;

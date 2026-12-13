@@ -421,7 +421,7 @@
 <body>
 <main id="app"><p class="loading">Loading scorecard…</p></main>
 <script src="backend.js"></script>
-<script src="engine.js?v=score2"></script>
+<script src="engine.js?v=keep1"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 const { fromState, replay, toState, oversStr, list, ordinal, surname, phases } = window.CricketEngine;
@@ -601,7 +601,7 @@ function inningsHTML(m, inn, idx, T, fold) {   // fold: undefined = not foldable
   const rows = batted.map(b => {
     const out = b.status === 'out', how = out ? [b.how, b.bow].filter(Boolean).join(' ') || 'out' : b.status === 'retired' ? 'retired not out' : 'not out';
     const badge = b.runs >= 100 ? '<span class="badge">100</span>' : b.runs >= 50 ? '<span class="badge">50</span>' : '';
-    return `<tr class="${b.runs === topR && topR > 0 ? 'top' : ''}"><td class="nm">${esc(b.name)}${esc(window.CricketEngine.roleMarks(bat, b.id))}${out ? '' : '<span class="no">*</span>'}${badge}<span class="how">${esc(how)}</span></td>
+    return `<tr class="${b.runs === topR && topR > 0 ? 'top' : ''}"><td class="nm">${esc(b.name)}${esc(window.CricketEngine.roleMarks(bat, b.id, b.name, window.CricketEngine.keepersOf(m.innings, inn.bat)))}${out ? '' : '<span class="no">*</span>'}${badge}<span class="how">${esc(how)}</span></td>
       <td class="r">${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td class="hide-sm">${sr(b.runs, b.balls)}</td></tr>`;
   }).join('');
   const x = inn.extras, xt = window.CricketEngine.extrasTotal(x);   // includes penalty runs
