@@ -121,6 +121,8 @@
   .wr-h { font:800 italic 58px/.9 var(--num); text-transform:uppercase; letter-spacing:-.5px; margin:10px 0; }
   .wr-h.xl { font-size:clamp(110px, 34vw, 190px); line-height:.82; letter-spacing:-4px; }
   .wr-h.l { font-size:clamp(70px, 20vw, 112px); line-height:.86; letter-spacing:-2px; }
+  .wr-h.grad .rv { background:linear-gradient(95deg,#D7F953 10%,#9cf0e1 90%); -webkit-background-clip:text; background-clip:text; color:transparent; padding-right:.08em; }
+  .wr-chip { display:inline-block; padding:8px 14px; border-radius:99px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); font:700 14px Inter; margin:0 6px 6px 0; }
   .wr-p { font:600 17px/1.35 Inter; max-width:92%; margin-top:10px; }
   .wr-p b { font-weight:800; }
   /* each word or line rises into place, one after another */
@@ -867,6 +869,7 @@ const THEMES = [
   ['#cdf564', '#0b1a6b', '#0d72ea', '#ff4632'], ['#1e3264', '#ffffff', '#b49bc8', '#f573a0'], ['#ff6437', '#1b0050', '#4100f5', '#ffc864'],
   ['#056952', '#e8fff0', '#c3f0c8', '#ffc864'], ['#af2896', '#fff0fb', '#ffc864', '#509bf5'], ['#0d0d12', '#ffffff', '#cdf564', '#f037a5'],
   ['#e8115b', '#ffffff', '#1e3264', '#ffc864'], ['#7358ff', '#ffffff', '#9cf0e1', '#ff4632'], ['#ffc864', '#1a0f3d', '#af2896', '#2d46b9'],
+  ['#0a0f24', '#ffffff', '#2d46b9', '#7358ff'],   // 12: the opening slide (dark, so the gradient year and white name stand out)
 ];
 const W_ = 360, H_ = 640;   // artwork drawn in phone proportions
 const words = (t, d0 = 0, step = .07) => t.split(' ').map((w, i) => `<span class="rv" style="--d:${(d0 + i * step).toFixed(2)}s">${w}</span>`).join(' ');
@@ -889,8 +892,8 @@ function wrapSlides(y) {
   const X = [];   // each: [svg art (drawn in 360×640), content html, theme index, justify]
   const T = i => THEMES[i % THEMES.length];
   // 1 · intro: rings and the year
-  X.push([t => `${blobs(t[2], t[3])}${[60, 110, 160, 210, 260].map((r, i) => `<circle class="pop" style="--d:${.1 + i * .08}s" cx="180" cy="330" r="${r}" fill="none" stroke="${t[1]}" stroke-opacity="${.5 - i * .08}" stroke-width="2"/>`).join('')}`,
-    `<div class="wr-k">${words(first + "'s")}</div><div class="wr-h xl">${lines([y], .15)}</div><div class="wr-h">${lines(['Cricket', 'Wrapped'], .4)}</div><p class="wr-p">${words(`${pl(G.length, 'game')}. ${pl(teams.length, 'team')}. Let’s go.`, .9)}</p>`, 0]);
+  X.push([t => `${blobs(t[2], t[3])}<g style="filter:drop-shadow(0 0 6px rgba(215,249,83,.55))">${[60, 110, 160, 210, 260].map((r, i) => `<circle class="pop" style="--d:${.1 + i * .08}s" cx="180" cy="330" r="${r}" fill="none" stroke="#D7F953" stroke-opacity="${.55 - i * .09}" stroke-width="2"/>`).join('')}</g>`,
+    `<div class="wr-h" style="font-size:44px;margin-bottom:2px">${lines([esc(J.name)], .1)}</div><div class="wr-h xl grad">${lines([y], .25)}</div><div class="wr-h">${lines(['Cricket Wrapped'], .5)}</div><div class="rv" style="--d:.9s;margin-top:14px"><span class="wr-chip">${pl(G.length, 'game')}</span><span class="wr-chip">${pl(teams.length, 'team')}</span></div>`, 12]);
   // 2 · every game as a dot, coloured by result
   X.push([t => blobs(t[2], t[3]),
     `<div class="wr-k">${words('This year you played')}</div><div class="wr-h l">${lines([`<span data-v="${G.length}">0</span> games`], .1)}</div><p class="wr-p">${words(byTeam ? `Most of them for ${byTeam.name}. Every dot is a game: bright ones are wins.` : 'Every dot is a game: bright ones are wins.', .4)}</p>` +
@@ -1029,7 +1032,7 @@ function teamSlides(tk, y) {
   const T = i => THEMES[i % THEMES.length], X = [];
   // top five only, always: a team Wrapped celebrates the best bits and never lists who's at the bottom
   const top5 = (list, unit, d0) => `<div class="wr-list" style="gap:9px">${list.slice(0, 5).map((x, k) => `<div class="rv" style="--d:${(d0 + k * .1).toFixed(2)}s"><div style="display:flex;justify-content:space-between;font:700 16px Inter"><span>${k + 1}. ${esc(x.p.name)}</span><b style="font:800 italic 24px var(--num)">${x.v}</b></div><div style="height:9px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:4px"><div class="grow" style="height:100%;width:${Math.max(5, Math.round(x.v / list[0].v * 100))}%;background:${k ? '#fff' : '#D7F953'};transform-origin:left;--d:${(d0 + .1 + k * .1).toFixed(2)}s"></div></div></div>`).join('')}</div>`;
-  X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words(`${TM.name} · ${y}`)}</div><div class="wr-h l">${lines(['Team', 'Wrapped'], .1)}</div><p class="wr-p">${words(`${pl(G.length, 'game')}. ${pl(apps.length, 'player')}. One team.`, .5)}</p>`, 0, 'center']);
+  X.push([t => `${blobs(t[2], t[3])}<g style="filter:drop-shadow(0 0 6px rgba(215,249,83,.55))">${[60, 110, 160, 210, 260].map((r, i) => `<circle class="pop" style="--d:${.1 + i * .08}s" cx="180" cy="330" r="${r}" fill="none" stroke="#D7F953" stroke-opacity="${.55 - i * .09}" stroke-width="2"/>`).join('')}</g>`, `<div class="wr-h" style="font-size:44px;margin-bottom:2px">${lines([esc(TM.name)], .1)}</div><div class="wr-h xl grad">${lines([y], .25)}</div><div class="wr-h">${lines(['Team Wrapped'], .5)}</div><div class="rv" style="--d:.9s;margin-top:14px"><span class="wr-chip">${pl(G.length, 'game')}</span><span class="wr-chip">${pl(apps.length, 'player')}</span><span class="wr-chip">One team</span></div>`, 12, 'center']);
   X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('The season')}</div><div class="wr-h">${lines([`${wins} wins`], .05)}</div><div class="rv" style="--d:.3s;display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:16px 0">${G.map((g, k) => `<span class="pop" title="${esc(g.opp)}" style="--d:${(.4 + k * .05).toFixed(2)}s;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:800 12px Inter;background:${g.outcome === 'W' ? '#D7F953' : 'rgba(255,255,255,.25)'};color:${g.outcome === 'W' ? '#1a0f3d' : '#fff'}">${g.outcome === 'W' ? 'W' : '·'}</span>`).join('')}</div><p class="wr-p">${words(`${totR} runs and ${totW} wickets between you.`, 1)}</p>`, 1, 'flex-start']);
   if (runs.length) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Run machines')}</div><div class="wr-h">${lines([esc(runs[0].p.short)], .05)}</div><p class="wr-p" style="margin-bottom:14px">${words(`led the way with ${runs[0].v} runs`, .3)}</p>` + top5(runs, 'runs', .5), 2, 'flex-start']);
   if (wk.length) X.push([t => blobs(t[2], t[3]), `<div class="wr-k">${words('Strike force')}</div><div class="wr-h">${lines([esc(wk[0].p.short)], .05)}</div><p class="wr-p" style="margin-bottom:14px">${words(`took ${pl(wk[0].v, 'wicket')}`, .3)}</p>` + top5(wk, 'wickets', .5), 4, 'flex-start']);
