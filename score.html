@@ -182,6 +182,12 @@
   .ptag.on { background:var(--ink); border-color:var(--ink); color:#fff; } .ptag.wk.on { background:var(--blue); border-color:var(--blue); }
   .pbtn { flex:none; width:30px; height:32px; border:0; border-radius:9px; background:transparent; color:#9aa2bd; font-size:18px; }
   .pbtn:disabled { opacity:.25; } .pbtn:active { background:#eef1f7; }
+  .pgrip { flex:none; width:34px; height:36px; display:grid; place-items:center; border:0; border-radius:9px; background:transparent; color:#aab1c8;
+    cursor:grab; touch-action:none; }   /* touch-action: the finger drags the row instead of scrolling the page */
+  .pgrip:hover { color:var(--muted); background:#f3f5fa; } .pgrip:active { cursor:grabbing; }
+  .plist.sorting .prow { transition:transform .15s ease; } .plist.sorting .prow.dragging { transition:none; }
+  .prow.dragging { position:relative; z-index:3; border-color:#9cc0fb; box-shadow:0 12px 28px rgba(16,20,46,.18); background:#fff; }
+  .plist.sorting { user-select:none; -webkit-user-select:none; }
   .k.other { display:flex; flex-direction:column; gap:1px; } .k.other small { font:500 11px -apple-system,sans-serif; letter-spacing:0; text-transform:none; color:var(--muted); }
   /* ── ball builder ── */
   .bseg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; padding:4px; border-radius:14px; background:#eef1f7; margin-bottom:4px; }
@@ -978,8 +984,8 @@ function playerRows(k) {
       <input class="pname" data-pk="${k}" data-pi="${i}" value="${esc(n)}" placeholder="Player ${i + 1}" autocomplete="off" autocapitalize="words" enterkeyhint="next">
       <button class="ptag ${cap === i ? 'on' : ''}" data-pcap="${k}" data-pi="${i}" aria-label="Captain" title="Captain">C</button>
       <button class="ptag wk ${wk === i && t.players.length ? 'on' : ''}" data-pwk="${k}" data-pi="${i}" aria-label="Wicketkeeper" title="Wicketkeeper">WK</button>
-      <button class="pbtn" data-pup="${k}" data-pi="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button>
-      <button class="pbtn" data-pdel="${k}" data-pi="${i}" aria-label="Remove">×</button></div>`;
+      <button class="pbtn" data-pdel="${k}" data-pi="${i}" aria-label="Remove">×</button>
+      <button class="pgrip" data-pgrip="${k}" data-pi="${i}" aria-label="Drag to reorder (or use the arrow keys)" title="Drag to reorder"><svg viewBox="0 0 12 18" width="12" height="18" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></button></div>`;
   return t.players.map(row).join('') + `<div class="prow add"><span class="pno">${t.players.length + 1}</span>
       <input class="pname" data-pk="${k}" data-pi="${t.players.length}" value="" placeholder="Add a player" autocomplete="off" autocapitalize="words" enterkeyhint="next"></div>`;
 }
@@ -994,6 +1000,43 @@ function remapRoles(t, fn) {
   if (t.captain != null) { const c = fn(+t.captain); t.captain = c < 0 ? null : c; }
   const w = fn(+t.keeper || 0); t.keeper = w < 0 ? 0 : w;
 }
+// Move a player within the batting order, keeping C and WK on the same people.
+function movePlayer(k, from, to) {
+  const t = draft.teams[k]; to = Math.max(0, Math.min(t.players.length - 1, to)); if (to === from) return false;
+  const [p] = t.players.splice(from, 1); t.players.splice(to, 0, p);
+  remapRoles(t, j => (j === from ? to : from < to && j > from && j <= to ? j - 1 : from > to && j >= to && j < from ? j + 1 : j));
+  saveDraft(); return true;
+}
+/* Drag the grip to reorder: the row follows the finger or pointer, the others slide aside to show where it will
+   land, and letting go drops it there. Pointer events, so mouse, touch and pen all work; arrow keys on the grip too. */
+app.addEventListener('pointerdown', e => {
+  const g = e.target.closest && e.target.closest('.pgrip'); if (!g) return;
+  e.preventDefault();
+  const k = g.dataset.pgrip, from = +g.dataset.pi, box = g.closest('.plist');
+  const rows = [...box.querySelectorAll('.prow:not(.add)')], row = rows[from]; if (!row) return;
+  const step = rows.length > 1 ? rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top : row.offsetHeight + 6;
+  const y0 = e.clientY; let to = from;
+  row.classList.add('dragging'); box.classList.add('sorting'); g.setPointerCapture(e.pointerId);
+  const move = ev => {
+    const dy = ev.clientY - y0; row.style.transform = `translateY(${dy}px)`;
+    to = Math.max(0, Math.min(rows.length - 1, Math.round(from + dy / step)));
+    rows.forEach((r, j) => { if (j === from) return;
+      const sh = from < to && j > from && j <= to ? -step : from > to && j >= to && j < from ? step : 0;
+      r.style.transform = sh ? `translateY(${sh}px)` : ''; });
+  };
+  const done = () => {
+    g.removeEventListener('pointermove', move);
+    rows.forEach(r => { r.style.transform = ''; }); row.classList.remove('dragging'); box.classList.remove('sorting');
+    if (movePlayer(k, from, to)) { redrawPlayers(k); if (navigator.vibrate) navigator.vibrate(10); }
+  };
+  g.addEventListener('pointermove', move);
+  g.addEventListener('pointerup', done, { once: true }); g.addEventListener('pointercancel', done, { once: true });
+});
+app.addEventListener('keydown', e => {
+  const g = e.target.closest && e.target.closest('.pgrip'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault(); const k = g.dataset.pgrip, i = +g.dataset.pi, to = i + (e.key === 'ArrowUp' ? -1 : 1);
+  if (movePlayer(k, i, to)) { redrawPlayers(k); const n = document.querySelector(`.pgrip[data-pgrip="${k}"][data-pi="${Math.max(0, to)}"]`); if (n) n.focus(); }
+});
 function pasteSheet(k) {
   const t = draft.teams[k];
   openSheet('Paste a list of players', `<p class="hint">One per line, in batting order. Replaces the list for ${esc(t.name || (k === 'home' ? 'the home team' : 'the away team'))}.</p>
@@ -1289,8 +1332,7 @@ app.addEventListener('click', e => {
       if (i >= t.players.length) return;
       if (d.pcap) t.captain = +t.captain === i && t.captain != null ? null : i; else t.keeper = i;
       saveDraft(); redrawPlayers(k); }
-    else if (d.pup) { const k = d.pup, t = draft.teams[k], i = +d.pi; if (i < 1) return;
-      [t.players[i - 1], t.players[i]] = [t.players[i], t.players[i - 1]]; remapRoles(t, j => (j === i ? i - 1 : j === i - 1 ? i : j)); saveDraft(); redrawPlayers(k); }
+
     else if (d.pdel) { const k = d.pdel, t = draft.teams[k], i = +d.pi;
       t.players.splice(i, 1); remapRoles(t, j => (j === i ? -1 : j > i ? j - 1 : j)); saveDraft(); redrawPlayers(k); }
     else if (d.paste) pasteSheet(d.paste);
