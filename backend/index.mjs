@@ -39,6 +39,7 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, BatchGet
 import { createHash, randomUUID, timingSafeEqual, randomInt, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import webpush from 'web-push';
+import { gunzipSync } from 'node:zlib';
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const TABLE = process.env.TABLE;
@@ -400,6 +401,22 @@ async function playhq(event, secret) {
   return res(200, { ok: true });
 }
 
+// Player career pages (players.html). The stats name children, so they never go in the public repo:
+// each group is stored here as one gzipped item per player under a long random code that only the
+// people given the link know. Read-only: groups are written from the build script with the AWS CLI.
+const PLAYERS_RE = /^[a-z0-9]{24,48}$/;
+async function players(code) {
+  if (!PLAYERS_RE.test(code)) return res(404, { error: 'not found' });
+  const r = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :p', ExpressionAttributeValues: { ':p': `players#${code}` } }));
+  if (!(r.Items || []).length) return res(404, { error: 'not found' });
+  const out = { players: {}, built: null };
+  for (const it of r.Items) {
+    const doc = JSON.parse(gunzipSync(Buffer.from(it.gz)).toString('utf8'));
+    if (it.sk === 'meta') Object.assign(out, doc); else out.players[it.sk] = doc;
+  }
+  return res(200, out);
+}
+
 export const handler = async event => {
   const route = event.routeKey, p = event.pathParameters || {};
   try {
@@ -408,6 +425,7 @@ export const handler = async event => {
     if (route === 'GET /push/key') return res(200, { key: process.env.VAPID_PUBLIC || '' });
     if (route === 'POST /auth/{action}') return p.action === 'start' ? await signinStart(event) : p.action === 'finish' ? await signinFinish(event) : res(404, { error: 'not found' });
     if (route === 'GET /me') return await me(event, 'get');
+    if (route === 'GET /players/{code}') return await players(String(p.code || '').toLowerCase());
     if (route === 'POST /me/{action}') return ['link', 'signout', 'delete'].includes(p.action) ? await me(event, p.action) : res(404, { error: 'not found' });
     const code = String(p.code || '').toLowerCase();
     if (!CODE_RE.test(code)) return res(400, { error: 'bad channel code' });

@@ -134,6 +134,7 @@ Resources:
         Auth:    { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/auth/{action}' } }
         Me:      { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET,  Path: /me } }
         MeAct:   { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/me/{action}' } }
+        Players: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET,  Path: '/players/{code}' } }
 
 Outputs:
   ApiUrl:

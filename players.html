@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Cricket careers</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+
+<!-- Player career pages. This file is only the design: the stats load from the API (GET /players/{code})
+     using the code in the link, so no player's name or numbers are in the public repo. Made from a private
+     copy by private/source/make_site.py; edit that, not this. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#040C1B; --navy2:#0d1a33; --lime:#D7F953; --ink:#e9eefb; --muted:#8d99b8; --line:rgba(255,255,255,.08);
+    --card:#0b1630; --bad:#ff6b6b; --four:#5ab0ff; --six:#ffb547; --keep:#c08bff; --num:'Barlow Condensed', system-ui, sans-serif; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--navy); color:var(--ink); font:15px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--lime); }
+  .wrap { max-width:1180px; margin:0 auto; padding:0 24px; }
+  h1, h2, h3, .num { font-family:var(--num); letter-spacing:.5px; margin:0; }
+  small { font-size:.7em; }
+
+  /* hero */
+  .hero { position:relative; overflow:hidden; padding:64px 0 44px;
+    background:radial-gradient(900px 420px at 85% -10%, rgba(215,249,83,.20), transparent 60%), radial-gradient(700px 500px at -10% 120%, rgba(90,176,255,.16), transparent 60%), linear-gradient(180deg, #071431, var(--navy)); }
+  .hero::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(115deg, transparent 0 60px, rgba(255,255,255,.025) 60px 62px); pointer-events:none; }
+  .hero .ball { position:absolute; right:-60px; top:30px; width:420px; height:420px; border-radius:50%; opacity:.18;
+    background:radial-gradient(circle at 35% 35%, #ff7a7a, #8b0f0f 70%); box-shadow:inset -30px -40px 80px rgba(0,0,0,.5); }
+  .hero .ball::before { content:''; position:absolute; inset:0; border-radius:50%; background:repeating-linear-gradient(90deg, transparent 0 196px, rgba(255,255,255,.7) 196px 199px, transparent 199px 206px, rgba(255,255,255,.7) 206px 209px, transparent 209px); transform:rotate(-28deg); }
+  .eyebrow { display:inline-flex; align-items:center; gap:10px; font:700 13px/1 var(--num); letter-spacing:3px; text-transform:uppercase; color:var(--lime); position:relative; }
+  .eyebrow::before { content:''; width:26px; height:8px; border-radius:4px; background:var(--lime); }
+  .hero h1 { position:relative; font-size:clamp(68px, 12vw, 156px); line-height:.84; font-weight:800; font-style:italic; text-transform:uppercase; margin:16px 0 12px; }
+  .hero h1 span { display:block; color:transparent; -webkit-text-stroke:2px var(--lime); }
+  .tags { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 30px; position:relative; }
+  .tag { border:1px solid var(--line); background:rgba(255,255,255,.04); border-radius:99px; padding:6px 14px; font-size:13px; color:#c9d3ee; }
+  .tag b { color:#fff; }
+  .big { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px; position:relative; z-index:1; }
+  .bigc { background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:18px; padding:16px 18px; transition:transform .2s, border-color .2s, background .2s; text-decoration:none; color:inherit; }
+  .bigc:hover { transform:translateY(-3px); border-color:rgba(215,249,83,.5); background:rgba(215,249,83,.06); }
+  .bigc .num { font-size:46px; font-weight:800; line-height:1; }
+  .bigc .lab { font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-top:6px; }
+  .bigc.hl .num { color:var(--lime); }
+
+  /* nav + filter bar */
+  .bar-top { position:sticky; top:0; z-index:20; background:rgba(4,12,27,.88); backdrop-filter:blur(14px); border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; gap:4px; overflow-x:auto; padding-top:8px; padding-bottom:6px; scrollbar-width:none; }
+  nav a { white-space:nowrap; text-decoration:none; color:var(--muted); font:700 15px var(--num); letter-spacing:1px; text-transform:uppercase; padding:7px 13px; border-radius:99px; transition:all .2s; }
+  nav a:hover, nav a.on { color:var(--navy); background:var(--lime); }
+  .filters-old { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding-bottom:10px; }
+  .filters label { font:700 11px var(--num); letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); }
+  .filters select { appearance:none; background:rgba(255,255,255,.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238d99b8'/%3E%3C/svg%3E") no-repeat right 10px center;
+    border:1px solid var(--line); color:#fff; border-radius:99px; padding:6px 28px 6px 12px; font:600 13px Inter; cursor:pointer; max-width:220px; }
+  .filters select.set { border-color:var(--lime); color:var(--lime); }
+  .years { display:flex; flex-wrap:wrap; gap:5px; align-items:center; width:100%; }
+  .years .sep { width:1px; height:18px; background:var(--line); margin:0 4px; }
+  .chip.sm { padding:4px 10px; font-size:12px; }
+  .filters .count { margin-left:auto; color:var(--muted); font-size:12px; }
+  .filters button { background:none; border:0; color:var(--lime); font:600 12px Inter; cursor:pointer; }
+
+  section { padding:60px 0 8px; scroll-margin-top:110px; }
+  body.scoped .career-only { display:none !important; }
+  .players { display:flex; gap:8px; flex-wrap:wrap; position:relative; margin-top:14px; }
+  .players button { border:1px solid var(--line); background:rgba(255,255,255,.05); color:#c9d3ee; border-radius:99px; padding:7px 16px; font:700 15px var(--num); letter-spacing:1px; text-transform:uppercase; cursor:pointer; min-height:40px; }
+  .players button.on { background:var(--lime); color:var(--navy); border-color:var(--lime); }
+  .wrapbtn { position:relative; margin-top:18px; border:0; border-radius:99px; padding:14px 22px; min-height:48px; cursor:pointer; color:#fff; font:800 18px var(--num); letter-spacing:1px; text-transform:uppercase;
+    background:linear-gradient(120deg,#ff3d7f,#7b2ff7 45%,#1ed760); box-shadow:0 10px 30px rgba(123,47,247,.35); }
+  .wrapbtn:hover { filter:brightness(1.1); }
+  .fbar { display:flex; align-items:center; gap:10px; padding-bottom:10px; min-height:48px; }
+  .fbtn { border:1px solid var(--lime); background:transparent; color:var(--lime); border-radius:99px; padding:7px 16px; min-height:40px; font:700 14px Inter; cursor:pointer; display:inline-flex; gap:8px; align-items:center; }
+  .fbtn span:not(:empty) { background:var(--lime); color:var(--navy); border-radius:99px; padding:1px 8px; font-size:12px; }
+  .fsum { flex:1; min-width:0; color:#c9d3ee; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fclear { border:0; background:none; color:var(--muted); font:600 13px Inter; cursor:pointer; min-height:40px; }
+  .fclear[hidden] { display:none; }
+  .sheet { position:fixed; inset:0; z-index:60; background:rgba(2,6,15,.6); backdrop-filter:blur(4px); display:flex; justify-content:flex-end; opacity:0; pointer-events:none; transition:opacity .2s; }
+  .sheet.on { opacity:1; pointer-events:auto; }
+  .sheet-in { width:min(440px,100%); height:100%; background:#0a1530; border-left:1px solid var(--line); display:flex; flex-direction:column; transform:translateX(30px); transition:transform .25s; }
+  .sheet.on .sheet-in { transform:none; }
+  .sheet-h { display:flex; justify-content:space-between; align-items:center; padding:18px 20px; border-bottom:1px solid var(--line); }
+  .sheet-h h3 { font:800 italic 30px var(--num); text-transform:uppercase; }
+  .sheet .x { border:0; background:rgba(255,255,255,.06); color:#fff; width:40px; height:40px; border-radius:50%; font-size:22px; cursor:pointer; }
+  #fpanel { flex:1; overflow:auto; padding:8px 20px 20px; }
+  #fpanel h4 { margin:18px 0 8px; font:700 13px var(--num); letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; }
+  #fpanel h4 button { border:0; background:none; color:var(--lime); font:600 12px Inter; cursor:pointer; text-transform:none; letter-spacing:0; }
+  #fpanel .chip { min-height:36px; }
+  .sheet-f { display:flex; gap:10px; padding:14px 20px; border-top:1px solid var(--line); }
+  .sheet-f button { flex:1; min-height:48px; border-radius:14px; font:700 15px Inter; cursor:pointer; }
+  .sheet-f .ghost { background:transparent; border:1px solid var(--line); color:#c9d3ee; }
+  .sheet-f .go { background:var(--lime); border:0; color:var(--navy); }
+  .ldc .row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0; }
+  .ldc .bar { height:10px; border-radius:6px; background:rgba(255,255,255,.06); overflow:hidden; grid-column:1 / -1; }
+  .ldc .bar i { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,#2d6fd1,#7cc4ff); transition:width .8s; }
+  .ldc .row.first .bar i { background:linear-gradient(90deg,#9cc21d,var(--lime)); }
+  .ldc .nm { font-weight:600; } .ldc .row.first .nm::after { content:' 👑'; }
+  .ldc .v { font:800 22px var(--num); }
+  /* Wrapped */
+  .wrapped { position:fixed; inset:0; z-index:80; display:none; background:#000; color:#fff; }
+  .wrapped.on { display:block; }
+  .wr-stage { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .wr-slide { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; padding:90px 8vw 80px; opacity:0; transform:scale(1.04); transition:opacity .5s, transform .6s; pointer-events:none; }
+  .wr-slide.on { opacity:1; transform:none; pointer-events:auto; }
+  .wr-slide .k { font:800 16px var(--num); letter-spacing:3px; text-transform:uppercase; opacity:.85; }
+  .wr-slide .big { font:800 italic clamp(90px,24vw,230px)/.85 var(--num); letter-spacing:-2px; margin:8px 0; }
+  .wr-slide .mid { font:800 clamp(34px,7vw,64px)/1 var(--num); text-transform:uppercase; }
+  .wr-slide p { font-size:clamp(17px,2.6vw,22px); max-width:680px; line-height:1.4; margin:14px 0 0; }
+  .wr-slide .list { margin-top:18px; display:grid; gap:10px; max-width:620px; }
+  .wr-slide .list div { display:flex; gap:14px; align-items:baseline; font-size:clamp(18px,2.6vw,24px); font-weight:600; }
+  .wr-slide .list b { font:800 clamp(30px,5vw,44px) var(--num); min-width:2.2em; }
+  .wr-slide .blob { position:absolute; border-radius:50%; filter:blur(10px); opacity:.55; animation:float 9s ease-in-out infinite alternate; pointer-events:none; }
+  @keyframes float { to { transform:translate(30px,-40px) scale(1.12); } }
+  .wr-bars { position:absolute; top:14px; left:14px; right:14px; display:flex; gap:5px; z-index:3; }
+  .wr-bars i { flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,.3); overflow:hidden; }
+  .wr-bars i b { display:block; height:100%; width:0; background:#fff; }
+  .wr-top { position:absolute; top:28px; left:14px; right:14px; display:flex; justify-content:space-between; align-items:center; z-index:4; gap:10px; }
+  .wr-top select, .wr-top button { background:rgba(0,0,0,.35); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:99px; padding:8px 14px; font:700 14px Inter; min-height:40px; cursor:pointer; }
+  .wr-nav { position:absolute; inset:80px 0 70px; display:grid; grid-template-columns:1fr 2fr; z-index:2; }
+  .wr-nav button { background:none; border:0; cursor:pointer; }
+  .wr-foot { position:absolute; bottom:18px; left:0; right:0; text-align:center; z-index:4; display:flex; gap:10px; justify-content:center; }
+  .wr-foot button { background:#fff; color:#000; border:0; border-radius:99px; padding:12px 22px; font:800 15px Inter; min-height:48px; cursor:pointer; }
+  .wr-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; max-width:560px; margin-top:20px; }
+  .wr-card div { background:rgba(0,0,0,.22); border-radius:18px; padding:14px 16px; }
+  .wr-card b { display:block; font:800 40px/1 var(--num); }
+  .wr-card span { font-size:13px; letter-spacing:1px; text-transform:uppercase; opacity:.85; }
+  @media (prefers-reduced-motion:reduce) { .wr-slide, .wr-slide .blob, .fade { transition:none; animation:none; } }
+  .sh { display:flex; align-items:end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:22px; }
+  .sh h2 { font-size:48px; font-weight:800; font-style:italic; text-transform:uppercase; line-height:1; }
+  .sh h2 em { color:var(--lime); font-style:italic; }
+  .sh p { margin:6px 0 0; color:var(--muted); max-width:640px; }
+  .grid { display:grid; gap:16px; }
+  .g2 { grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); }
+  .g3 { grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background:linear-gradient(180deg, var(--card), #081228); border:1px solid var(--line); border-radius:22px; padding:22px; min-width:0; position:relative; }
+  .card h3 { font-size:20px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:#fff; }
+  .card .sub { color:var(--muted); font-size:13px; margin:2px 0 14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { border:1px solid var(--line); background:rgba(255,255,255,.03); color:#c9d3ee; border-radius:99px; padding:6px 12px; font:600 13px Inter; cursor:pointer; transition:all .15s; }
+  .chip:hover { border-color:rgba(215,249,83,.6); }
+  .chip.on { background:var(--lime); color:var(--navy); border-color:var(--lime); }
+
+  svg text { font-family:Inter, sans-serif; }
+  .axis { fill:var(--muted); font-size:11px; }
+  .gridl { stroke:var(--line); }
+  .bar { transition:opacity .15s; cursor:pointer; }
+  .bar:hover { opacity:.75; }
+  .tip { position:fixed; pointer-events:none; z-index:50; background:#fff; color:var(--navy); border-radius:12px; padding:10px 12px; font-size:13px; box-shadow:0 12px 30px rgba(0,0,0,.4); max-width:290px; opacity:0; transform:translateY(4px); transition:opacity .12s, transform .12s; }
+  .tip.on { opacity:1; transform:none; }
+  .tip b { font-family:var(--num); font-size:22px; }
+  .tip .m { color:#56607f; font-size:12px; }
+
+  .kv { display:grid; grid-template-columns:repeat(auto-fit, minmax(105px, 1fr)); gap:10px; }
+  .kv div { background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  .kv .num { font-size:30px; font-weight:800; line-height:1; }
+  .kv span { display:block; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); margin-top:5px; }
+
+  .top { display:flex; flex-direction:column; gap:8px; }
+  .inn { display:flex; align-items:center; gap:14px; padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.03); border:1px solid var(--line); cursor:pointer; transition:background .15s; }
+  .inn:hover { background:rgba(215,249,83,.07); }
+  .inn .num { font-size:34px; font-weight:800; min-width:72px; color:var(--lime); }
+  .inn .num small { font-size:18px; color:var(--muted); }
+  .inn .d { font-size:13px; color:#c9d3ee; line-height:1.35; }
+  .inn .d em { font-style:normal; color:var(--muted); }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--muted); margin-top:10px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+
+  /* infographic strip */
+  .facts { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; }
+  .fact { border-radius:22px; padding:22px; background:linear-gradient(135deg, rgba(215,249,83,.14), rgba(215,249,83,.02)); border:1px solid rgba(215,249,83,.25); }
+  .fact:nth-child(3n+2) { background:linear-gradient(135deg, rgba(90,176,255,.16), rgba(90,176,255,.02)); border-color:rgba(90,176,255,.28); }
+  .fact:nth-child(3n) { background:linear-gradient(135deg, rgba(192,139,255,.16), rgba(192,139,255,.02)); border-color:rgba(192,139,255,.28); }
+  .fact .num { font-size:58px; font-weight:800; line-height:.95; }
+  .fact .num small { font-size:24px; }
+  .fact p { margin:8px 0 0; color:#c9d3ee; font-size:14px; }
+  .icons { display:flex; flex-wrap:wrap; gap:3px; margin-top:12px; }
+  .icons i { width:9px; height:9px; border-radius:50%; background:var(--six); display:block; }
+  .icons i.f { background:var(--four); width:7px; height:7px; margin:1px; }
+
+  /* milestones */
+  .miles { position:relative; display:flex; gap:14px; overflow-x:auto; padding:8px 2px 18px; scroll-snap-type:x mandatory; }
+  .mile { flex:0 0 220px; scroll-snap-align:start; border-radius:18px; padding:16px; background:rgba(255,255,255,.035); border:1px solid var(--line); cursor:pointer; position:relative; }
+  .mile::before { content:''; position:absolute; top:-6px; left:18px; width:12px; height:12px; border-radius:50%; background:var(--lime); box-shadow:0 0 0 4px rgba(215,249,83,.2); }
+  .mile .when { font-size:12px; color:var(--muted); }
+  .mile .num { font-size:36px; font-weight:800; color:#fff; line-height:1.05; margin:4px 0; }
+  .mile .what { font-size:13px; color:#c9d3ee; }
+
+  /* heatmap */
+  .heat { display:grid; gap:4px; font-size:13px; }
+  .heat .h { color:var(--muted); font:700 12px var(--num); letter-spacing:1px; text-transform:uppercase; align-self:end; padding:4px; }
+  .heat .r { color:#c9d3ee; font-weight:600; padding:10px 6px; align-self:center; }
+  .heat .c { border-radius:10px; padding:10px 6px; text-align:center; cursor:pointer; transition:transform .12s; min-height:52px; display:flex; flex-direction:column; justify-content:center; }
+  .heat .c:hover { transform:scale(1.05); }
+  .heat .c b { font:800 22px var(--num); display:block; line-height:1; }
+  .heat .c span { font-size:10px; opacity:.75; }
+  .heat .c.empty { background:rgba(255,255,255,.02); cursor:default; color:var(--muted); }
+  .vs { display:grid; grid-template-columns:1fr auto 1fr; gap:12px; align-items:center; text-align:center; }
+  .vs .side { border-radius:18px; padding:16px 10px; background:rgba(255,255,255,.03); border:1px solid var(--line); }
+  .vs .side .num { font-size:44px; font-weight:800; line-height:1; }
+  .vs .side .l { font-size:11px; letter-spacing:1.4px; text-transform:uppercase; color:var(--muted); margin-top:6px; }
+  .vs .side .s { font-size:12px; color:#c9d3ee; margin-top:6px; }
+  .vs .x { font:800 italic 26px var(--num); color:var(--muted); }
+
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; font:700 12px var(--num); letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); padding:10px 8px; border-bottom:1px solid var(--line); cursor:pointer; user-select:none; white-space:nowrap; }
+  th:hover { color:#fff; }
+  td { padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr.row { cursor:pointer; transition:background .12s; }
+  tr.row:hover { background:rgba(255,255,255,.03); }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .res { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px; font:800 13px var(--num); }
+  .res.W { background:var(--lime); color:var(--navy); } .res.L { background:rgba(255,107,107,.18); color:var(--bad); } .res.T, .res.D, .res.NR { background:rgba(255,255,255,.08); color:#c9d3ee; }
+  tr.det td { background:rgba(215,249,83,.04); padding:0; }
+  .detail { padding:16px 18px; display:grid; gap:14px; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); }
+  .detail h4 { margin:0 0 6px; font:700 13px var(--num); letter-spacing:1.5px; text-transform:uppercase; color:var(--lime); }
+  .detail p { margin:0; color:#c9d3ee; font-size:13px; }
+  .scroll { overflow-x:auto; }
+  .note { color:var(--muted); font-size:12px; margin-top:10px; }
+  .pill { font-size:11px; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,.07); color:var(--muted); margin-left:6px; }
+  footer { color:var(--muted); font-size:12px; padding:50px 0 60px; text-align:center; }
+  .fade { opacity:0; transform:translateY(16px); transition:opacity .6s, transform .6s; }
+  .fade.in { opacity:1; transform:none; }
+  @media (max-width:600px) { .wrap { padding:0 16px; } .sh h2 { font-size:36px; } .bigc .num { font-size:36px; } .hero .ball { width:240px; height:240px; } }
+  @media print { .bar-top, .tip { display:none; } .fade { opacity:1; transform:none; } body { background:#040C1B; -webkit-print-color-adjust:exact; print-color-adjust:exact; } section { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<div class="tip" id="tip"></div>
+<div class="sheet" id="sheet" aria-hidden="true"><div class="sheet-in">
+  <div class="sheet-h"><h3>Filters</h3><button class="x" id="sheetX" aria-label="Close">×</button></div>
+  <div id="fpanel"></div>
+  <div class="sheet-f"><button class="ghost" id="fReset">Reset</button><button class="go" id="fApply">Show <span id="fApplyN"></span></button></div>
+</div></div>
+<div class="wrapped" id="wrapped" aria-hidden="true"></div>
+
+<header class="hero">
+  <div class="ball"></div>
+  <div class="wrap">
+    <div class="eyebrow">Career file · <span id="span"></span></div>
+    <div class="players" id="players"></div>
+    <h1 id="pname">Loading<span>players</span></h1>
+    <div class="tags" id="tags"></div>
+    <div class="big" id="big"></div>
+    <button class="wrapbtn" id="openWrap">Open <b id="wrapYearBtn">2026</b> Wrapped</button>
+  </div>
+</header>
+
+<div class="bar-top">
+  <nav><div class="wrap">
+    <a href="#story">Story</a><a href="#overview">Journey</a><a href="#batting">Batting</a><a href="#splits">Splits</a><a href="#bowling">Bowling</a><a href="#keeping">Keeping</a><a href="#people">Mates & rivals</a><a href="#leaders">Leaderboard</a><a href="#seasons">Seasons</a><a href="#games">Every game</a>
+  </div></nav>
+  <div class="wrap fbar"><button class="fbtn" id="fbtn">Filters<span id="fcount"></span></button><div class="fsum" id="fsum"></div><button class="fclear" id="fclear">Clear</button></div>
+</div>
+
+<main class="wrap">
+  <section id="story" class="fade career-only">
+    <div class="sh"><div><h2>By the <em>numbers</em></h2><p id="storySub"></p></div></div>
+    <div class="facts" id="facts"></div>
+    <div class="card" style="margin-top:16px"><h3>Milestones</h3><div class="sub">The big days on the scorecards. Swipe along, tap one for the game.</div><div class="miles" id="miles"></div></div>
+  </section>
+
+  <section id="overview" class="fade career-only">
+    <div class="sh"><div><h2>The <em>journey</em></h2><p>Every season. Bars are runs, the lime line is wickets, the purple dots are catches, stumpings and run outs. Tap a season to open it.</p></div></div>
+    <div class="card"><div id="arc"></div><div class="legend"><span><i style="background:var(--four)"></i>Runs</span><span><i style="background:var(--lime)"></i>Wickets</span><span><i style="background:var(--keep)"></i>Dismissals in the field</span></div></div>
+    <div class="grid g3" style="margin-top:16px" id="highlights"></div>
+  </section>
+
+  <section id="batting" class="fade">
+    <div class="sh"><div><h2>Batting</h2><p id="batSub"></p></div></div>
+    <div class="card">
+      <h3>Every innings</h3><div class="sub">Height is runs, colour is how it ended, the white line is his average over the last five. Tap a bar for the game.</div>
+      <div id="tl"></div><div class="legend" id="tlLegend"></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3>Numbers</h3><div class="sub" id="batNumSub"></div><div class="kv" id="batKV"></div></div>
+      <div class="card"><h3>Top innings</h3><div class="sub">His biggest scores. Tap one for the full game.</div><div class="top" id="topInn"></div></div>
+      <div class="card"><h3>How the innings ended</h3><div class="sub">Out, and how, or still there at the end.</div><div id="outs"></div></div>
+      <div class="card"><h3>How he got out, season by season</h3><div class="sub">Each bar is a season's innings, split by how they ended.</div><div id="outSeason"></div></div>
+      <div class="card"><h3>Where the runs come from</h3><div class="sub">Runs from fours, sixes and running.</div><div id="rsrc"></div></div>
+      <div class="card"><h3>Score ranges</h3><div class="sub">How often each size of score comes up.</div><div id="dist"></div></div>
+      <div class="card"><h3>Batting position</h3><div class="sub">Average at each spot in the order (innings in grey).</div><div id="pos"></div></div>
+    </div>
+  </section>
+
+  <section id="splits" class="fade">
+    <div class="sh"><div><h2>The <em>splits</em></h2><p>Where, when and how he scores. Pick a measure, then read across. Every cell opens its games.</p></div><div class="chips" id="metric"></div></div>
+    <div class="card scroll"><h3>Side × season</h3><div class="sub" id="heatSub"></div><div id="heat"></div></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3>Setting a target or chasing</h3><div class="sub">Batting first against batting second.</div><div id="chase"></div></div>
+      <div class="card"><h3>In wins and in losses</h3><div class="sub">How his numbers look on the winning side.</div><div id="wl"></div></div>
+      <div class="card"><h3>By format</h3><div class="sub">One-dayers, T20s and longer games.</div><div id="byFmt"></div></div>
+      <div class="card"><h3>By competition</h3><div class="sub">Every competition with scorecards on file.</div><div id="byComp"></div></div>
+      <div class="card"><h3>By team</h3><div class="sub">Every side he has played for, best first.</div><div id="byTeam"></div></div>
+      <div class="card"><h3>By kind of side</h3><div class="sub">Club, school, and rep or tournament cricket.</div><div id="bySide"></div></div>
+    </div>
+  </section>
+
+  <section id="bowling" class="fade">
+    <div class="sh"><div><h2>Bowling</h2><p id="bowlSub"></p></div></div>
+    <div class="card"><h3>Spell by spell</h3><div class="sub">Bars are wickets, the orange line is economy (runs an over). Tap a spell for the game.</div><div id="spells"></div></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3>Numbers</h3><div class="sub" id="bowlNumSub"></div><div class="kv" id="bowlKV"></div></div>
+      <div class="card"><h3>Best figures</h3><div class="sub">Most wickets, then fewest runs.</div><div class="top" id="topBowl"></div></div>
+      <div class="card"><h3>How he takes his wickets</h3><div class="sub" id="wkHowSub">Every wicket on the scorecards, by how the batter was out.</div><div id="wkHow"></div></div>
+      <div class="card"><h3>Who he gets out</h3><div class="sub">His wickets by the batter's place in the order.</div><div id="wkPos"></div></div>
+      <div class="card"><h3>Big wickets</h3><div class="sub">The biggest innings he brought to an end.</div><div class="top" id="wkBig"></div></div>
+      <div class="card"><h3>Wickets by season</h3><div class="sub">From the scorecards, split by how they fell.</div><div id="wkSeason"></div></div>
+    </div>
+  </section>
+
+  <section id="keeping" class="fade">
+    <div class="sh"><div><h2>Behind the <em>stumps</em></h2><p>Gloves on or in the ring: every catch, stumping and run out. Career totals from PlayHQ, then game by game from the scorecards.</p></div></div>
+    <div class="grid g2">
+      <div class="card career-only"><h3>Career dismissals</h3><div class="sub" id="keepSub"></div><div id="keepDonut"></div></div>
+      <div class="card career-only"><h3>Season by season</h3><div class="sub">Catches, stumpings and run outs each season.</div><div id="keepSeasons"></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3>Stumpings by bowler</h3><div class="sub">Who was bowling when he whipped the bails off.</div><div id="stBy"></div></div>
+      <div class="card"><h3>Caught behind by bowler</h3><div class="sub">Who found the edge for him.</div><div id="ctBy"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Game by game</h3><div class="sub">From the scorecards, which record catches by the keeper separately from catches in the field. Follows the filters at the top. Tap a game.</div><div id="keepGames"></div></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3>From the scorecards</h3><div class="sub" id="keepNumSub"></div><div class="kv" id="keepKV"></div></div>
+      <div class="card"><h3>Whose wicket</h3><div class="sub">Batters he caught, stumped or ran out, by their place in the order.</div><div id="keepPos"></div></div>
+    </div>
+  </section>
+
+  <section id="people" class="fade">
+    <div class="sh"><div><h2>Mates & <em>rivals</em></h2><p>The teammates he combines with and the opponents he keeps running into, straight from the scorecards. Follows the filters at the top.</p></div></div>
+    <div class="grid g3">
+      <div class="card"><h3>Keeping partners</h3><div class="sub">Bowlers he has caught or stumped batters off.</div><div class="top" id="pKeep"></div></div>
+      <div class="card"><h3>Catching for him</h3><div class="sub">Teammates who took catches off his bowling.</div><div class="top" id="pCatch"></div></div>
+      <div class="card"><h3>Run-out partners</h3><div class="sub">Who was on the other end of his run outs.</div><div class="top" id="pRun"></div></div>
+      <div class="card"><h3>Favourite victims</h3><div class="sub">Batters he has dismissed the most, any way at all.</div><div class="top" id="pVictim"></div></div>
+      <div class="card"><h3>Nemesis</h3><div class="sub">Bowlers who have got him out the most.</div><div class="top" id="pNemesis"></div></div>
+      <div class="card"><h3>Safe hands</h3><div class="sub">Fielders who have caught or run him out.</div><div class="top" id="pCaughtBy"></div></div>
+    </div>
+  </section>
+
+  <section id="leaders" class="fade">
+    <div class="sh"><div><h2>The <em>leaderboard</em></h2><p id="ldSub"></p></div><div class="chips" id="ldMode"></div></div>
+    <div class="grid g3" id="ld"></div>
+    <div class="card" style="margin-top:16px"><h3>Together</h3><div class="sub" id="tgSub"></div><div class="kv" id="tg"></div></div>
+  </section>
+
+  <section id="seasons" class="fade career-only">
+    <div class="sh"><div><h2>Season by <em>season</em></h2><p>Totals as PlayHQ keeps them. Tap a season to see its games where scorecards exist.</p></div></div>
+    <div class="card scroll"><table id="stab"></table><div class="note">The three earliest seasons are shown together. Older seasons have fewer balls recorded, so averages and strike rates there are rough.</div></div>
+  </section>
+
+  <section id="games" class="fade">
+    <div class="sh"><div><h2>Every <em>game</em></h2><p id="gSub"></p></div></div>
+    <div class="card scroll"><table id="gtab"></table></div>
+  </section>
+</main>
+<footer>From PlayHQ scorecards and records · <span id="built"></span></footer>
+
+<script src="backend.js"></script>
+<script>
+// Load the group named by the code in the link, then start the page. Without a valid code there is nothing to show.
+(async () => {
+  const code = decodeURIComponent(location.hash.slice(1)).split('~')[0], say = t => { document.querySelector('main').innerHTML = `<section><div class="card"><h3>${t}</h3></div></section>`; };
+  if (!/^[a-z0-9]{24,48}$/.test(code)) return say('This page needs the full link it was shared with.');
+  try {
+    const r = await fetch(window.CRICKET_BACKEND.api + '/players/' + code);
+    if (!r.ok) return say(r.status === 404 ? 'This link doesn’t match a group of players.' : 'Couldn’t load the stats just now. Try again in a minute.');
+    const d = await r.json(); window.PLAYERS = d.players; window.BUILT = d.built; window.PLAYERS_CODE = code;
+  } catch (e) { return say('Couldn’t load the stats just now. Check your connection and try again.'); }
+  const m = document.createElement('script'); m.textContent = document.getElementById('main').textContent; document.body.appendChild(m);
+})();
+</script>
+<script type="text/plain" id="main">
+const PL = window.PLAYERS || {}, PKEYS = Object.keys(PL);
+// On cricketscores.co the address is #<group code>~<view>: the code fetched the data and must stay in the link.
+const CODE = window.PLAYERS_CODE || '';
+const viewOf = () => { const h = decodeURIComponent(location.hash.slice(1)); return CODE ? (h.startsWith(CODE) ? h.slice(CODE.length + 1) : '') : h; };
+const go = v => { location.hash = CODE ? CODE + (v ? '~' + v : '') : v; };
+const linkTo = v => location.href.split('#')[0] + '#' + (CODE ? CODE + '~' : '') + v;
+// in-page links scroll instead of changing the address, so the code and the player stay put
+document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; const t = document.getElementById(a.getAttribute('href').slice(1)); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth' }); } });
+let J = PL[PKEYS[0]];
+const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (n, d = 0) => n == null || !isFinite(n) ? '–' : Number(n).toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const shortSeason = k => k.replace('Summer ', '').replace(' – ', '–');
+const dateStr = d => d ? new Date(d + 'T12:00').toLocaleDateString('en-NZ', { day:'numeric', month:'short', year:'numeric' }) : '';
+const club = g => /WBHS|Westlake/i.test(g.team) ? 'Westlake Boys High' : 'East Coast Bays';
+// the kind of side: club league cricket, school cricket, or a rep or tournament team
+const side = g => /WBHS|Westlake/i.test(g.team) ? 'School' : /Year|Y8|Y10|Allstars/i.test(g.team) ? 'Rep & tournaments' : 'Club';
+let CAREER = J.career;
+// Years switched on (all to start). Totals add up the selected seasons; with every season on they are PlayHQ's career totals.
+let SEL = new Set(J.seasons.map(s => s.key));
+const endYear = k => { const m = k.match(/(\d{4})\/(\d{2})$/); return m ? 2000 + +m[2] : +(k.match(/\d{4}/) || [0])[0]; };
+let C = CAREER;
+function agg() {
+  if (SEL.size === J.seasons.length) return CAREER;
+  const S = J.seasons.filter(s => SEL.has(s.key)), sum = (p, k) => S.reduce((a, s) => a + (s[p][k] || 0), 0), o = { bat: {}, bowl: {}, fld: {} };
+  ['r', 'inn', 'no', 'c100', 'c50', 'f4', 's6', 'bf'].forEach(k => o.bat[k] = sum('bat', k));
+  ['w', 'm', 'inn', 'r'].forEach(k => o.bowl[k] = sum('bowl', k));
+  Object.keys(CAREER.fld).forEach(k => o.fld[k] = sum('fld', k));
+  const hs = S.map(s => s.bat.hs).filter(v => v != null); o.bat.hs = hs.length ? Math.max(...hs) : '–';
+  const bb = S.map(s => s.bowl.best).filter(Boolean).map(b => b.split('/').map(Number)).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0]; o.bowl.best = bb ? bb.join('/') : '–';
+  return o;
+}
+const HOW = { caught:['Caught','#5ab0ff'], bowled:['Bowled','#ff6b6b'], lbw:['LBW','#ff9d5c'], runout:['Run out','#ffd166'], stumped:['Stumped','#c08bff'], hitwicket:['Hit wicket','#ff7ab6'], other:['Other','#8d99b8'], notout:['Not out','#D7F953'], retired:['Retired','#D7F953'] };
+
+/* ---------- tooltip ---------- */
+const tip = $('#tip');
+function showTip(e, html) { tip.innerHTML = html; tip.classList.add('on'); moveTip(e); }
+function moveTip(e) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 14; if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip() { tip.classList.remove('on'); }
+function bindTips(root, fn) {
+  root.querySelectorAll('[data-t]').forEach(el => {
+    el.addEventListener('mousemove', e => showTip(e, fn(el.dataset.t)));
+    el.addEventListener('mouseleave', hideTip);
+    el.addEventListener('click', () => { hideTip(); if (el.dataset.g) openGame(el.dataset.g); else if (el.dataset.s) openSeason(el.dataset.s); });
+  });
+}
+
+/* ---------- innings and spells from the scorecards ---------- */
+const INN = [], SPELL = [];
+const uniq = a => [...new Set(a)];
+let gamesSeasons = [];
+Object.values(PL).forEach(p => p.games.forEach(g => { g.club = club(g); g.side = side(g); }));
+function loadPlayer(k) {
+  // switch every view to one player's data; filters reset because teams and seasons differ
+  J = PL[k] || PL[PKEYS[0]]; CAREER = J.career; C = CAREER;
+  INN.length = 0; SPELL.length = 0;
+  J.games.forEach(g => { g.bat.forEach((b, i) => INN.push({ ...b, g, i })); g.bowl.forEach(b => SPELL.push({ ...b, g })); });
+  gamesSeasons = uniq(J.games.map(g => g.season));
+  SEL = new Set(J.seasons.map(s => s.key)); Object.keys(F).forEach(x => F[x] = '');
+  LAST3 = Math.max(...J.seasons.map(s => endYear(s.key))) - 2;
+}
+
+/* ---------- page-wide filters: everything below the hero follows them ---------- */
+const F = { club:'', side:'', team:'', fmt:'', comp:'' };
+const FDEF = [['club', 'Club', g => g.club], ['side', 'Side', g => g.side], ['team', 'Team', g => g.team], ['fmt', 'Format', g => g.fmt || 'Other'], ['comp', 'Competition', g => g.comp]];
+const pass = (g, skip) => SEL.has(g.season) && FDEF.every(([k, , f]) => k === skip || !F[k] || f(g) === F[k]);
+const GS = () => J.games.filter(g => pass(g)), IS = () => INN.filter(i => pass(i.g)), SS = () => SPELL.filter(s => pass(s.g));
+let DRAFT = null;
+function fSummary() {
+  const yrs = J.seasons.filter(x => SEL.has(x.key)), parts = [];
+  parts.push(yrs.length === J.seasons.length ? 'All years' : yrs.map(x => shortSeason(x.key).replace('2020/21–2022/23', '2020–23').replace('2020/21–2023/24', '2020–24')).join(', '));
+  FDEF.forEach(([k, l]) => F[k] && parts.push(F[k]));
+  return parts;
+}
+function filters() {
+  const parts = fSummary(), n = parts.length - 1 + (SEL.size < J.seasons.length ? 1 : 0);
+  $('#fcount').textContent = n || '';
+  $('#fsum').textContent = `${parts.join(' · ')} — ${GS().length} games, ${IS().length} innings`;
+  $('#fclear').hidden = !n;
+  document.body.classList.toggle('scoped', scoped());
+}
+function openSheet() { DRAFT = { sel: new Set(SEL), f: { ...F } }; drawSheet(); $('#sheet').classList.add('on'); $('#sheet').setAttribute('aria-hidden', 'false'); }
+function closeSheet() { $('#sheet').classList.remove('on'); $('#sheet').setAttribute('aria-hidden', 'true'); }
+function drawSheet() {
+  const D = DRAFT, passD = (g, skip) => D.sel.has(g.season) && FDEF.every(([k, , f]) => k === skip || !D.f[k] || f(g) === D.f[k]);
+  const yr = k => shortSeason(k).replace('2020/21–2022/23', '2020–23').replace('2020/21–2023/24', '2020–24');
+  let h = `<h4>Years <span><button data-y="all">All</button> · <button data-y="last3">Last 3</button></span></h4><div class="chips">${J.seasons.map(x => `<button class="chip ${D.sel.has(x.key) ? 'on' : ''}" data-y="${esc(x.key)}">${esc(yr(x.key))}</button>`).join('')}</div>`;
+  FDEF.forEach(([k, l, f]) => {
+    const vals = uniq(J.games.filter(g => passD(g, k)).map(f)).sort((a, b) => a.localeCompare(b));
+    if (vals.length < 2 && !D.f[k]) return;   // nothing to choose between
+    h += `<h4>${l}</h4><div class="chips"><button class="chip ${!D.f[k] ? 'on' : ''}" data-k="${k}" data-v="">All</button>${vals.map(v => `<button class="chip ${D.f[k] === v ? 'on' : ''}" data-k="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+  });
+  $('#fpanel').innerHTML = h;
+  $('#fApplyN').textContent = `${J.games.filter(g => passD(g)).length} games`;
+  $('#fpanel').querySelectorAll('[data-y]').forEach(b => b.onclick = () => {
+    const y = b.dataset.y;
+    if (y === 'all') J.seasons.forEach(x => D.sel.add(x.key));
+    else if (y === 'last3') { D.sel.clear(); J.seasons.forEach(x => endYear(x.key) >= LAST3 && D.sel.add(x.key)); }
+    else if (D.sel.has(y)) { if (D.sel.size > 1) D.sel.delete(y); } else D.sel.add(y);
+    drawSheet();
+  });
+  $('#fpanel').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { D.f[b.dataset.k] = b.dataset.v; drawSheet(); });
+}
+function applyDraft() { SEL = DRAFT.sel; Object.assign(F, DRAFT.f); closeSheet(); renderKeep(); }
+// re-render without the page jumping: keep the section at the top of the screen where it was
+function renderKeep(fn = renderAll) {
+  const top = 120, secs = [...document.querySelectorAll('main section')].filter(x => x.offsetParent);
+  const anchor = secs.find(x => x.getBoundingClientRect().bottom > top) || secs[0], before = anchor ? anchor.getBoundingClientRect().top : 0;
+  fn();
+  if (anchor && anchor.offsetParent) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+  else if (anchor) document.querySelector('main section:not(.career-only)')?.scrollIntoView();
+}
+$('#fbtn').onclick = openSheet; $('#sheetX').onclick = closeSheet; $('#fApply').onclick = applyDraft;
+$('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
+$('#fReset').onclick = () => { DRAFT = { sel: new Set(J.seasons.map(x => x.key)), f: Object.fromEntries(Object.keys(F).map(k => [k, ''])) }; drawSheet(); };
+$('#fclear').onclick = () => { J.seasons.forEach(x => SEL.add(x.key)); Object.keys(F).forEach(k => F[k] = ''); renderKeep(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeWrap(); } });
+function renderFiltered() { filters(); batting(); splits(); bowling(); wickets(); keepGames(); keepBy(); people(); leaders(); games(); }
+let LAST3 = 0;
+// everything that reads the career totals follows the years too
+function renderAll() { C = agg(); filters(); hero(); story(); arc(); highlights(); keeping(); seasons(); renderFiltered(); countUp($('#big')); countUp($('#facts')); }
+
+/* ---------- hero ---------- */
+const scoped = () => Object.values(F).some(Boolean);
+function hero() {
+const yrs = uniq(J.games.map(g => g.date && g.date.slice(0, 4)).filter(Boolean)).sort();
+$('#span').textContent = '2020 – ' + (yrs.pop() || '2026');
+const [first, ...rest] = J.name.split(' ');
+$('#pname').innerHTML = `${esc(first)}<span>${esc(rest.join(' '))}</span>`;
+document.title = J.name + ' · Cricket career';
+$('#players').innerHTML = PKEYS.length > 1 ? PKEYS.map(k => `<button class="${k === J.key ? 'on' : ''}" data-p="${k}">${esc(PL[k].short)}</button>`).join('') : '';
+$('#players').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.p));
+$('#tags').innerHTML = [[J.role, ''], ['East Coast Bays', 'CC'], ['Westlake Boys', 'High School'], [`${J.games.length}`, 'scorecards on file']].map(([a, b]) => `<span class="tag"><b>${esc(a)}</b> ${b}</span>`).join('');
+$('#wrapYearBtn').textContent = wrapYears()[0] || '';
+if (scoped()) {
+  // a side, team, format or competition is picked: the career totals don't apply, so show the scorecards' numbers
+  const I = IS(), S = SS(), b = batStats(I), w = S.reduce((a, x) => a + x.w, 0), G = GS(), kd = G.reduce((a, g) => a + g.fld.cwk + g.fld.st, 0);
+  const best = [...S].sort((a, x) => x.w - a.w || a.r - x.r)[0];
+  const B2 = [['Runs', b.runs, 'hl'], ['Innings', b.n], ['Average', b.avg, '', 1], ['Strike rate', b.sr, '', 0], ['Highest', b.hs], ['Sixes', b.s6], ['Wickets', w, 'hl'], ['Best', best ? `${best.w}/${best.r}` : '–'], ['Keeper dismissals', kd, 'hl'], ['Games', G.length]];
+  $('#big').innerHTML = B2.map(([l, v, c, d]) => `<div class="bigc ${c || ''}"><div class="num" ${typeof v === 'number' ? `data-v="${v}" data-d="${d || 0}"` : ''}>${typeof v === 'number' ? 0 : esc(v)}</div><div class="lab">${l}</div></div>`).join('');
+  return;
+}
+const keepD = C.fld.cwk + C.fld.st;
+const BIG = [['Runs', C.bat.r, 'hl', '#batting'], ['Innings', C.bat.inn, '', '#batting'], ['Average', C.bat.r / Math.max(1, C.bat.inn - C.bat.no), '', '#batting', 1],
+  ['Highest', C.bat.hs, '', '#batting'], ['Fifties', C.bat.c50, '', '#batting'], ['Sixes', C.bat.s6, '', '#batting'],
+  ['Wickets', C.bowl.w, 'hl', '#bowling'], ['Best', C.bowl.best, '', '#bowling'], ['Keeper dismissals', keepD, 'hl', '#keeping'], ['Catches', C.fld.c, '', '#keeping']];
+$('#big').innerHTML = BIG.map(([l, v, c, h, d]) => `<a class="bigc ${c}" href="${h}"><div class="num" ${typeof v === 'number' ? `data-v="${v}" data-d="${d || 0}"` : ''}>${typeof v === 'number' ? 0 : esc(v)}</div><div class="lab">${l}</div></a>`).join('');
+}
+function countUp(root) {
+  root.querySelectorAll('[data-v]').forEach(el => {
+    const v = parseFloat(el.dataset.v), d = +el.dataset.d || 0; if (!isFinite(v)) return;
+    const t0 = performance.now(), dur = 1500;
+    const step = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(v * e, d); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+
+/* ---------- story: infographic facts and milestones ---------- */
+function story() {
+  $('#storySub').textContent = `${J.seasons.length + 2} summers of cricket, ${J.games.length} of them on full scorecards.`;
+  const INN_ = INN.filter(i => SEL.has(i.g.season)), SP_ = SPELL.filter(s => SEL.has(s.g.season)), G_ = J.games.filter(g => SEL.has(g.season));
+  const keepD = C.fld.cwk + C.fld.st, nS = J.seasons.filter(s => SEL.has(s.key)).length + (SEL.has('Summer 2020/21 – 2022/23') ? 2 : 0);
+  const runRuns = Math.max(0, C.bat.r - C.bat.f4 * 4 - C.bat.s6 * 6), km = runRuns * 2 * 20.12 / 1000 / 2; // each run is one length of 20.12 m
+  const bndry = Math.round((C.bat.f4 * 4 + C.bat.s6 * 6) / C.bat.r * 100);
+  const keeperShare = Math.round(keepD / (C.fld.c + C.fld.st + C.fld.ro) * 100);
+  const icons = '<div class="icons">' + Array.from({ length: C.bat.s6 }, () => '<i></i>').join('') + '</div>';
+  const fours = '<div class="icons">' + Array.from({ length: C.bat.f4 }, () => '<i class="f"></i>').join('') + '</div>';
+  const F_ = [
+    [`<span data-v="${C.bat.r}">0</span>`, `${nS === J.seasons.length + 2 ? 'career runs' : 'runs in the years picked'}, from ${C.bat.inn} innings across ${nS} season${nS > 1 ? 's' : ''}.`],
+    [`<span data-v="${C.bat.s6}">0</span>`, 'sixes. Every orange dot is one of them.' + icons],
+    [`<span data-v="${C.bat.f4}">0</span>`, 'fours. That’s ' + fmt(C.bat.f4 * 4) + ' runs without running a step.' + fours],
+    [`<span data-v="${km}" data-d="1">0</span><small> km</small>`, `run between the wickets for the ${fmt(runRuns)} runs that weren’t boundaries.`],
+    [`<span data-v="${bndry}">0</span><small>%</small>`, 'of his runs come in boundaries.'],
+    [`<span data-v="${keepD}">0</span>`, `dismissals with the gloves on: ${C.fld.cwk} caught behind, ${C.fld.st} stumped. That’s ${keeperShare}% of everything he’s had a hand in.`],
+    [`<span data-v="${C.bowl.w}">0</span>`, `wickets with the ball, best ${C.bowl.best}, at ${fmt(C.bowl.r / C.bowl.w, 1)} runs each.`],
+    [`<span data-v="${uniq(G_.map(g => g.team)).length}">0</span>`, 'different teams on the scorecards: club, school and tournament sides.'],
+  ];
+  $('#facts').innerHTML = F_.map(([n, p]) => `<div class="fact"><div class="num">${n}</div><p>${p}</p></div>`).join('');
+  // milestones from the scorecards, in date order
+  const M = [], seen = new Set();
+  const used = new Set(), add = (inn, title, what) => { if (inn && !seen.has(title) && !used.has(inn.g.id)) { seen.add(title); used.add(inn.g.id); M.push({ g: inn.g, title, what }); } };
+  const byDate = [...INN_].sort((a, b) => (a.g.date || '').localeCompare(b.g.date || ''));
+  add(byDate.find(i => i.r >= 50), 'First fifty on file', i => `${i.r}${i.out ? '' : '*'}`);
+  const hs = [...INN_].sort((a, b) => b.r - a.r)[0]; add(hs, 'Highest score on file', 0);
+  const most6 = [...INN_].sort((a, b) => b.s6 - a.s6)[0]; if (most6 && most6.s6 >= 2) add(most6, 'Most sixes in an innings', 0);
+  byDate.filter(i => i.r >= 50).forEach((i, k) => k && add(i, `Fifty #${k + 1} on file`, 0));
+  const bb = [...SP_].sort((a, b) => b.w - a.w || a.r - b.r)[0]; if (bb) M.push({ g: bb.g, title: 'Best bowling on file', big: `${bb.w}/${bb.r}`, what: `off ${bb.o} overs` });
+  const kp = [...G_].sort((a, b) => (b.fld.cwk + b.fld.st) - (a.fld.cwk + a.fld.st))[0]; if (kp && kp.fld.cwk + kp.fld.st >= 2) M.push({ g: kp, title: 'Big day behind the stumps', big: `${kp.fld.cwk + kp.fld.st}`, what: `${kp.fld.cwk} caught, ${kp.fld.st} stumped` });
+  M.forEach(m => { if (!m.big) { const i = INN.find(x => x.g === m.g && (x.r >= 50 || x.s6 >= 2 || x === hs)) || INN.find(x => x.g === m.g); m.big = `${i.r}${i.out ? '' : '*'}`; m.what = `off ${i.b ?? '?'} balls · ${i.f4}×4 ${i.s6}×6`; } });
+  M.sort((a, b) => (a.g.date || '').localeCompare(b.g.date || ''));
+  $('#miles').innerHTML = M.map(m => `<div class="mile" data-g="${m.g.id}"><div class="when">${dateStr(m.g.date)}</div><div style="font:700 13px var(--num);letter-spacing:1.4px;text-transform:uppercase;color:var(--lime);margin-top:6px">${esc(m.title)}</div><div class="num">${esc(m.big)}</div><div class="what">${esc(m.what)}<br>v ${esc(m.g.opp)}</div></div>`).join('');
+  $('#miles').querySelectorAll('.mile').forEach(el => el.onclick = () => openGame(el.dataset.g));
+}
+
+/* ---------- career arc (season bars) ---------- */
+function arc() {
+  const S = J.seasons, W = 1100, H = 340, L = 50, R = 50, T = 24, B = 56;
+  const maxR = Math.max(...S.map(s => s.bat.r)) * 1.12, maxW = Math.max(...S.map(s => s.bowl.w), 1) * 2.1;   // wickets ride in the lower half so the line never crosses the run labels
+  const bw = (W - L - R) / S.length, x = i => L + i * bw + bw / 2, y = v => T + (H - T - B) * (1 - v / maxR), yw = v => T + (H - T - B) * (1 - v / maxW);
+  let g = '';
+  for (let k = 0; k <= 4; k++) { const v = maxR / 1.12 * k / 4, yy = y(v); g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text class="axis" x="${L - 8}" y="${yy + 4}" text-anchor="end">${Math.round(v)}</text>`; }
+  S.forEach((s, i) => {
+    const h = H - B - y(s.bat.r), bx = x(i) - bw * .32;
+    g += `<rect class="bar" data-t="${i}" data-s="${esc(s.key)}" x="${bx}" y="${H - B}" width="${bw * .64}" height="0" rx="8" fill="url(#gr)" opacity="${SEL.has(s.key) ? 1 : .18}"><animate attributeName="y" to="${y(s.bat.r)}" dur=".9s" begin="${.08 * i}s" fill="freeze" calcMode="spline" keySplines=".2 .8 .2 1"/><animate attributeName="height" to="${h}" dur=".9s" begin="${.08 * i}s" fill="freeze" calcMode="spline" keySplines=".2 .8 .2 1"/></rect>`;
+    g += `<text x="${x(i)}" y="${y(s.bat.r) - 8}" text-anchor="middle" style="font:800 18px var(--num);fill:#fff;opacity:0">${s.bat.r}<animate attributeName="opacity" to="1" dur=".4s" begin="${.9 + .08 * i}s" fill="freeze"/></text>`;
+    g += `<text class="axis" x="${x(i)}" y="${H - B + 20}" text-anchor="middle" style="font-weight:600;fill:#c9d3ee">${esc(shortSeason(s.key))}</text><text class="axis" x="${x(i)}" y="${H - B + 36}" text-anchor="middle">${s.bat.inn} inns</text>`;
+  });
+  g += `<polyline points="${S.map((s, i) => `${x(i)},${yw(s.bowl.w)}`).join(' ')}" fill="none" stroke="var(--lime)" stroke-width="3" stroke-linejoin="round" stroke-dasharray="2000" stroke-dashoffset="2000" pointer-events="none"><animate attributeName="stroke-dashoffset" to="0" dur="1.6s" begin=".6s" fill="freeze"/></polyline>`;
+  S.forEach((s, i) => {
+    g += `<circle cx="${x(i)}" cy="${yw(s.bowl.w)}" r="6" fill="var(--navy)" stroke="var(--lime)" stroke-width="3" pointer-events="none"/><text x="${x(i) + 10}" y="${yw(s.bowl.w) - 8}" style="font:700 13px var(--num);fill:var(--lime)" pointer-events="none">${s.bowl.w}w</text>`;
+    const d = s.fld.c + s.fld.st + s.fld.ro;
+    g += `<circle cx="${x(i)}" cy="${H - B - 12}" r="${4 + Math.sqrt(d) * 1.6}" fill="var(--keep)" opacity=".85" pointer-events="none"/>`;
+  });
+  $('#arc').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#2d6fd1"/></linearGradient></defs>${g}</svg>`;
+  bindTips($('#arc'), i => { const s = S[+i]; return `<div class="m">${esc(s.key)}</div><b>${s.bat.r}</b> runs · ${s.bat.inn} innings${s.bat.hs ? ` · HS ${s.bat.hs}` : ''}<br><b>${s.bowl.w}</b> wickets${s.bowl.best ? ` · best ${s.bowl.best}` : ''}<br>${s.fld.c} catches · ${s.fld.st} stumpings · ${s.fld.ro} run outs<div class="m">Tap to open</div>`; });
+}
+
+function highlights() {
+  const SS_ = J.seasons.filter(s => SEL.has(s.key)), I_ = INN.filter(i => SEL.has(i.g.season)), G2 = J.games.filter(g => SEL.has(g.season));
+  const best = [...SS_].filter(s => !s.derived).sort((a, b) => b.bat.r - a.bat.r)[0];
+  const bestW = [...SS_].sort((a, b) => b.bowl.w - a.bowl.w)[0];
+  const six = [...I_].sort((a, b) => b.s6 - a.s6 || b.r - a.r)[0];
+  const fast = [...I_].filter(i => i.r >= 20 && i.b).sort((a, b) => b.r / b.b - a.r / a.b)[0];
+  const wins = G2.filter(g => g.outcome === 'W').length, decided = G2.filter(g => g.outcome === 'W' || g.outcome === 'L').length;
+  const opp = {}; I_.forEach(i => { (opp[i.g.opp] = opp[i.g.opp] || { r: 0, n: 0 }); opp[i.g.opp].r += i.r; opp[i.g.opp].n++; });
+  const fav = Object.entries(opp).sort((a, b) => b[1].r - a[1].r)[0];
+  const H = [
+    best && ['Best season with the bat', best.bat.r, `runs in ${shortSeason(best.key)}`, `${best.bat.inn} innings · ${best.bat.c50} fifties · ${best.bat.s6} sixes`, best.key],
+    bestW && ['Best season with the ball', bestW.bowl.w, `wickets in ${shortSeason(bestW.key)}`, bestW.bowl.best ? `Best figures ${bestW.bowl.best}` : '', bestW.key],
+    six && ['Most sixes in a game', six.s6, `sixes v ${six.g.opp}`, `${six.r}${six.out ? '' : '*'} off ${six.b} · ${dateStr(six.g.date)}`, null, six.g.id],
+    fast && ['Fastest 20-plus', Math.round(fast.r / fast.b * 100), `strike rate v ${fast.g.opp}`, `${fast.r}${fast.out ? '' : '*'} off ${fast.b} balls · ${dateStr(fast.g.date)}`, null, fast.g.id],
+    decided && ['Winning habit', Math.round(wins / decided * 100) + '%', 'of decided games won', `${wins} wins from ${decided} results on file`],
+    fav && ['Favourite opponent', fav[1].r, `runs v ${fav[0]}`, `${fav[1].n} innings`],
+  ].filter(Boolean);
+  $('#highlights').innerHTML = H.map(([t, v, a, b, s, gid]) => `<div class="card" style="cursor:${s || gid ? 'pointer' : 'default'}" ${s ? `data-s="${esc(s)}"` : ''} ${gid ? `data-g="${gid}"` : ''}><div class="sub" style="margin:0 0 6px;text-transform:uppercase;letter-spacing:1.5px;font-size:11px">${esc(t)}</div><div class="num" style="font-size:56px;font-weight:800;line-height:1;color:var(--lime)">${esc(v)}</div><div style="font-weight:600;margin-top:4px">${esc(a)}</div><div class="sub" style="margin:4px 0 0">${esc(b)}</div></div>`).join('');
+  $('#highlights').querySelectorAll('[data-s],[data-g]').forEach(el => el.onclick = () => el.dataset.g ? openGame(el.dataset.g) : openSeason(el.dataset.s));
+}
+
+/* ---------- batting ---------- */
+const batStats = L => { const outs = L.filter(i => i.out).length, runs = L.reduce((a, i) => a + i.r, 0), wb = L.filter(i => i.b), balls = wb.reduce((a, i) => a + i.b, 0), br = wb.reduce((a, i) => a + i.r, 0);
+  return { n: L.length, runs, outs, avg: outs ? runs / outs : (L.length ? runs : null), sr: balls ? br / balls * 100 : null, hs: Math.max(0, ...L.map(i => i.r)), f4: L.reduce((a, i) => a + i.f4, 0), s6: L.reduce((a, i) => a + i.s6, 0), balls }; };
+function timeline(list) {
+  const W = 1100, H = 300, L = 40, R = 16, T = 20, B = 40, n = list.length;
+  if (!n) return '<div class="sub">No innings match these filters.</div>';
+  const max = Math.max(50, ...list.map(i => i.r)) * 1.08, bw = (W - L - R) / n, y = v => T + (H - T - B) * (1 - v / max);
+  let g = '';
+  [0, 25, 50, 75, 100].filter(v => v <= max).forEach(v => g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" ${v === 50 ? 'stroke="rgba(215,249,83,.35)" stroke-dasharray="4 4"' : ''}/><text class="axis" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`);
+  let lastS = null, lx = -99;
+  list.forEach((inn, k) => {
+    const x = L + k * bw, col = (HOW[inn.type] || HOW.other)[1], h = Math.max(2, H - B - y(inn.r));
+    if (inn.g.season !== lastS) { lastS = inn.g.season; g += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B + 6}" stroke="rgba(255,255,255,.12)"/>${x - lx > 58 ? (lx = x, `<text class="axis" x="${x + 4}" y="${H - B + 22}">${esc(shortSeason(lastS))}</text>`) : ''}`; }
+    g += `<rect class="bar" data-t="${k}" data-g="${inn.g.id}" x="${x + bw * .12}" y="${H - B}" width="${Math.max(1, bw * .76)}" height="0" rx="${Math.min(4, bw * .3)}" fill="${col}" ${inn.r >= 50 ? 'filter="url(#glow)"' : ''}><animate attributeName="y" to="${H - B - h}" dur=".6s" begin="${k * .01}s" fill="freeze"/><animate attributeName="height" to="${h}" dur=".6s" begin="${k * .01}s" fill="freeze"/></rect>`;
+    if (inn.r >= 50) g += `<text x="${x + bw / 2}" y="${H - B - h - 6}" text-anchor="middle" style="font:800 14px var(--num);fill:var(--lime)">${inn.r}${inn.out ? '' : '*'}</text>`;
+  });
+  const pts = list.map((_, k) => { const w = list.slice(Math.max(0, k - 4), k + 1), outs = w.filter(i => i.out).length; return [L + k * bw + bw / 2, y(Math.min(max, w.reduce((a, i) => a + i.r, 0) / Math.max(1, outs)))]; });
+  g += `<polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".7" stroke-linejoin="round" pointer-events="none"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%"><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${g}</svg>`;
+}
+function donut(parts, total, label) {
+  const R = 80, r = 52, cx = 110, cy = 110; let a = -Math.PI / 2, g = '';
+  const sum = parts.reduce((s, p) => s + p.v, 0) || 1;
+  parts.filter(p => p.v).forEach((p, k) => {
+    const da = p.v / sum * Math.PI * 2, a2 = a + da, big = da > Math.PI ? 1 : 0, P = (rr, aa) => `${cx + rr * Math.cos(aa)},${cy + rr * Math.sin(aa)}`;
+    g += `<path d="M${P(R, a)} A${R},${R} 0 ${big} 1 ${P(R, a2 - .0001)} L${P(r, a2 - .0001)} A${r},${r} 0 ${big} 0 ${P(r, a)} Z" fill="${p.c}"/>`; a = a2;
+  });
+  g += `<text x="${cx}" y="${cy + 6}" text-anchor="middle" style="font:800 40px var(--num);fill:#fff">${fmt(total)}</text><text x="${cx}" y="${cy + 26}" text-anchor="middle" class="axis">${esc(label)}</text>`;
+  const leg = parts.filter(p => p.v).map(p => `<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${p.c};margin-right:8px"></i>${esc(p.l)}</span><b class="num" style="font-size:18px">${p.v} <small style="color:var(--muted);font-weight:600">${Math.round(p.v / sum * 100)}%</small></b></div>`).join('');
+  return `<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 220 220" width="190">${g}</svg><div style="flex:1;min-width:180px">${leg}</div></div>`;
+}
+function hbars(rows, fmtV, lw = 90) {
+  const max = Math.max(...rows.map(r => r.v || 0), 1);
+  return rows.map(r => `<div style="display:grid;grid-template-columns:${lw}px 1fr 74px;gap:10px;align-items:center;margin:7px 0"><span style="color:#c9d3ee;font-size:13px;line-height:1.2">${esc(r.l)}</span><div style="height:16px;background:rgba(255,255,255,.05);border-radius:8px;overflow:hidden"><div style="height:100%;width:${(r.v || 0) / max * 100}%;background:${r.c || 'linear-gradient(90deg,#2d6fd1,#7cc4ff)'};border-radius:8px;transition:width .8s"></div></div><b class="num" style="font-size:18px;text-align:right">${fmtV ? fmtV(r) : r.v}</b></div>`).join('');
+}
+function batting() {
+  const L = IS(), S = batStats(L);
+  $('#batSub').textContent = `Career: ${fmt(C.bat.r)} runs from ${C.bat.inn} innings. The detail here comes from the ${INN.length} innings with full scorecards online (2023/24 on), and follows the filters at the top.`;
+  $('#tl').innerHTML = timeline(L);
+  bindTips($('#tl'), k => { const i = L[+k]; return `<div class="m">${dateStr(i.g.date)} · ${esc(i.g.team)}</div><b>${i.r}${i.out ? '' : '*'}</b> off ${i.b ?? '?'} · ${i.f4}×4 ${i.s6}×6<br>v ${esc(i.g.opp)}<div class="m">${esc(i.how || 'not out')} · batting ${i.pos}</div>`; });
+  $('#tlLegend').innerHTML = uniq(L.map(i => i.type)).map(t => `<span><i style="background:${(HOW[t] || HOW.other)[1]}"></i>${(HOW[t] || HOW.other)[0]}</span>`).join('') + '<span><i style="background:#fff;height:2px;vertical-align:3px"></i>Average, last 5</span>';
+  $('#batNumSub').textContent = `${L.length} innings under the current filters`;
+  const KV = [['Runs', S.runs], ['Innings', S.n], ['Not outs', S.n - S.outs], ['Average', S.avg, 1], ['Strike rate', S.sr, 1], ['High score', S.hs],
+    ['50s', L.filter(i => i.r >= 50).length], ['30s', L.filter(i => i.r >= 30 && i.r < 50).length], ['Fours', S.f4], ['Sixes', S.s6], ['Ducks', L.filter(i => i.r === 0 && i.out).length], ['Balls a boundary', S.balls && (S.f4 + S.s6) ? S.balls / (S.f4 + S.s6) : null, 1]];
+  $('#batKV').innerHTML = KV.map(([l, v, d]) => `<div><div class="num">${fmt(v, d || 0)}</div><span>${l}</span></div>`).join('');
+  $('#topInn').innerHTML = [...L].sort((a, b) => b.r - a.r || (a.b || 99) - (b.b || 99)).slice(0, 6).map(i => `<div class="inn" data-g="${i.g.id}"><div class="num">${i.r}<small>${i.out ? '' : '*'}</small></div><div class="d"><b>v ${esc(i.g.opp)}</b><br>${i.b ?? '?'} balls · ${i.f4} fours · ${i.s6} sixes · batting ${i.pos}<br><em>${dateStr(i.g.date)} · ${esc(i.g.comp)}</em></div></div>`).join('') || '<div class="sub">None here.</div>';
+  $('#topInn').querySelectorAll('.inn').forEach(el => el.onclick = () => openGame(el.dataset.g));
+  $('#outs').innerHTML = donut(['caught', 'bowled', 'lbw', 'runout', 'stumped', 'hitwicket', 'other', 'notout'].map(t => ({ l: HOW[t][0], c: HOW[t][1], v: L.filter(i => (t === 'notout' ? !i.out : i.type === t)).length })), L.length, 'innings');
+  const outT = ['caught', 'bowled', 'lbw', 'runout', 'stumped', 'hitwicket', 'other', 'notout'], HOWN = Object.fromEntries(outT.map(t => [t, HOW[t]]));
+  const ssn = gamesSeasons.filter(s => L.some(i => i.g.season === s));
+  $('#outSeason').innerHTML = ssn.length ? stack(ssn.map(s => ({ l: shortSeason(s), v: Object.fromEntries(outT.map(t => [t, L.filter(i => i.g.season === s && (t === 'notout' ? !i.out : i.type === t)).length])) })), outT, HOWN) : '<div class="sub">None here.</div>';
+  $('#rsrc').innerHTML = donut([{ l: 'Fours', c: 'var(--four)', v: S.f4 * 4 }, { l: 'Sixes', c: 'var(--six)', v: S.s6 * 6 }, { l: 'Running', c: '#2e3f66', v: Math.max(0, S.runs - S.f4 * 4 - S.s6 * 6) }], S.runs, 'runs');
+  $('#dist').innerHTML = hbars([[0, 0, 'Ducks'], [1, 9, '1–9'], [10, 19, '10–19'], [20, 29, '20–29'], [30, 49, '30–49'], [50, 999, '50+']].map(([a, b, l]) => ({ l, v: L.filter(i => i.r >= a && i.r <= b && !(a === 0 && !i.out)).length, c: a >= 50 ? 'var(--lime)' : null })));
+  const P = {}; L.forEach(i => { const k = i.pos <= 2 ? 'Opener' : i.pos <= 4 ? '3–4' : i.pos <= 6 ? '5–6' : '7+'; (P[k] = P[k] || []).push(i); });
+  $('#pos').innerHTML = hbars(['Opener', '3–4', '5–6', '7+'].filter(k => P[k]).map(k => { const s = batStats(P[k]); return { l: k, v: s.avg, n: s.n }; }), r => `${fmt(r.v, 1)}<small style="color:var(--muted);font-size:12px"> ·${r.n}</small>`);
+}
+
+/* ---------- dismissals he made (from the opposition batting cards; no names are kept) ---------- */
+const WKC = { b:['Bowled','#ff6b6b'], c:['Caught','#5ab0ff'], cb:['Caught & bowled','#9fd3ff'], lbw:['LBW','#ff9d5c'], stb:['Stumped off his bowling','#c08bff'], hw:['Hit wicket','#ff7ab6'], other:['Other','#8d99b8'] };
+const FDC = { fc:['Caught by him','var(--keep)'], fst:['Stumped by him','#8a5cff'], fro:['Run out','#ffd166'] };
+const posGroup = p => p <= 2 ? 'Openers (1–2)' : p <= 4 ? 'Top order (3–4)' : p <= 7 ? 'Middle (5–7)' : 'Tail (8+)';
+const POSG = ['Openers (1–2)', 'Top order (3–4)', 'Middle (5–7)', 'Tail (8+)'];
+const DIS = () => GS().flatMap(g => (g.dis || []).map(d => ({ ...d, g })));
+function stack(rows, keys, colours) {
+  // one horizontal stacked bar per row, sized against the longest row
+  const max = Math.max(1, ...rows.map(r => keys.reduce((a, k) => a + (r.v[k] || 0), 0)));
+  return rows.map(r => { const tot = keys.reduce((a, k) => a + (r.v[k] || 0), 0);
+    return `<div style="display:grid;grid-template-columns:78px 1fr 34px;gap:10px;align-items:center;margin:7px 0"><span style="color:#c9d3ee;font-size:13px">${esc(r.l)}</span><div style="display:flex;height:18px;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.04);width:${tot / max * 100}%">${keys.map(k => r.v[k] ? `<div title="${esc(colours[k][0])}: ${r.v[k]}" style="flex:${r.v[k]};background:${colours[k][1]}"></div>` : '').join('')}</div><b class="num" style="font-size:18px;text-align:right">${tot}</b></div>`; }).join('') +
+    `<div class="legend">${keys.filter(k => rows.some(r => r.v[k])).map(k => `<span><i style="background:${colours[k][1]}"></i>${colours[k][0]}</span>`).join('')}</div>`;
+}
+function wickets() {
+  const D = DIS().filter(d => WKC[d.code]), n = D.length;
+  $('#wkHow').innerHTML = n ? donut(Object.keys(WKC).map(k => ({ l: WKC[k][0], c: WKC[k][1], v: D.filter(d => d.code === k).length })), n, 'wickets') : '<div class="sub">No wickets under these filters.</div>';
+  const bowled = D.filter(d => d.code === 'b' || d.code === 'lbw' || d.code === 'hw').length;
+  $('#wkHowSub').textContent = n ? `${n} wickets the batting cards credit to him. ${Math.round(bowled / n * 100)}% he did on his own: bowled, LBW or hit wicket.` : '';
+  $('#wkPos').innerHTML = hbars(POSG.map(l => ({ l, v: D.filter(d => posGroup(d.pos) === l).length, c: l.startsWith('Openers') || l.startsWith('Top') ? 'var(--lime)' : null })), null, 120);
+  $('#wkBig').innerHTML = [...D].sort((a, b) => b.r - a.r).slice(0, 5).map(d => `<div class="inn" data-g="${d.g.id}"><div class="num">${d.r}</div><div class="d"><b>${esc(d.victim || 'Batter')}</b> · ${esc(WKC[d.code][0].toLowerCase())}${d.mate ? ` by ${esc(d.mate)}` : ''}, batting at ${d.pos}${d.b != null ? `, after ${d.b} balls` : ''}<br>v ${esc(d.g.opp)}<br><em>${dateStr(d.g.date)} · ${esc(d.g.comp)}</em></div></div>`).join('') || '<div class="sub">None here.</div>';
+  $('#wkBig').querySelectorAll('.inn').forEach(el => el.onclick = () => openGame(el.dataset.g));
+  const ss = gamesSeasons.filter(s => D.some(d => d.g.season === s));
+  $('#wkSeason').innerHTML = ss.length ? stack(ss.map(s => ({ l: shortSeason(s), v: Object.fromEntries(Object.keys(WKC).map(k => [k, D.filter(d => d.g.season === s && d.code === k).length])) })), Object.keys(WKC), WKC) : '<div class="sub">None here.</div>';
+}
+function keepGames() {
+  const G = GS().filter(g => g.fld.cwk + g.fld.st + g.fld.cf + g.fld.rou + g.fld.roa > 0 || (g.dis || []).some(d => FDC[d.code]));
+  const kept = GS().filter(g => g.fld.cwk + g.fld.st > 0);
+  const W = 1100, H = 220, L = 30, R = 10, T = 14, B = 34, n = G.length;
+  if (!n) $('#keepGames').innerHTML = '<div class="sub">No dismissals in the field under these filters.</div>'; else {
+    const max = Math.max(2, ...G.map(g => g.fld.cwk + g.fld.st + g.fld.cf + g.fld.rou + g.fld.roa)), bw = (W - L - R) / n, y = v => (H - T - B) * v / max;
+    let g = '', lastS = null, lx = -99;
+    for (let k = 0; k <= max; k++) g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${H - B - y(k)}" y2="${H - B - y(k)}"/><text class="axis" x="${L - 6}" y="${H - B - y(k) + 4}" text-anchor="end">${k}</text>`;
+    G.forEach((gm, i) => {
+      const x = L + i * bw; let base = H - B;
+      if (gm.season !== lastS) { lastS = gm.season; g += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B + 6}" stroke="rgba(255,255,255,.12)"/>${x - lx > 58 ? (lx = x, `<text class="axis" x="${x + 4}" y="${H - B + 20}">${esc(shortSeason(lastS))}</text>`) : ''}`; }
+      [['cwk', 'var(--keep)'], ['st', '#8a5cff'], ['cf', 'var(--four)'], ['ro', '#ffd166']].forEach(([k, c]) => { const v = k === 'ro' ? gm.fld.rou + gm.fld.roa : gm.fld[k], h = y(v); if (h > 0) { g += `<rect x="${x + bw * .15}" y="${base - h}" width="${Math.max(1, bw * .7)}" height="${h}" rx="2" fill="${c}"/>`; base -= h; } });
+      g += `<rect class="bar" data-t="${i}" data-g="${gm.id}" x="${x}" y="${T}" width="${bw}" height="${H - B - T}" fill="transparent"/>`;
+    });
+    $('#keepGames').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg><div class="legend"><span><i style="background:var(--keep)"></i>Caught as keeper</span><span><i style="background:#8a5cff"></i>Stumped</span><span><i style="background:var(--four)"></i>Caught in the field</span><span><i style="background:#ffd166"></i>Run out</span></div>`;
+    bindTips($('#keepGames'), i => { const gm = G[+i], f = gm.fld; return `<div class="m">${dateStr(gm.date)} · v ${esc(gm.opp)}</div>${f.cwk ? `<b>${f.cwk}</b> caught behind · ` : ''}${f.st ? `<b>${f.st}</b> stumped · ` : ''}${f.cf ? `<b>${f.cf}</b> caught in the field · ` : ''}${f.rou + f.roa ? `<b>${f.rou + f.roa}</b> run out` : ''}`; });
+  }
+  const A = GS(), sum = k => A.reduce((a, g) => a + g.fld[k], 0), best = [...A].sort((a, b) => (b.fld.cwk + b.fld.st) - (a.fld.cwk + a.fld.st))[0];
+  $('#keepNumSub').textContent = `${A.length} games under the current filters; he took a dismissal with the gloves in ${kept.length} of them.`;
+  $('#keepKV').innerHTML = [['Caught behind', sum('cwk')], ['Stumpings', sum('st')], ['Caught in field', sum('cf')], ['Run outs', sum('rou') + sum('roa')], ['Direct hits', sum('rou')], ['Best day keeping', best && best.fld.cwk + best.fld.st ? best.fld.cwk + best.fld.st : 0]].map(([l, v]) => `<div><div class="num">${fmt(v)}</div><span>${l}</span></div>`).join('');
+  const F_ = DIS().filter(d => FDC[d.code]);
+  $('#keepPos').innerHTML = F_.length ? stack(POSG.map(l => ({ l: l.split(' (')[0], v: Object.fromEntries(Object.keys(FDC).map(k => [k, F_.filter(d => posGroup(d.pos) === l && d.code === k).length])) })), Object.keys(FDC), FDC) : '<div class="sub">None here.</div>';
+}
+
+/* ---------- keeping by bowler ---------- */
+const PAL = ['#D7F953', '#c08bff', '#5ab0ff', '#ffb547', '#ff6b6b', '#4fd1c5', '#ff7ab6', '#8d99b8'];
+function byBowler(code) {
+  const T = tally(DIS().filter(d => d.code === code), d => d.mate || 'Unknown', it => '');
+  const top = T.slice(0, 7), rest = T.slice(7).reduce((a, x) => a + x.n, 0);
+  return { parts: top.map((x, i) => ({ l: x.name, c: PAL[i], v: x.n })).concat(rest ? [{ l: 'Others', c: '#3a4766', v: rest }] : []), n: T.reduce((a, x) => a + x.n, 0) };
+}
+function keepBy() {
+  const st = byBowler('fst'), ct = byBowler('fc');
+  $('#stBy').innerHTML = st.n ? donut(st.parts, st.n, 'stumpings') : '<div class="sub">No stumpings under these filters.</div>';
+  $('#ctBy').innerHTML = ct.n ? donut(ct.parts, ct.n, 'catches') : '<div class="sub">No catches under these filters.</div>';
+}
+
+/* ---------- leaderboard: every player on the page, side by side ---------- */
+let ldMode = 'career';
+function pStats(p, inYears) {
+  // scorecard numbers for one player, in the selected years when asked
+  const G = p.games.filter(g => !inYears || SEL.has(g.season) || !J.seasons.some(s => s.key === g.season)), I = G.flatMap(g => g.bat.map(b => ({ ...b, g }))), S = G.flatMap(g => g.bowl), b = batStats(I);
+  const balls = S.reduce((a, x) => a + x.balls, 0), runs = S.reduce((a, x) => a + x.r, 0), w = S.reduce((a, x) => a + x.w, 0);
+  const best = [...S].sort((a, x) => x.w - a.w || a.r - x.r)[0], f = k => G.reduce((a, g) => a + g.fld[k], 0);
+  return { ...b, games: G.length, w, econ: balls ? runs / balls * 6 : null, bavg: w ? runs / w : null, best: best ? [best.w, best.r] : null, c: f('cf') + f('cwk'), st: f('st'), ro: f('rou') + f('roa'), cwk: f('cwk'), fifties: I.filter(i => i.r >= 50).length };
+}
+function leaders() {
+  if (PKEYS.length < 2) { $('#leaders').style.display = 'none'; return; }
+  $('#leaders').style.display = '';
+  $('#ldMode').innerHTML = [['career', 'Career (PlayHQ)'], ['cards', 'Scorecards']].map(([k, l]) => `<button class="chip ${k === ldMode ? 'on' : ''}" data-m="${k}">${l}</button>`).join('');
+  $('#ldMode').querySelectorAll('.chip').forEach(b => b.onclick = () => { ldMode = b.dataset.m; leaders(); });
+  const P = PKEYS.map(k => ({ p: PL[k], c: PL[k].career, s: pStats(PL[k], true) }));
+  $('#ldSub').textContent = ldMode === 'career' ? 'Career totals from PlayHQ, all years.' : 'From the full scorecards (2023/24 on), following the years picked at the top.';
+  const cats = ldMode === 'career' ? [
+    ['Most runs', x => x.c.bat.r], ['Highest score', x => x.c.bat.hs], ['Batting average', x => x.c.bat.r / Math.max(1, x.c.bat.inn - x.c.bat.no), 1], ['Sixes', x => x.c.bat.s6], ['Fours', x => x.c.bat.f4], ['Fifties', x => x.c.bat.c50],
+    ['Wickets', x => x.c.bowl.w], ['Best bowling', x => { const [w, r] = String(x.c.bowl.best).split('/').map(Number); return w * 1000 - r; }, 0, x => x.c.bowl.best], ['Catches', x => x.c.fld.c], ['Stumpings', x => x.c.fld.st], ['Run outs', x => x.c.fld.ro], ['Innings', x => x.c.bat.inn]
+  ] : [
+    ['Most runs', x => x.s.runs], ['Highest score', x => x.s.hs], ['Average', x => x.s.avg, 1], ['Strike rate', x => x.s.sr, 1], ['Sixes', x => x.s.s6], ['Fifties', x => x.s.fifties],
+    ['Wickets', x => x.s.w], ['Economy (lowest)', x => x.s.econ == null ? null : -x.s.econ, 2, x => fmt(x.s.econ, 2)], ['Best bowling', x => x.s.best ? x.s.best[0] * 1000 - x.s.best[1] : null, 0, x => x.s.best ? x.s.best.join('/') : '–'],
+    ['Catches', x => x.s.c], ['Stumpings', x => x.s.st], ['Games', x => x.s.games]];
+  $('#ld').innerHTML = cats.map(([t, f, d, show]) => {
+    const rows = P.map(x => ({ x, v: f(x) })).filter(r => r.v != null && isFinite(r.v)).sort((a, b) => b.v - a.v);
+    const max = Math.max(...rows.map(r => Math.abs(r.v)), 1), lowGood = t.includes('lowest') || t.includes('Best bowling');
+    return `<div class="card ldc"><h3>${esc(t)}</h3>${rows.map((r, i) => `<div class="row ${i === 0 && rows.length > 1 && r.v !== rows[1].v ? 'first' : ''}"><span class="nm">${esc(r.x.p.short)}</span><span class="v">${show ? esc(show(r.x)) : fmt(r.v, d || 0)}</span><div class="bar"><i style="width:${lowGood ? (rows.length > 1 ? 100 - i * 30 : 100) : Math.max(4, r.v / max * 100)}%"></i></div></div>`).join('')}</div>`;
+  }).join('');
+  // the two of them together: shared games, combined dismissals, and head-to-heads
+  const [A, B] = P.map(x => x.p), shared = A.games.filter(g => B.games.some(h => h.id === g.id && h.team === g.team));
+  const opp = A.games.filter(g => B.games.some(h => h.id === g.id && h.team !== g.team));
+  const combo = (X, Y) => X.games.flatMap(g => g.dis).filter(d => d.mate === Y.name);
+  const out = (X, Y) => Y.games.flatMap(g => g.bat).filter(b => b.out && (b.bowler === X.name || b.fielder === X.name)).length;
+  const ab = combo(A, B), ba = combo(B, A);
+  $('#tgSub').textContent = `${A.short} and ${B.short} on the same side and against each other.`;
+  $('#tg').innerHTML = [['Games together', shared.length], ['Wins together', shared.filter(g => g.outcome === 'W').length], [`${A.short} + ${B.short} dismissals`, ab.length + ba.length],
+    [`Stumped: ${A.short} off ${B.short}`, ab.filter(d => d.code === 'fst').length], [`Caught: ${A.short} off ${B.short}`, ab.filter(d => d.code === 'fc').length], [`Caught: ${B.short} off ${A.short}`, ba.filter(d => d.code === 'fc').length],
+    ['Run outs together', ab.filter(d => d.code === 'fro').length], ['Games against', opp.length], [`${A.short} got ${B.short} out`, out(A, B)], [`${B.short} got ${A.short} out`, out(B, A)]]
+    .map(([l, v]) => `<div><div class="num">${v}</div><span>${esc(l)}</span></div>`).join('');
+}
+
+/* ---------- Wrapped: a year in slides ---------- */
+const wrapYears = () => uniq(J.games.map(g => g.date && g.date.slice(0, 4)).filter(Boolean)).sort().reverse();
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+let wrapTimer = null, wrapI = 0, wrapN = 0, wrapYear = null;
+const GRADS = [['#1ed760', '#0b6b3a'], ['#ff3d7f', '#7b2ff7'], ['#ffb547', '#e0115f'], ['#4fd1c5', '#2d6fd1'], ['#D7F953', '#1e7a3c'], ['#c08bff', '#3b1a8a'], ['#ff6b6b', '#8a1a3b'], ['#5ab0ff', '#0b1f4b'], ['#ffd166', '#c2410c'], ['#1ed760', '#7b2ff7']];
+function personality(b, w, kd, G) {
+  if (kd >= 8 && kd >= w) return ['The Glovesmith', 'Nothing gets past you. Edges, stumpings, run outs: if it comes near the stumps, it’s yours.'];
+  if (b.sr >= 95 && b.s6 >= 3) return ['The Six Machine', 'Bowlers see you coming and start checking where the fielders are.'];
+  if (w >= 10 && w * 12 >= b.runs) return ['The Strike Bowler', 'Hand you the ball and something happens.'];
+  if (b.avg >= 28) return ['The Rock', 'Hard to get out, harder to forget. The middle order’s safety net.'];
+  if (b.sr >= 85) return ['The Accelerator', 'You don’t wait for the game to happen. You make it happen.'];
+  return ['The Team Player', 'Bat, bowl, field, keep: wherever the team needs you, you turn up.'];
+}
+function wrapSlides(y) {
+  const G = J.games.filter(g => g.date && g.date.startsWith(y)), I = G.flatMap(g => g.bat.map(b => ({ ...b, g }))), S = G.flatMap(g => g.bowl.map(b => ({ ...b, g }))), Dz = G.flatMap(g => g.dis.map(d => ({ ...d, g })));
+  const b = batStats(I), w = S.reduce((a, x) => a + x.w, 0), kd = G.reduce((a, g) => a + g.fld.cwk + g.fld.st, 0), first = J.short;
+  const hs = [...I].sort((a, x) => x.r - a.r)[0], bb = [...S].sort((a, x) => x.w - a.w || a.r - x.r)[0];
+  const teams = uniq(G.map(g => g.team)), wins = G.filter(g => g.outcome === 'W').length, dec = G.filter(g => g.outcome === 'W' || g.outcome === 'L').length;
+  const month = {}; I.forEach(i => { const m = +i.g.date.slice(5, 7) - 1; month[m] = (month[m] || 0) + i.r; });
+  const bm = Object.entries(month).sort((a, x) => x[1] - a[1])[0];
+  const mates = tally(Dz.filter(d => d.mate && d.code !== 'other'), d => d.mate, () => '')[0];
+  const vic = tally(Dz.filter(d => d.victim), d => d.victim, () => '')[0];
+  const nem = tally(I.filter(i => i.out && i.bowler), i => i.bowler, () => '')[0];
+  const [pt, pd] = personality(b, w, kd, G);
+  const X = [];
+  X.push(`<div class="k">${esc(first)}'s</div><div class="big">${y}</div><div class="mid">Cricket Wrapped</div><p>${G.length} games. ${teams.length} team${teams.length > 1 ? 's' : ''}. Let's go.</p>`);
+  X.push(`<div class="k">You took guard</div><div class="big">${I.length}</div><div class="mid">times</div><p>Across ${G.length} games for ${teams.map(esc).join(', ')}.</p>`);
+  X.push(`<div class="k">And you scored</div><div class="big" data-v="${b.runs}">0</div><div class="mid">runs</div><p>That's an average of ${fmt(b.avg, 1)}${b.sr ? ` at a strike rate of ${fmt(b.sr, 0)}` : ''}.</p>`);
+  if (hs) X.push(`<div class="k">Your top score</div><div class="big">${hs.r}${hs.out ? '' : '*'}</div><div class="mid">v ${esc(hs.g.opp)}</div><p>${hs.b ?? '?'} balls, ${hs.f4} fours, ${hs.s6} sixes, on ${dateStr(hs.g.date)}.</p>`);
+  X.push(`<div class="k">Boundaries</div><div class="list"><div><b>${b.f4}</b>fours</div><div><b>${b.s6}</b>sixes</div><div><b>${b.f4 * 4 + b.s6 * 6}</b>runs without running a step</div></div>`);
+  if (bm) X.push(`<div class="k">Your hottest month</div><div class="mid" style="font-size:clamp(56px,12vw,120px)">${MONTHS[bm[0]]}</div><p>${bm[1]} runs. You were seeing it like a beach ball.</p>`);
+  if (S.length) X.push(`<div class="k">With the ball</div><div class="big">${w}</div><div class="mid">wickets</div><p>${bb && bb.w ? `Best figures ${bb.w}/${bb.r} v ${esc(bb.g.opp)}. ` : ''}${S.reduce((a, x) => a + x.balls, 0)} balls bowled.</p>`);
+  if (kd || Dz.length) X.push(`<div class="k">In the field</div><div class="list">${kd ? `<div><b>${kd}</b>dismissals with the gloves</div>` : ''}<div><b>${G.reduce((a, g) => a + g.fld.cf, 0)}</b>catches in the field</div><div><b>${G.reduce((a, g) => a + g.fld.rou + g.fld.roa, 0)}</b>run outs</div></div>`);
+  if (mates) X.push(`<div class="k">Your partner in crime</div><div class="mid" style="font-size:clamp(48px,10vw,96px)">${esc(mates.name)}</div><p>${mates.n} dismissal${mates.n > 1 ? 's' : ''} together. The dream team.</p>`);
+  if (vic && vic.n > 1) X.push(`<div class="k">You had their number</div><div class="mid" style="font-size:clamp(48px,10vw,96px)">${esc(vic.name)}</div><p>Dismissed ${vic.n} times. Sorry, ${esc(vic.name.split(' ')[0])}.</p>`);
+  if (nem && nem.n > 1) X.push(`<div class="k">Your nemesis</div><div class="mid" style="font-size:clamp(48px,10vw,96px)">${esc(nem.name)}</div><p>Got you out ${nem.n} times. Next year.</p>`);
+  if (dec) X.push(`<div class="k">Winning</div><div class="big">${Math.round(wins / dec * 100)}%</div><div class="mid">of results</div><p>${wins} wins from ${dec} decided games.</p>`);
+  X.push(`<div class="k">Your cricket personality</div><div class="mid" style="font-size:clamp(52px,11vw,110px)">${pt}</div><p>${pd}</p>`);
+  X.push(`<div class="k">${esc(J.name)} · ${y}</div><div class="mid">Cricket Wrapped</div><div class="wr-card"><div><b>${b.runs}</b><span>Runs</span></div><div><b>${hs ? hs.r + (hs.out ? '' : '*') : '–'}</b><span>Top score</span></div><div><b>${w}</b><span>Wickets</span></div><div><b>${kd + G.reduce((a, g) => a + g.fld.cf, 0)}</b><span>Catches & stumpings</span></div><div><b>${G.length}</b><span>Games</span></div><div><b>${pt.replace('The ', '')}</b><span>Personality</span></div></div>`);
+  return X;
+}
+function openWrap(y) {
+  wrapYear = y || wrapYears()[0]; const X = wrapSlides(wrapYear); wrapN = X.length; wrapI = 0;
+  const el = $('#wrapped'), ys = wrapYears();
+  el.innerHTML = `<div class="wr-stage">${X.map((h, i) => { const [a, b] = GRADS[i % GRADS.length]; return `<div class="wr-slide" style="background:linear-gradient(150deg,${a},${b})"><span class="blob" style="width:42vmax;height:42vmax;right:-12vmax;top:-10vmax;background:${b}"></span><span class="blob" style="width:30vmax;height:30vmax;left:-8vmax;bottom:-8vmax;background:${a};animation-delay:-3s"></span><div style="position:relative">${h}</div></div>`; }).join('')}</div>
+    <div class="wr-bars">${X.map(() => '<i><b></b></i>').join('')}</div>
+    <div class="wr-top"><select id="wrYear" aria-label="Year">${ys.map(v => `<option ${v === wrapYear ? 'selected' : ''}>${v}</option>`).join('')}</select><button id="wrClose" aria-label="Close">Close ×</button></div>
+    <div class="wr-nav"><button id="wrPrev" aria-label="Previous"></button><button id="wrNext" aria-label="Next"></button></div>
+    <div class="wr-foot"><button id="wrShare">Copy link to share</button></div>`;
+  el.classList.add('on'); el.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
+  $('#wrClose').onclick = () => { closeWrap(); history.replaceState(null, '', linkTo(J.key)); };
+  $('#wrPrev').onclick = () => wrapGo(wrapI - 1); $('#wrNext').onclick = () => wrapGo(wrapI + 1);
+  $('#wrYear').onchange = e => go(`wrapped-${J.key}-${e.target.value}`);
+  $('#wrShare').onclick = async () => { const u = linkTo(`wrapped-${J.key}-${wrapYear}`); try { await navigator.clipboard.writeText(u); $('#wrShare').textContent = 'Link copied'; } catch (e) { $('#wrShare').textContent = u; } };
+  wrapGo(0);
+}
+function wrapGo(i) {
+  if (i < 0) i = 0; if (i >= wrapN) { wrapI = wrapN - 1; return; }
+  wrapI = i; clearTimeout(wrapTimer);
+  document.querySelectorAll('.wr-slide').forEach((s, k) => s.classList.toggle('on', k === i));
+  document.querySelectorAll('.wr-bars b').forEach((b, k) => { b.style.transition = 'none'; b.style.width = k < i ? '100%' : '0'; });
+  const cur = document.querySelectorAll('.wr-bars b')[i];
+  requestAnimationFrame(() => { cur.style.transition = 'width 6s linear'; cur.style.width = '100%'; });
+  countUp(document.querySelectorAll('.wr-slide')[i]);
+  if (i < wrapN - 1) wrapTimer = setTimeout(() => wrapGo(i + 1), 6000);
+}
+function closeWrap() { clearTimeout(wrapTimer); const el = $('#wrapped'); if (!el.classList.contains('on')) return; el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; }
+addEventListener('keydown', e => { if (!$('#wrapped').classList.contains('on')) return; if (e.key === 'ArrowRight') wrapGo(wrapI + 1); if (e.key === 'ArrowLeft') wrapGo(wrapI - 1); });
+$('#openWrap').onclick = () => go(`wrapped-${J.key}-${wrapYears()[0]}`);
+
+/* ---------- mates and rivals ---------- */
+function board(el, rows, unit) {
+  // rows: [{name, n, sub, games:[ids]}] best first; a name opens its first game
+  $(el).innerHTML = rows.slice(0, 6).map((r, i) => `<div class="inn" data-g="${r.games[0]}"><div class="num" style="min-width:52px">${r.n}</div><div class="d"><b>${esc(r.name)}</b>${i === 0 ? ' <span class="pill" style="background:rgba(215,249,83,.15);color:var(--lime)">top</span>' : ''}<br>${esc(r.sub)}</div></div>`).join('') || '<div class="sub">Nobody yet under these filters.</div>';
+  $(el).querySelectorAll('.inn').forEach(x => x.onclick = () => openGame(x.dataset.g));
+}
+function tally(list, key, describe) {
+  const m = new Map();
+  list.forEach(x => { const k = key(x); if (!k) return; const e = m.get(k) || { name: k, n: 0, items: [], games: [] }; e.n++; e.items.push(x); e.games.push(x.g.id); m.set(k, e); });
+  return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map(e => ({ ...e, sub: describe(e.items) }));
+}
+const countBy = (items, f, words) => Object.entries(items.reduce((a, x) => (a[f(x)] = (a[f(x)] || 0) + 1, a), {})).map(([k, n]) => `${n} ${words[k] || k}`).join(' · ');
+function people() {
+  const D = DIS(), I = IS();
+  board('#pKeep', tally(D.filter(d => d.code === 'fc' || d.code === 'fst'), d => d.mate, it => countBy(it, d => d.code, { fc: 'caught', fst: 'stumped' })));
+  board('#pCatch', tally(D.filter(d => d.code === 'c'), d => d.mate, it => `${it.length} catch${it.length > 1 ? 'es' : ''} off his bowling`));
+  board('#pRun', tally(D.filter(d => d.code === 'fro'), d => d.mate, it => `${it.length} run out${it.length > 1 ? 's' : ''} together`));
+  const words = { b: 'bowled', c: 'caught off his bowling', cb: 'caught & bowled', lbw: 'lbw', stb: 'stumped off his bowling', hw: 'hit wicket', fc: 'caught by him', fst: 'stumped by him', fro: 'run out' };
+  board('#pVictim', tally(D, d => d.victim, it => countBy(it, d => d.code, words) + ` · ${uniq(it.map(d => d.g.opp)).length > 1 ? 'for different sides' : it[0].g.opp}`));
+  board('#pNemesis', tally(I.filter(i => i.out && i.bowler && i.type !== 'runout'), i => i.bowler, it => countBy(it, i => i.type, { caught: 'caught', bowled: 'bowled', lbw: 'lbw', stumped: 'stumped', hitwicket: 'hit wicket', other: 'out' }) + ` · scores ${it.map(i => i.r).join(', ')}`));
+  board('#pCaughtBy', tally(I.filter(i => i.out && i.fielder), i => i.fielder, it => countBy(it, i => i.type, { caught: 'catch', stumped: 'stumping', runout: 'run out' })));
+}
+
+/* ---------- splits ---------- */
+let metric = 'avg';
+const METRICS = { avg: ['Average', s => s.avg, 1], sr: ['Strike rate', s => s.sr, 0], runs: ['Runs', s => s.runs, 0], wk: ['Wickets', s => s.w, 0], econ: ['Economy', s => s.econ, 2] };
+function cellStats(games) {
+  const ids = new Set(games.map(g => g.id)), b = batStats(INN.filter(i => ids.has(i.g.id))), sp = SPELL.filter(s => ids.has(s.g.id));
+  const balls = sp.reduce((a, s) => a + s.balls, 0); b.w = sp.reduce((a, s) => a + s.w, 0); b.econ = balls ? sp.reduce((a, s) => a + s.r, 0) / balls * 6 : null; b.games = games.length; return b;
+}
+function splits() {
+  $('#metric').innerHTML = Object.entries(METRICS).map(([k, [l]]) => `<button class="chip ${k === metric ? 'on' : ''}" data-m="${k}">${l}</button>`).join('');
+  $('#metric').querySelectorAll('.chip').forEach(b => b.onclick = () => { metric = b.dataset.m; splits(); });
+  const [ml, mf, md] = METRICS[metric], G = GS(), low = metric === 'econ';
+  const rowOf = g => `${g.side}|${g.fmt || 'Other'}`, order = ['Club', 'School', 'Rep & tournaments'], teams = uniq(G.map(rowOf)).sort((a, b) => order.indexOf(a.split('|')[0]) - order.indexOf(b.split('|')[0]) || a.localeCompare(b)), seasons = gamesSeasons.filter(s => G.some(g => g.season === s));
+  const cells = {}; teams.forEach(t => seasons.forEach(s => { const gs = G.filter(g => rowOf(g) === t && g.season === s); if (gs.length) cells[t + '|' + s] = cellStats(gs); }));
+  const vals = Object.values(cells).map(mf).filter(v => v != null && isFinite(v)), lo = Math.min(...vals), hi = Math.max(...vals);
+  const col = v => { if (v == null || !isFinite(v)) return 'rgba(255,255,255,.04)'; let t = hi > lo ? (v - lo) / (hi - lo) : .5; if (low) t = 1 - t; return `rgba(${Math.round(45 + t * 170)},${Math.round(111 + t * 138)},${Math.round(209 - t * 126)},${.25 + t * .7})`; };
+  $('#heatSub').textContent = `${ml} for each kind of side and format, season by season. Brighter is better${low ? ' (lower economy is better)' : ''}.`;
+  let h = `<div class="heat" style="grid-template-columns:minmax(170px,1.4fr) repeat(${seasons.length + 1}, minmax(74px,1fr))"><div></div>${seasons.map(s => `<div class="h">${esc(shortSeason(s))}</div>`).join('')}<div class="h">All</div>`;
+  teams.forEach(t => {
+    const [sd, fm] = t.split('|'); h += `<div class="r">${esc(sd)}<div style="font-size:11px;color:var(--muted);font-weight:500">${esc(fm)}</div></div>`;
+    seasons.forEach(s => { const c = cells[t + '|' + s]; h += c ? `<div class="c" style="background:${col(mf(c))};color:${mf(c) != null && (hi > lo ? (mf(c) - lo) / (hi - lo) : .5) > (low ? -1 : .55) && !low ? '#040C1B' : '#fff'}" data-team="${esc(t)}" data-season="${esc(s)}"><b>${fmt(mf(c), md)}</b><span>${c.games} g · ${c.n} inns</span></div>` : '<div class="c empty">·</div>'; });
+    const all = cellStats(G.filter(g => rowOf(g) === t)); h += `<div class="c" style="background:rgba(215,249,83,.1);color:var(--lime)" data-team="${esc(t)}"><b>${fmt(mf(all), md)}</b><span>${all.games} games</span></div>`;
+  });
+  $('#heat').innerHTML = h + '</div>';
+  $('#heat').querySelectorAll('.c[data-team]').forEach(el => el.onclick = () => { const [sd, fm] = el.dataset.team.split('|'); F.side = sd; F.fmt = fm === 'Other' ? '' : fm; if (el.dataset.season) { SEL.clear(); SEL.add(el.dataset.season); } renderKeep(); });
+  const side = (label, gs, sub) => { const s = cellStats(gs); return `<div class="side"><div class="num" style="color:var(--lime)">${fmt(mf(s), md)}</div><div class="l">${esc(label)}</div><div class="s">${sub(s)}</div></div>`; };
+  const sub = s => `${s.n} inns · ${fmt(s.runs)} runs · avg ${fmt(s.avg, 1)} · SR ${fmt(s.sr, 0)}${s.w ? ` · ${s.w} wkts` : ''}`;
+  $('#chase').innerHTML = `<div class="vs">${side('Batting first', G.filter(g => g.batFirst === true), sub)}<div class="x">v</div>${side('Chasing', G.filter(g => g.batFirst === false), sub)}</div>`;
+  $('#wl').innerHTML = `<div class="vs">${side('In wins', G.filter(g => g.outcome === 'W'), sub)}<div class="x">v</div>${side('In losses', G.filter(g => g.outcome === 'L'), sub)}</div>`;
+  const grp = (key, el, lw) => { const ks = uniq(G.map(key)); $(el).innerHTML = hbars(ks.map(k => { const s = cellStats(G.filter(g => key(g) === k)); return { l: k, v: mf(s), s }; }).filter(r => r.v != null).sort((a, b) => low ? a.v - b.v : b.v - a.v), r => `${fmt(r.v, md)}<small style="color:var(--muted);font-size:11px"> ·${r.s.games}g</small>`, lw); };
+  grp(g => g.fmt || 'Other', '#byFmt', 110); grp(g => g.comp, '#byComp', 190); grp(g => g.team, '#byTeam', 210); grp(g => g.side, '#bySide', 140);
+}
+
+/* ---------- bowling ---------- */
+function bowling() {
+  const L = SS(), balls = L.reduce((a, s) => a + s.balls, 0), runs = L.reduce((a, s) => a + s.r, 0), w = L.reduce((a, s) => a + s.w, 0);
+  $('#bowlSub').textContent = `Career: ${C.bowl.w} wickets, best ${C.bowl.best}. The spell detail is from the ${SPELL.length} spells with scorecards online.`;
+  const W = 1100, H = 260, Lm = 40, R = 40, T = 20, Bm = 40, n = L.length;
+  if (!n) $('#spells').innerHTML = '<div class="sub">No spells match these filters.</div>'; else {
+    const maxW = Math.max(3, ...L.map(s => s.w)), maxE = Math.max(8, ...L.map(s => s.balls ? s.r / s.balls * 6 : 0)), bw = (W - Lm - R) / n;
+    const y = v => T + (H - T - Bm) * (1 - v / maxW), ye = v => T + (H - T - Bm) * (1 - v / maxE);
+    let g = '', lastS = null, lx = -99;
+    for (let k = 0; k <= maxW; k++) g += `<line class="gridl" x1="${Lm}" x2="${W - R}" y1="${y(k)}" y2="${y(k)}"/><text class="axis" x="${Lm - 6}" y="${y(k) + 4}" text-anchor="end">${k}</text>`;
+    L.forEach((s, k) => {
+      const x = Lm + k * bw;
+      if (s.g.season !== lastS) { lastS = s.g.season; g += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - Bm + 6}" stroke="rgba(255,255,255,.12)"/>${x - lx > 58 ? (lx = x, `<text class="axis" x="${x + 4}" y="${H - Bm + 22}">${esc(shortSeason(lastS))}</text>`) : ''}`; }
+      const h = s.w ? H - Bm - y(s.w) : 3;
+      g += `<rect class="bar" data-t="${k}" data-g="${s.g.id}" x="${x + bw * .15}" y="${H - Bm - h}" width="${Math.max(1, bw * .7)}" height="${h}" rx="3" fill="${s.w ? 'var(--lime)' : 'rgba(255,255,255,.15)'}"/>`;
+    });
+    g += `<polyline points="${L.map((s, k) => `${(Lm + k * bw + bw / 2).toFixed(1)},${ye(s.balls ? s.r / s.balls * 6 : 0).toFixed(1)}`).join(' ')}" fill="none" stroke="#ff9d5c" stroke-width="2" stroke-linejoin="round" pointer-events="none"/>`;
+    $('#spells').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg><div class="legend"><span><i style="background:var(--lime)"></i>Wickets</span><span><i style="background:#ff9d5c;height:2px;vertical-align:3px"></i>Economy</span></div>`;
+    bindTips($('#spells'), k => { const s = L[+k]; return `<div class="m">${dateStr(s.g.date)} · v ${esc(s.g.opp)}</div><b>${s.w}/${s.r}</b> off ${s.o} overs${s.m ? ` · ${s.m} maiden${s.m > 1 ? 's' : ''}` : ''}<br>Economy ${(s.r / Math.max(1, s.balls) * 6).toFixed(2)}${s.wd || s.nb ? ` · ${s.wd} wides, ${s.nb} no balls` : ''}`; });
+  }
+  $('#bowlNumSub').textContent = `${n} spells under the current filters`;
+  const KV = [['Wickets', w], ['Overs', `${Math.floor(balls / 6)}.${balls % 6}`], ['Economy', balls ? runs / balls * 6 : null, 2], ['Average', w ? runs / w : null, 1], ['Strike rate', w ? balls / w : null, 1], ['Maidens', L.reduce((a, s) => a + s.m, 0)], ['Wides', L.reduce((a, s) => a + s.wd, 0)], ['No balls', L.reduce((a, s) => a + s.nb, 0)]];
+  $('#bowlKV').innerHTML = KV.map(([l, v, d]) => `<div><div class="num">${typeof v === 'string' ? v : fmt(v, d || 0)}</div><span>${l}</span></div>`).join('');
+  $('#topBowl').innerHTML = [...L].filter(s => s.w).sort((a, b) => b.w - a.w || a.r - b.r).slice(0, 5).map(s => `<div class="inn" data-g="${s.g.id}"><div class="num">${s.w}/${s.r}</div><div class="d"><b>v ${esc(s.g.opp)}</b><br>${s.o} overs${s.m ? ` · ${s.m} maiden${s.m > 1 ? 's' : ''}` : ''}<br><em>${dateStr(s.g.date)} · ${esc(s.g.comp)}</em></div></div>`).join('') || '<div class="sub">No wickets under these filters.</div>';
+  $('#topBowl').querySelectorAll('.inn').forEach(el => el.onclick = () => openGame(el.dataset.g));
+}
+
+/* ---------- keeping ---------- */
+function keeping() {
+  const f = C.fld;
+  $('#keepSub').textContent = `${f.c + f.st + f.ro} dismissals in all: ${f.cwk} catches and ${f.st} stumpings with the gloves on.`;
+  $('#keepDonut').innerHTML = donut([{ l: 'Caught behind', c: 'var(--keep)', v: f.cwk }, { l: 'Stumped', c: '#8a5cff', v: f.st }, { l: 'Caught in the field', c: 'var(--four)', v: f.cf }, { l: 'Run out (direct)', c: '#ffd166', v: f.rou }, { l: 'Run out (assisted)', c: '#d9a93c', v: f.roa }], f.c + f.st + f.ro, 'dismissals');
+  const S = J.seasons, W = 520, H = 240, L = 10, B = 40, T = 10, bw = (W - L - 10) / S.length;
+  const max = Math.max(...S.map(s => s.fld.cwk + s.fld.st + s.fld.cf + s.fld.ro), 1), y = v => (H - T - B) * v / max;
+  let g = '';
+  S.forEach((s, i) => {
+    let base = H - B; const x = L + i * bw + bw * .18;
+    [['cwk', 'var(--keep)'], ['st', '#8a5cff'], ['cf', 'var(--four)'], ['ro', '#ffd166']].forEach(([k, c]) => { const h = y(s.fld[k]); if (h > 0) g += `<rect x="${x}" y="${base - h}" width="${bw * .64}" height="${h}" fill="${c}" rx="2"/>`; base -= h; });
+    if (!SEL.has(s.key)) g += `<rect x="${x - 2}" y="${T}" width="${bw * .64 + 4}" height="${H - B - T}" fill="rgba(4,12,27,.75)"/>`;
+    g += `<rect class="bar" data-t="${i}" data-s="${esc(s.key)}" x="${x}" y="${T}" width="${bw * .64}" height="${H - B - T}" fill="transparent"/><text class="axis" x="${x + bw * .32}" y="${H - B + 16}" text-anchor="middle">${esc(shortSeason(s.key).replace('2020/21–2022/23', '20–23'))}</text>`;
+  });
+  $('#keepSeasons').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg><div class="legend"><span><i style="background:var(--keep)"></i>Caught behind</span><span><i style="background:#8a5cff"></i>Stumped</span><span><i style="background:var(--four)"></i>Caught in field</span><span><i style="background:#ffd166"></i>Run out</span></div>`;
+  bindTips($('#keepSeasons'), i => { const s = S[+i]; return `<div class="m">${esc(s.key)}</div>${s.fld.cwk} caught behind · ${s.fld.st} stumped<br>${s.fld.cf} caught in the field · ${s.fld.ro} run outs`; });
+}
+
+/* ---------- seasons table ---------- */
+function seasons() {
+  const c = C, row = (s, cls, label) => { const avg = s.bat.inn - s.bat.no > 0 ? s.bat.r / (s.bat.inn - s.bat.no) : null, n = J.games.filter(g => g.season === s.key).length;
+    return `<tr class="${cls}" style="${s.key && !SEL.has(s.key) ? 'opacity:.35' : ''}" data-s="${esc(s.key || '')}"><td>${label || esc(s.key)}${n ? `<span class="pill">${n} games</span>` : ''}</td><td class="n">${s.bat.inn}</td><td class="n"><b>${fmt(s.bat.r)}</b></td><td class="n">${s.bat.hs ?? '–'}</td><td class="n">${fmt(avg, 1)}</td><td class="n">${s.bat.c50}</td><td class="n">${s.bat.f4}</td><td class="n">${s.bat.s6}</td><td class="n"><b>${s.bowl.w}</b></td><td class="n">${s.bowl.best ?? '–'}</td><td class="n">${s.fld.c}</td><td class="n">${s.fld.st}</td><td class="n">${s.fld.ro}</td></tr>`; };
+  $('#stab').innerHTML = `<thead><tr><th>Season</th><th class="n">Inns</th><th class="n">Runs</th><th class="n">HS</th><th class="n">Avg</th><th class="n">50s</th><th class="n">4s</th><th class="n">6s</th><th class="n">Wkts</th><th class="n">Best</th><th class="n">Ct</th><th class="n">St</th><th class="n">RO</th></tr></thead><tbody>${J.seasons.map(s => row(s, 'row')).join('')}${row({ ...c, key: '' }, '', `<b style="color:var(--lime)">${SEL.size === J.seasons.length ? 'Career' : 'Years picked'}</b>`)}</tbody>`;
+  $('#stab').querySelectorAll('tr.row').forEach(tr => tr.onclick = () => openSeason(tr.dataset.s));
+}
+
+/* ---------- every game ---------- */
+let gSort = { k: 'date', d: -1 }, openId = null;
+const gRuns = g => g.bat.reduce((a, b) => a + b.r, 0), gW = g => g.bowl.reduce((a, b) => a + b.w, 0), gD = g => g.fld.cf + g.fld.cwk + g.fld.st + g.fld.rou + g.fld.roa;
+function games() {
+  const L = GS(), key = { date: g => g.date || '', opp: g => g.opp, runs: g => g.bat.length ? gRuns(g) : -1, wk: g => g.bowl.length ? gW(g) : -1, dis: gD }[gSort.k];
+  L.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * gSort.d);
+  $('#gSub').textContent = `${L.length} of ${J.games.length} games with scorecards on PlayHQ (filters at the top). Tap a game for the detail.`;
+  const th = (k, l, n) => `<th class="${n ? 'n' : ''}" data-k="${k}">${l}${gSort.k === k ? (gSort.d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  const rows = L.map(g => {
+    const bat = g.bat.map(b => `<b>${b.r}${b.out ? '' : '*'}</b><small style="color:var(--muted)"> (${b.b ?? '?'})</small>`).join(' & ') || '<span style="color:var(--muted)">dnb</span>';
+    const bowl = g.bowl.map(b => `<b>${b.w}/${b.r}</b><small style="color:var(--muted)"> (${b.o})</small>`).join(' & ') || '<span style="color:var(--muted)">–</span>';
+    let tr = `<tr class="row" data-g="${g.id}"><td style="white-space:nowrap">${dateStr(g.date)}</td><td><span class="res ${g.outcome || 'NR'}">${g.outcome || '–'}</span></td><td><b>v ${esc(g.opp)}</b><div style="font-size:12px;color:var(--muted)">${esc(g.team)} · ${esc(g.comp)}</div></td><td class="n">${bat}</td><td class="n">${bowl}</td><td class="n">${gD(g) || '<span style="color:var(--muted)">–</span>'}</td></tr>`;
+    if (openId === g.id) tr += `<tr class="det"><td colspan="6">${detail(g)}</td></tr>`;
+    return tr;
+  }).join('');
+  $('#gtab').innerHTML = `<thead><tr>${th('date', 'Date')}<th></th>${th('opp', 'Game')}${th('runs', 'Batting', 1)}${th('wk', 'Bowling', 1)}${th('dis', 'Field', 1)}</tr></thead><tbody>${rows}</tbody>`;
+  $('#gtab').querySelectorAll('th[data-k]').forEach(t => t.onclick = () => { gSort = { k: t.dataset.k, d: gSort.k === t.dataset.k ? -gSort.d : (t.dataset.k === 'opp' ? 1 : -1) }; games(); });
+  $('#gtab').querySelectorAll('tr.row').forEach(tr => tr.onclick = () => { openId = openId === tr.dataset.g ? null : tr.dataset.g; games(); });
+}
+function detail(g) {
+  const f = g.fld, fl = [f.cwk && `${f.cwk} caught behind`, f.st && `${f.st} stumping${f.st > 1 ? 's' : ''}`, f.cf && `${f.cf} catch${f.cf > 1 ? 'es' : ''}`, (f.rou + f.roa) && `${f.rou + f.roa} run out${f.rou + f.roa > 1 ? 's' : ''}`].filter(Boolean).join(' · ') || 'No dismissals';
+  return `<div class="detail">
+    <div><h4>Result</h4><p><b>${esc(g.result || '–')}</b><br>${esc(g.team)} ${esc(g.teamTotal || '')}<br>${esc(g.opp)} ${esc(g.oppTotal || '')}<br><span style="color:var(--muted)">${esc(g.fmt)} · ${esc(g.comp)}${g.round ? ` · round ${g.round}` : ''}${g.batFirst != null ? ` · batted ${g.batFirst ? 'first' : 'second'}` : ''}</span></p></div>
+    <div><h4>Batting</h4><p>${g.bat.map(b => `<b style="font:800 24px var(--num)">${b.r}${b.out ? '' : '*'}</b> off ${b.b ?? '?'} balls · ${b.f4} fours · ${b.s6} sixes<br>Batting ${b.pos} · ${esc(b.how || 'not out')}${b.fow ? ` at ${b.fow}` : ''}`).join('<br><br>') || 'Did not bat'}</p></div>
+    <div><h4>Bowling</h4><p>${g.bowl.map(b => `<b style="font:800 24px var(--num)">${b.w}/${b.r}</b> off ${b.o} overs${b.m ? ` · ${b.m} maiden${b.m > 1 ? 's' : ''}` : ''}<br>Economy ${(b.r / Math.max(1, b.balls) * 6).toFixed(2)}${b.wd || b.nb ? ` · ${b.wd} wides, ${b.nb} no balls` : ''}`).join('<br><br>') || 'Did not bowl'}</p></div>
+    <div><h4>In the field</h4><p>${fl}</p>${(g.dis || []).length ? `<p style="margin-top:8px">${g.dis.map(d => `${esc((WKC[d.code] || FDC[d.code] || ['Out'])[0])}: ${esc(d.victim || 'no. ' + d.pos)} for ${d.r}${d.mate ? ` (with ${esc(d.mate)})` : ''}`).join('<br>')}</p>` : ''}${g.url ? `<p style="margin-top:12px"><a href="${esc(g.url)}" target="_blank" rel="noopener">Full scorecard on PlayHQ ↗</a></p>` : ''}</div>
+  </div>`;
+}
+function openGame(id) {
+  if (!J.games.some(x => x.id === id)) return;
+  Object.keys(F).forEach(k => F[k] = ''); if (!SEL.has(J.games.find(x => x.id === id).season)) J.seasons.forEach(s => SEL.add(s.key)); openId = id; renderAll();
+  const tr = document.querySelector(`#gtab tr[data-g="${id}"]`); if (tr) tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function openSeason(key) {
+  if (gamesSeasons.includes(key)) { Object.keys(F).forEach(k => F[k] = ''); SEL.clear(); SEL.add(key); openId = null; renderKeep(); }
+  else { $('#seasons').scrollIntoView({ behavior: 'smooth' }); const tr = document.querySelector(`#stab tr[data-s="${CSS.escape(key)}"]`); if (tr) { tr.style.background = 'rgba(215,249,83,.12)'; setTimeout(() => tr.style.background = '', 1600); } }
+}
+
+/* ---------- reveal + nav ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); } }), { threshold: .08 });
+document.querySelectorAll('.fade').forEach(s => io.observe(s));
+const navIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
+document.querySelectorAll('main section').forEach(s => navIO.observe(s));
+
+$('#built').textContent = 'updated ' + dateStr(window.BUILT || J.built);
+function route() {
+  const h = viewOf(), m = h.match(/^wrapped-([a-z]+)-(\d{4})$/), k = m ? m[1] : (PL[h] ? h : (J ? J.key : PKEYS[0]));
+  if (!J || J.key !== k || !INN.length) { loadPlayer(k); renderAll(); }
+  if (m) openWrap(m[2]); else closeWrap();
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
