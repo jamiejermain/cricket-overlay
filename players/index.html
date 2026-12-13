@@ -68,7 +68,7 @@
   .players button.on { background:var(--lime); color:var(--navy); border-color:var(--lime); }
   .wraprow { position:relative; display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0 4px; }
   .wrapothers { display:flex; gap:6px; flex-wrap:wrap; align-items:center; color:var(--muted); font-size:13px; }
-  .wrapothers::before { content:'Also:'; margin-right:2px; }
+  .wrapothers::before { content:'Everyone’s Wrapped:'; margin-right:4px; }
   .wrapothers button { border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.05); color:#fff; border-radius:99px; padding:7px 14px; min-height:40px; font:700 13px Inter; cursor:pointer; }
   .wrapbtn { position:relative; border:0; border-radius:99px; padding:14px 22px; min-height:48px; cursor:pointer; color:#fff; font:800 18px var(--num); letter-spacing:1px; text-transform:uppercase;
     background:linear-gradient(120deg,#ff3d7f,#7b2ff7 45%,#1ed760); box-shadow:0 10px 30px rgba(123,47,247,.35); }
@@ -553,7 +553,7 @@ $('#players').innerHTML = PKEYS.length > 1 ? PKEYS.map(k => `<button class="${k 
 $('#players').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.p));
 $('#tags').innerHTML = [[J.role, ''], ['East Coast Bays', 'CC'], ['Westlake Boys', 'High School'], [`${J.games.length}`, 'scorecards on file']].map(([a, b]) => `<span class="tag"><b>${esc(a)}</b> ${b}</span>`).join('');
 const wy = Math.max(...PKEYS.flatMap(k => PL[k].games.map(g => +(g.date || '0').slice(0, 4))));
-$('#wraprow').innerHTML = `<button class="wrapbtn main" data-w="${J.key}">${esc(J.short)}'s ${wy} Cricket Wrapped ▶</button>` + (PKEYS.length > 1 ? `<span class="wrapothers">${PKEYS.filter(k => k !== J.key).map(k => `<button data-w="${k}">${esc(PL[k].short)}'s</button>`).join('')}</span>` : '');
+$('#wraprow').innerHTML = `<button class="wrapbtn main" data-w="${J.key}">${esc(J.short)}'s ${wy} Cricket Wrapped ▶</button>` + (PKEYS.length > 1 ? `<span class="wrapothers">${PKEYS.filter(k => k !== J.key).map(k => `<button data-w="${k}" aria-label="${esc(PL[k].short)}'s ${wy} Wrapped">${esc(PL[k].short)} ▶</button>`).join('')}</span>` : '');
 $('#wraprow').querySelectorAll('[data-w]').forEach(b => b.onclick = () => go(`wrapped-${b.dataset.w}-${wy}`));
 if (scoped()) {
   // a side, team, format or competition is picked: the career totals don't apply, so show the scorecards' numbers
