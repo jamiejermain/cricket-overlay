@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797194338">
+<meta name="page-version" content="1797197119">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -569,13 +569,25 @@ const tip = $('#tip');
 function showTip(e, html) { tip.innerHTML = html; tip.classList.add('on'); moveTip(e); }
 function moveTip(e) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 14; if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
 function hideTip() { tip.classList.remove('on'); }
+// on a phone there's no hover, so the first tap on a bar shows what it is and a second tap on the same bar opens it.
+// Opening straight away (as a mouse click does) refilters the whole page, which on a phone looked like a glitchy reload.
+let tipFor = null;
+const touchy = () => matchMedia('(hover: none)').matches;
 function bindTips(root, fn) {
   root.querySelectorAll('[data-t]').forEach(el => {
-    el.addEventListener('mousemove', e => showTip(e, fn(el.dataset.t)));
-    el.addEventListener('mouseleave', hideTip);
-    el.addEventListener('click', () => { hideTip(); if (el.dataset.g) openGame(el.dataset.g); else if (el.dataset.s) openSeason(el.dataset.s); });
+    el.addEventListener('mousemove', e => { if (!touchy()) showTip(e, fn(el.dataset.t)); });
+    el.addEventListener('mouseleave', () => { if (!touchy()) hideTip(); });
+    el.addEventListener('click', e => {
+      const opens = el.dataset.g || el.dataset.s;
+      if (touchy() && tipFor !== el) { e.stopPropagation(); tipFor = el; const h = fn(el.dataset.t), again = `Tap again to open ${el.dataset.g ? 'the game' : 'the season'}`;
+        showTip(e, !opens ? h : /Tap to open[^<]*/.test(h) ? h.replace(/Tap to open[^<]*/, again) : h + `<div class="m" style="margin-top:6px">${again}</div>`); return; }
+      tipFor = null; hideTip(); if (el.dataset.g) openGame(el.dataset.g); else if (el.dataset.s) openSeason(el.dataset.s);
+    });
   });
 }
+// a tap anywhere else, or scrolling away, puts the note away
+addEventListener('click', e => { if (tipFor && !tipFor.contains(e.target)) { tipFor = null; hideTip(); } });
+addEventListener('scroll', () => { if (tipFor) { tipFor = null; hideTip(); } }, { passive: true });
 
 /* ---------- innings and spells from the scorecards ---------- */
 const INN = [], SPELL = [];
