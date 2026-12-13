@@ -136,6 +136,41 @@
 
   /* ── full-screen takeovers ── */
   #layer { position:absolute; inset:0; z-index:10; pointer-events:none; }
+
+  /* ── moment panel: FOUR / SIX / WICKET / milestones / free hit as a strip that rises from behind the
+     score bar and sits on it, the same width and about the same height. It must NOT cover the middle of
+     the picture: the celebration or the walk-off is the shot people want to see straight after the ball.
+     The slot clips its contents, so the panel appears to come out from behind the bar's top edge. */
+  #moment { position:absolute; left:70px; right:70px; bottom:146px; height:96px; z-index:4; overflow:hidden; pointer-events:none; }
+  .mo { position:absolute; inset:0; display:flex; transform:translateY(105%); filter:drop-shadow(0 -6px 18px rgba(0,0,0,.35)); }
+  #moment.on .mo { animation:moUp .55s cubic-bezier(.2,.9,.2,1) forwards; }
+  #moment.off .mo { transform:translateY(0); animation:moDown .4s cubic-bezier(.5,0,.8,.3) forwards; }
+  @keyframes moUp { to { transform:translateY(0); } }
+  @keyframes moDown { to { transform:translateY(105%); } }
+  .mo-tag { flex:0 0 330px; position:relative; z-index:2; margin-right:-28px; overflow:hidden; display:flex; align-items:center; justify-content:center;
+    clip-path:polygon(0 0,100% 0,91% 100%,0 100%); background:linear-gradient(135deg,#1e88e5,#0d47a1); }
+  .mo-tag .streaks { position:absolute; inset:0; background:repeating-linear-gradient(105deg,transparent 0 46px,rgba(255,255,255,.12) 46px 52px);
+    animation:streak 1.4s linear infinite; }
+  .mo-word { position:relative; padding-right:26px; font-size:78px; font-weight:900; font-style:italic; letter-spacing:2px; color:#fff; white-space:nowrap;
+    text-shadow:0 4px 0 rgba(0,0,0,.25); animation:moSlam .45s .3s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes moSlam { from { transform:scale(2.2); opacity:0; } }
+  .mo.six .mo-tag { background:linear-gradient(135deg,#ffb300,#e65100); }
+  .mo.six .mo-word { text-shadow:0 4px 0 rgba(120,40,0,.45); }
+  .mo.wkt .mo-tag { background:linear-gradient(135deg,#e53935,#7f0000); }
+  .mo.mile .mo-tag { background:linear-gradient(135deg,#d4a017,#7a5300); }
+  .mo.fh .mo-tag { background:linear-gradient(135deg,#d81b60,#5b1a8a); }
+  .mo-main { flex:1; min-width:0; position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:center; padding:0 40px 0 64px;
+    background:linear-gradient(180deg,var(--navy2),var(--navy)); color:#fff; border-top:4px solid var(--edge,#1e88e5); }
+  .mo.six { --edge:#ffb300; } .mo.wkt { --edge:#e53935; } .mo.mile { --edge:#ffd54f; } .mo.fh { --edge:#d81b60; }
+  .mo-main::after { content:''; position:absolute; top:0; bottom:0; left:-30%; width:22%; transform:skewX(-20deg);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent); animation:moSheen 1.1s .45s ease-out both; }
+  @keyframes moSheen { to { left:120%; } }
+  .mo-l1 { font-size:44px; font-weight:800; line-height:1; letter-spacing:.5px; white-space:nowrap; animation:fadeUp .4s .35s both; }
+  .mo-l1 em { font-style:normal; color:var(--a); margin-left:18px; }
+  .mo-l1 em.how { color:#c9cff0; font-weight:600; }   /* as a scorecard writes it: "c Hart b Shaw", not shouted */
+  .mo-l2 { margin-top:7px; font-size:23px; font-weight:700; letter-spacing:2px; color:#c9cff0; white-space:nowrap; animation:fadeUp .4s .5s both; }
+  .mo-l2 b { color:#fff; font-weight:800; }
+
   #layer.out { animation:out .45s forwards; }
   @keyframes out { to { opacity:0; transform:scale(1.02); } }
 
@@ -369,6 +404,7 @@
 <div id="stage">
   <div class="live" id="live"></div>
   <div class="bug" id="bug"></div>
+  <div id="moment"></div>
   <div id="pre" class="hidden"></div>
   <div id="layer"></div>
 </div>
@@ -784,6 +820,49 @@ function wicketHTML(ev) {
       ${foot ? `<div class="wfoot">${foot}</div>` : ''}
     </div></div>`;
 }
+/* Moment panel versions of the screens above (see #moment). Same facts, laid out in one strip:
+   what happened (tag) · who and the detail (middle) · the score now (right). */
+function momentHTML(cls, word, l1, l2) {
+  const t = m.team(m.inn.bat);
+  return `<div class="mo ${cls}" style="${teamVars(t)}"><div class="mo-tag"><div class="streaks"></div><span class="mo-word">${word}</span></div>
+    <div class="mo-main"><div class="mo-l1">${l1}</div><div class="mo-l2">${l2}</div></div></div>`;
+  // Nothing on the right: a score would repeat the bar under it, and a badge clashes with the bowling side's badge below.
+}
+const figs = b => `${b.fours || 0} FOUR${b.fours === 1 ? '' : 'S'} · ${b.sixes || 0} SIX${b.sixes === 1 ? '' : 'ES'}`;
+function boundaryMoment(ev) {
+  const six = ev.boundary === 6, b = ev.batter;
+  const n = m.inn.batters.reduce((s, x) => s + (six ? x.sixes : x.fours), 0);
+  return momentHTML(six ? 'six' : 'four', six ? 'SIX!' : 'FOUR!', `${esc(b.name.toUpperCase())}<em>${b.runs}* (${b.balls})</em>`,
+    `<b>${ordinal(n).toUpperCase()} ${six ? 'SIX' : 'FOUR'}</b> OF THE INNINGS · ${figs(b)}`);
+}
+function milestoneMoment(ev, ms) {
+  const b = ev.batter;
+  return momentHTML('mile', ms >= 100 ? 'CENTURY!' : 'FIFTY!', `${esc(b.name.toUpperCase())}<em>${b.runs}* (${b.balls})</em>`,
+    `${figs(b)} · STRIKE RATE ${(b.runs / b.balls * 100).toFixed(0)}`);
+}
+function wicketMoment(ev) {
+  const inn = m.inn, b = ev.wicket.batter;
+  let k = -1; for (let i = inn.fow.length - 1; i >= 0; i--) if (inn.fow[i].name === b.name) { k = i; break; }
+  if (k < 0) k = inn.fow.length - 1;
+  const f = inn.fow[k], pf = inn.fow[k - 1] || { r: 0, b: 0 };
+  const bw = BOWLER_WKTS.includes(String(ev.wicket.type).toLowerCase()) ? inn.bowlers[inn.bowler] : null;
+  const bits = [f ? `<b>${ordinal(f.w).toUpperCase()} WICKET</b> AT ${f.r}` : '', f ? `PARTNERSHIP ${f.r - pf.r} (${f.b - pf.b})` : '',
+    bw ? `${esc(surname(bw.name))} ${bw.wkts}-${bw.runs}` : ''].filter(Boolean).join(' · ');
+  return momentHTML('wkt', 'WICKET!', `${esc(b.name.toUpperCase())}<em>${b.runs} (${b.balls})</em><em class="how">${esc(String(ev.wicket.text || ''))}</em>`, bits);
+}
+function freeHitMoment(ev, striker) {
+  const carry = ev.wasFreeHit;
+  return momentHTML('fh', 'FREE HIT', striker ? `${esc(striker.name.toUpperCase())}<em>ON STRIKE</em>` : 'NEXT BALL',
+    `${carry ? (ev.extra === 'wd' ? '<b>WIDE</b> · STILL A FREE HIT' : '<b>NO BALL AGAIN</b>') : '<b>NO BALL</b>'} · CAN ONLY BE OUT RUN OUT`);
+}
+// Shrink any line that won't fit its box (long names, long dismissals), so nothing is cut off mid-word.
+function fitMoment(root) {
+  root.querySelectorAll('.mo-word, .mo-l1, .mo-l2').forEach(el => {
+    const box = el.classList.contains('mo-word') ? el.parentElement.clientWidth - 60 : el.parentElement.clientWidth - 104;
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (el.scrollWidth > box && n++ < 40 && fs > 14) { fs *= 0.93; el.style.fontSize = fs.toFixed(1) + 'px'; }
+  });
+}
 function bannerHTML(t, kicker, big, sub) {
   return `<div class="hype banner" style="${teamVars(t)}"><div class="band"><div class="streaks"></div></div>
     <div class="kicker">${esc(kicker)}</div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;
@@ -806,25 +885,37 @@ function fitText(root) {
 
 /* ═══════════════ director: queues full-screen graphics one after another ═══════════════ */
 const layer = document.getElementById('layer');
+// One queue for everything that goes over the picture. Full-screen items hide the score bar; moment items
+// (strip: true) play in the slot on top of it and leave it up, so the score is still there with them.
+const momentEl = document.getElementById('moment');
 const director = {
   q: [], running: false, waiters: [], token: 0,
   push(...items) { this.q.push(...items); if (!this.running) this.run(); },
   async run() {
-    this.running = true; setChrome(false);
-    const tok = this.token;
-    await sleep(350);
+    this.running = true;
+    const tok = this.token; let barUp = !bugEl.classList.contains('hidden');
     while (this.q.length && tok === this.token) {
       const it = this.q.shift();
+      if (it.strip) {
+        if (hiddenByCmd) continue;   // overlay hidden from the scorer: nothing to sit on
+        if (!barUp) { setChrome(true); barUp = true; await sleep(500); if (tok !== this.token) return; }
+        momentEl.className = ''; momentEl.innerHTML = it.render(); fitMoment(momentEl); void momentEl.offsetWidth; momentEl.className = 'on';
+        await sleep(Math.max(500, it.ms - 400)); if (tok !== this.token) return;
+        momentEl.className = 'off'; await sleep(400); if (tok !== this.token) return;
+        momentEl.innerHTML = ''; momentEl.className = '';
+        continue;
+      }
+      if (barUp) { setChrome(false); barUp = false; await sleep(350); if (tok !== this.token) return; }
       layer.className = ''; layer.innerHTML = it.render(); fitText(layer);
       await sleep(Math.max(500, it.ms - 450)); if (tok !== this.token) return;
       layer.className = 'out'; await sleep(450); if (tok !== this.token) return;
       layer.innerHTML = ''; layer.className = '';
     }
-    if (tok === this.token) this.finish();
+    if (tok === this.token) this.finish(barUp);
   },
-  finish() { this.running = false; setChrome(true); this.waiters.splice(0).forEach(r => r()); },
+  finish(barUp = false) { this.running = false; if (!barUp) setChrome(true); this.waiters.splice(0).forEach(r => r()); },
   idle() { return this.running ? new Promise(r => this.waiters.push(r)) : Promise.resolve(); },
-  clear() { this.token++; this.q = []; layer.innerHTML = ''; layer.className = ''; this.finish(); },
+  clear() { this.token++; this.q = []; layer.innerHTML = ''; layer.className = ''; momentEl.innerHTML = ''; momentEl.className = ''; this.finish(); },
 };
 const T = CFG.timings;
 const cards = {
@@ -857,21 +948,23 @@ async function runSummary() {
 
 /* What happens after each ball. A PlayHQ feed will call this the same way. */
 let quiet = false;
-const prefs = { autoCards: true, autoHype: true, logoStyle: CFG.logoStyle || 'circle' };   // switched from the scorer app
+const prefs = { autoCards: true, autoHype: true, logoStyle: CFG.logoStyle || 'circle', moments: 'panel' };   // switched from the scorer app
 function onBall(ev) {
   renderBug();
   if (quiet) return;
   const inn = m.inn, items = [], H = prefs.autoHype;
-  if (H && ((ev.boundary === 6 && CFG.hype.sixes) || (ev.boundary === 4 && CFG.hype.fours))) items.push({ ms: T.hype, render: () => hypeHTML(ev) });
+  // Key moments as the panel on the score bar (default), or the full-screen versions if the scorer picks them.
+  const P = prefs.moments !== 'full', mo = (ms, panel, full) => P ? { ms, strip: true, render: panel } : { ms, render: full };
+  if (H && ((ev.boundary === 6 && CFG.hype.sixes) || (ev.boundary === 4 && CFG.hype.fours))) items.push(mo(T.hype, () => boundaryMoment(ev), () => hypeHTML(ev)));
   if (H && CFG.hype.milestones && !ev.wicket) {
     const prev = ev.batter.runs - ev.credited;
     const ms = [100, 50].find(x => prev < x && ev.batter.runs >= x);
-    if (ms) items.push({ ms: T.hype + 1000, render: () => milestoneHTML(ev, ms) });
+    if (ms) items.push(mo(T.hype + 1000, () => milestoneMoment(ev, ms), () => milestoneHTML(ev, ms)));
   }
-  if (H && ev.wicket && CFG.hype.wickets) items.push({ ms: T.wicket, render: () => wicketHTML(ev) });
+  if (H && ev.wicket && CFG.hype.wickets) items.push(mo(T.wicket, () => wicketMoment(ev), () => wicketHTML(ev)));
   if (H && ev.freeHit && !ev.inningsComplete && CFG.hype.freeHits !== false) {
     const sk = inn.batters[inn.striker], striker = sk && sk.status === 'batting' ? { ...sk } : null;
-    items.push({ ms: T.freeHit || 5500, render: () => freeHitHTML(ev, striker) });
+    items.push(mo(T.freeHit || 5500, () => freeHitMoment(ev, striker), () => freeHitHTML(ev, striker)));
   }
   if (ev.inningsComplete) {
     const bat = m.team(inn.bat);
@@ -922,7 +1015,7 @@ function startLive() {
   });
   sync.listen('prefs', p => {
     prefs.autoCards = !p || p.autoCards !== false; prefs.autoHype = !p || p.autoHype !== false;
-    prefs.logoStyle = (p && p.logoStyle) || CFG.logoStyle || 'circle'; renderBug();
+    prefs.logoStyle = (p && p.logoStyle) || CFG.logoStyle || 'circle'; prefs.moments = (p && p.moments) || 'panel'; renderBug();
   });
   let seenCmd;
   sync.listen('cmd', c => {

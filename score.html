@@ -112,7 +112,7 @@
   .remote > .hint { margin:8px 2px 0; font-size:12.5px; }
   .group { margin-top:14px; padding:4px 14px 6px; border-radius:14px; background:#f7f8fc; }
   .group .toggle:first-child { border-top:0; padding-bottom:6px; }
-  .group .seg3 button { background:#fff; }
+  .group .seg button { background:#fff; } .group .seg { margin-bottom:8px; }
   details.fold > summary { list-style:none; cursor:pointer; display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
   details.fold > summary::-webkit-details-marker { display:none; }
   details.fold > summary h3 { margin:0; white-space:nowrap; } details.fold > summary .hint { text-align:right; font-size:12.5px; } details.fold > summary h3::before { content:'▸'; display:inline-block; margin-right:6px; transition:transform .2s; }
@@ -376,10 +376,11 @@ function describe(a) {
   return { rename: 'Name changed', load: 'Took over the score', open: 'Openers set', bowler: 'Bowler set', swap: 'Strike swapped', retire: 'Batter retired', end: 'Innings ended' }[a.t] || a.t;
 }
 // Overlay preferences, shared with the overlay at /prefs
-let prefs = { autoCards: true, autoHype: true, logoStyle: 'circle', ...LS.get('cc.prefs', {}) };
+let prefs = { autoCards: true, autoHype: true, logoStyle: 'circle', moments: 'panel', ...LS.get('cc.prefs', {}) };
 function setPref(k, v) {
   prefs[k] = v; LS.set('cc.prefs', prefs); sync.put('prefs', prefs);
-  toast(k === 'logoStyle' ? `Logo style: ${{ circle: 'Circle', fill: 'Fill', clean: 'Cut-out' }[v]}` : `${k === 'autoCards' ? 'Auto cards' : 'Auto hype screens'} ${v ? 'on' : 'off'}`);
+  toast(k === 'logoStyle' ? `Logo style: ${{ circle: 'Circle', fill: 'Fill', clean: 'Cut-out' }[v]}` : k === 'moments' ? `Big moments: ${v === 'full' ? 'full screen' : 'panel on the score bar'}`
+    : `${k === 'autoCards' ? 'Auto cards' : 'Auto hype screens'} ${v ? 'on' : 'off'}`);
 }
 app.addEventListener('change', e => { const p = e.target.dataset.pref; if (p) setPref(p, e.target.checked); });
 let breakOn = false;   // whether we've put the overlay into break mode
@@ -421,6 +422,9 @@ function streamCard(intro = '', fold = false) {
             `<button data-logostyle="${v}" class="${prefs.logoStyle === v ? 'on' : ''}">${l}</button>`).join('')}</div>
           <label class="toggle"><span>Auto cards at end of over<small>batting + bowling, worm every ${esc(String(5))}th over, summary at the end</small></span><input type="checkbox" data-pref="autoCards" ${prefs.autoCards ? 'checked' : ''}></label>
           <label class="toggle"><span>Auto FOUR / SIX / WICKET screens<small>plus FIFTY and CENTURY</small></span><input type="checkbox" data-pref="autoHype" ${prefs.autoHype ? 'checked' : ''}></label>
+          <div class="toggle"><span>Big moments<small>a panel on the score bar keeps the picture clear</small></span></div>
+          <div class="seg">${[['panel', 'Panel'], ['full', 'Full screen']].map(([v, l]) =>
+            `<button data-moments="${v}" class="${(prefs.moments || 'panel') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>`;
   if (!fold) return `      <section class="card remote"><h3>Stream controls</h3>${body}
       </section>`;
@@ -1079,6 +1083,7 @@ app.addEventListener('click', e => {
   if (d.cmd) return sendCmd(d.cmd, b.textContent);
   if (d.act === 'break') return toggleBreak();
   if (d.logostyle) { setPref('logoStyle', d.logostyle); document.querySelectorAll('[data-logostyle]').forEach(x => x.classList.toggle('on', x === b)); return; }
+  if (d.moments) { setPref('moments', d.moments); document.querySelectorAll('[data-moments]').forEach(x => x.classList.toggle('on', x === b)); return; }
   if (!game) {   // setup screen
     if (d.tw || d.tc) { const t = draft.toss = draft.toss || {}; t[d.tw ? 'won' : 'chose'] = d.tw || d.tc; applyToss(); }
     else if (d.clearlogo) { const t = draft.teams[d.clearlogo]; t.logo = ''; delete t.logoOriginal; delete t.logoClean; saveDraft(); renderSetup(); }
