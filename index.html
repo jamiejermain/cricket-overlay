@@ -97,25 +97,9 @@
   .ticks li::before { content:''; position:absolute; left:0; top:3px; width:22px; height:22px; border-radius:50%; background:#e6f6ea;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316a34a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
     background-size:14px; background-position:center; background-repeat:no-repeat; }
-  .pad-phone { justify-self:center; width:100%; max-width:360px; border-radius:36px; padding:14px; background:#05060f;
-    box-shadow:0 40px 80px rgba(16,20,46,.28), inset 0 0 0 2px #2a2f55; }
-  .pad-phone > * { background:#eef1f7; }
-  .pp-score { display:flex; align-items:center; gap:12px; padding:16px; border-radius:24px 24px 0 0; background:linear-gradient(135deg,#f47b20,#a64a0b 55%,#141a4a); color:#fff; }
-  .pp-score div { flex:1; } .pp-score b { display:block; font:800 22px var(--num); text-transform:uppercase; } .pp-score small { font-size:12px; opacity:.85; }
-  .pp-badge { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; background:rgba(255,255,255,.18); font:800 15px var(--num); }
-  .pp-big { font:800 44px/1 var(--num); text-align:right; } .pp-big small { display:block; font:600 13px var(--num); opacity:.75; }
-  .pp-rows { padding:8px 12px 4px; }
-  .pp-row { display:grid; grid-template-columns:1fr 40px 32px; padding:9px 10px; border-radius:10px; font-size:15px; background:#fff; margin-bottom:6px; }
-  .pp-row.on { color:var(--blue); background:#eef4ff; font-weight:600; } .pp-row b { font:800 19px var(--num); text-align:right; color:var(--ink); } .pp-row i { font-style:normal; text-align:right; color:var(--muted); }
-  .pp-over { display:flex; align-items:center; gap:6px; padding:8px 10px; } .pp-over small { color:var(--muted); font-size:12px; margin-right:4px; }
-  .c { font:800 15px var(--num); font-style:normal; min-width:26px; height:26px; border-radius:7px; display:inline-grid; place-items:center; background:#fff; border:1.5px solid #c9cfdf; }
-  .c.d { background:#2b3159; color:#aab2d8; border-color:#2b3159; } .c.f { background:#1e88e5; color:#fff; border-color:#1e88e5; }
-  .pp-pad { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; padding:8px 12px 14px; border-radius:0 0 24px 24px; }
-  .pp-pad span { min-height:54px; border-radius:13px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font:800 26px var(--num); box-shadow:0 1px 0 #cfd5e4; }
-  .pp-pad small { font:600 9px -apple-system,sans-serif; letter-spacing:.5px; color:var(--muted); }
-  .pp-pad .four { background:#1e88e5; color:#fff; } .pp-pad .six { background:#f59e0b; color:#fff; } .pp-pad .four small, .pp-pad .six small { color:rgba(255,255,255,.85); }
-  .pp-pad .ex { background:#fff4cc; color:#6d4c00; font:700 14px -apple-system,sans-serif; }
-  .pp-pad .wkt { grid-column:span 2; background:#e53935; color:#fff; font-size:22px; letter-spacing:1px; }
+  .shot-phone { justify-self:center; width:100%; max-width:300px; padding:12px; border-radius:44px; background:#05060f;
+    box-shadow:0 40px 80px rgba(4,12,27,.28), inset 0 0 0 2px #1b2436; }
+  .shot-phone img { display:block; width:100%; height:auto; aspect-ratio:706/1480; object-fit:cover; object-position:top; border-radius:33px; }
   @media (max-width:900px) { .scoring .wrap { grid-template-columns:1fr; gap:44px; } }
 
   /* ── three pieces ── */
@@ -246,6 +230,7 @@
       <p class="lede">No stream needed. It's the easiest way to score a match and let everyone follow it live.</p>
       <ul class="ticks">
         <li><b>Big, one-thumb buttons</b> for runs, extras and wickets, with undo when you slip.</li>
+        <li><b>Every situation covered:</b> wides and no-balls with runs, byes and leg byes, overthrows, one short, penalty runs, and every way of getting out, including timed out and run out backing up.</li>
         <li><b>The maths done for you:</b> batting and bowling figures, extras, fall of wickets, partnerships and run rates.</li>
         <li><b>A live scorecard link</b> for parents, players and supporters, updating ball by ball.</li>
         <li><b>Wicket and boundary alerts</b> on their phones.</li>
@@ -255,20 +240,8 @@
       </ul>
       <a class="btn primary" href="score.html">Start scoring</a>
     </div>
-    <!-- A model of the scoring screen (not a live scorer, which would make a channel for every visitor). -->
-    <div class="pad-phone" aria-hidden="true">
-      <div class="pp-score"><span class="pp-badge">TIG</span><div><b>Tigers</b><small>1st innings · Run rate 7.46</small></div><span class="pp-big">87-2<small>11.4</small></span></div>
-      <div class="pp-rows">
-        <div class="pp-row on"><span>Liam Carter *</span><b>41</b><i>29</i></div>
-        <div class="pp-row"><span>Noah Bennett</span><b>18</b><i>22</i></div>
-        <div class="pp-over"><small>This over</small><em class="c d">•</em><em class="c">1</em><em class="c f">4</em><em class="c">2</em></div>
-      </div>
-      <div class="pp-pad">
-        <span>0<small>DOT</small></span><span>1</span><span>2</span><span>3</span>
-        <span class="four">4<small>FOUR</small></span><span class="six">6<small>SIX</small></span><span class="ex">Wide</span><span class="ex">No ball</span>
-        <span class="ex">Bye</span><span class="ex">Leg bye</span><span class="wkt">WICKET</span>
-      </div>
-    </div>
+    <!-- The real scorer, mid-innings (a screenshot of score.html with sample players), in a phone frame. -->
+    <div class="shot-phone"><img src="img/scorer-screen.jpg" alt="The scorer mid-match: the score, both batters, the bowler, this over's balls and the scoring keypad" width="706" height="1530" loading="lazy"></div>
   </div>
 </section>
 

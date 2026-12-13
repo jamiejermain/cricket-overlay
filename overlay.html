@@ -418,7 +418,7 @@
 
 <script src="config.js?v=ps1"></script>
 <script src="backend.js"></script>
-<script src="engine.js?v=sec1"></script>
+<script src="engine.js?v=score2"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 /* ═══════════════ helpers ═══════════════
@@ -594,15 +594,15 @@ function battingCard(idx = m.current) {
     const b = inn.batters[id], batting = b.status === 'batting', yet = b.status === 'yet';
     const star = batting && id === inn.striker && !inn.complete ? '*' : '';
     return `<div class="row ${batting ? 'hl' : yet ? 'dim' : ''}" ${delay(i)}>
-      <span class="nm">${esc(b.name.toUpperCase())}${star}</span>
+      <span class="nm">${esc(b.name.toUpperCase())}${esc(window.CricketEngine.roleMarks(t, id))}${star}</span>
       <span class="how">${esc(batting ? 'not out' : b.how)}</span><span class="how">${esc(batting ? '' : b.bow)}</span>
       <span class="num">${yet ? '' : b.runs}</span><span class="num">${yet ? '' : b.balls}</span>
       <span class="num">${yet ? '' : b.fours}</span><span class="num">${yet ? '' : b.sixes}</span></div>`;
   }).join('');
-  const ex = inn.extras, exT = ex.wd + ex.nb + ex.b + ex.lb;
+  const ex = inn.extras, exT = window.CricketEngine.extrasTotal(ex);
   return shell(t, t.name.toUpperCase(), sub(title(), 'BATTING'), '360px 1fr 1fr 90px 90px 80px 80px',
     `<div class="row head"><span>BATTER</span><span></span><span></span><span class="num">R</span><span class="num">B</span><span class="num">4s</span><span class="num">6s</span></div>${rows}`,
-    `<span>EXTRAS ${exT} <i>(wd ${ex.wd}, nb ${ex.nb}, b ${ex.b}, lb ${ex.lb})</i></span>${totalFoot(inn)}`);
+    `<span>EXTRAS ${exT} <i>(${window.CricketEngine.extrasText(ex)})</i></span>${totalFoot(inn)}`);
 }
 /* Partnerships: batting pairs in order, the stand in the middle, and a bar out
    each side for what each batter scored in it. */

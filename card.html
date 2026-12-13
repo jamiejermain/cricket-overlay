@@ -421,7 +421,7 @@
 <body>
 <main id="app"><p class="loading">Loading scorecard…</p></main>
 <script src="backend.js"></script>
-<script src="engine.js?v=sec1"></script>
+<script src="engine.js?v=score2"></script>
 <script src="sync.js?v=sec1"></script>
 <script>
 const { fromState, replay, toState, oversStr, list, ordinal, surname, phases } = window.CricketEngine;
@@ -601,10 +601,10 @@ function inningsHTML(m, inn, idx, T, fold) {   // fold: undefined = not foldable
   const rows = batted.map(b => {
     const out = b.status === 'out', how = out ? [b.how, b.bow].filter(Boolean).join(' ') || 'out' : b.status === 'retired' ? 'retired not out' : 'not out';
     const badge = b.runs >= 100 ? '<span class="badge">100</span>' : b.runs >= 50 ? '<span class="badge">50</span>' : '';
-    return `<tr class="${b.runs === topR && topR > 0 ? 'top' : ''}"><td class="nm">${esc(b.name)}${out ? '' : '<span class="no">*</span>'}${badge}<span class="how">${esc(how)}</span></td>
+    return `<tr class="${b.runs === topR && topR > 0 ? 'top' : ''}"><td class="nm">${esc(b.name)}${esc(window.CricketEngine.roleMarks(bat, b.id))}${out ? '' : '<span class="no">*</span>'}${badge}<span class="how">${esc(how)}</span></td>
       <td class="r">${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td class="hide-sm">${sr(b.runs, b.balls)}</td></tr>`;
   }).join('');
-  const x = inn.extras, xt = x.wd + x.nb + x.b + x.lb;
+  const x = inn.extras, xt = window.CricketEngine.extrasTotal(x);   // includes penalty runs
   const dnb = inn.batters.filter(b => b.status === 'yet').map(b => `<span class="pill">${esc(b.name)}</span>`);
   const fow = inn.fow.map(f => `<span class="pill fw"><b>${f.w}-${f.r}</b>${esc(surname(f.name))}<i>${oversStr(f.b)}</i></span>`).join('');
   const bestW = Math.max(0, ...inn.bowlers.map(b => b.wkts));
@@ -617,7 +617,7 @@ function inningsHTML(m, inn, idx, T, fold) {   // fold: undefined = not foldable
     <div class="inn-head ${fold !== undefined ? 'tap' : ''}" ${fold !== undefined ? `data-fold="${idx}"` : ''}><span class="lg">${logo(bat)}</span><div class="nm"><span>${ordinal(idx + 1)} innings · batting</span><b>${esc(bat.name)}</b></div>
       <div class="sc">${inn.runs}${allOut ? '' : '/' + inn.wkts}<small>${oversStr(inn.legal)} overs · RR ${rate(inn.runs, inn.legal)}</small></div>${fold !== undefined ? `<span class="fold">${fold ? 'Show card ▾' : 'Hide ▴'}</span>` : ''}</div>
     <table><thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th class="hide-sm">SR</th></tr></thead><tbody>${rows}
-      <tr class="sum"><td>Extras <span class="how" style="display:inline;font-weight:400;color:var(--muted)">(wd ${x.wd}, nb ${x.nb}, b ${x.b}, lb ${x.lb})</span></td><td class="r">${xt}</td><td colspan="4"></td></tr>
+      <tr class="sum"><td>Extras <span class="how" style="display:inline;font-weight:400;color:var(--muted)">(${window.CricketEngine.extrasText(x)})</span></td><td class="r">${xt}</td><td colspan="4"></td></tr>
       <tr class="tot"><td>Total <span style="font:600 13px var(--num);color:var(--muted)">(${wk}, ${oversStr(inn.legal)} ov)</span></td><td>${inn.runs}</td><td colspan="4"></td></tr></tbody></table>
     ${dnb.length ? `<div class="sub">${inn.complete ? 'Did not bat' : 'Up next'}</div><div class="pills">${dnb.join('')}</div>` : ''}
     ${fow ? `<div class="sub">Fall of wickets</div><div class="pills">${fow}</div>` : ''}
@@ -1087,7 +1087,7 @@ function render(data) {
     topBat ? stat('Top score', `${topBat.runs}${topBat.status === 'out' ? '' : '*'} <small>(${topBat.balls})</small>`, esc(topBat.name), esc(T[topBat.team].short || T[topBat.team].name), T[topBat.team].primary) : '',
     topBowl ? stat('Best bowling', `${topBowl.wkts}/${topBowl.runs}`, esc(topBowl.name), `${oversStr(topBowl.balls)} overs · ${esc(T[topBowl.team].short || T[topBowl.team].name)}`, T[topBowl.team].primary) : '',
     topP ? stat('Best partnership', `${topP.runs}${topP.done ? '' : '*'} <small>(${topP.balls})</small>`, `${ordinal(topP.w)} wicket`, esc(T[topP.team].short || T[topP.team].name), T[topP.team].primary) : '',
-    stat('Boundaries', `${fours} <small>four${fours === 1 ? '' : 's'}</small> · ${sixes} <small>six${sixes === 1 ? '' : 'es'}</small>`, `${m.innings.reduce((s, i) => s + i.extras.wd + i.extras.nb + i.extras.b + i.extras.lb, 0)} extras`, 'whole match'),
+    stat('Boundaries', `${fours} <small>four${fours === 1 ? '' : 's'}</small> · ${sixes} <small>six${sixes === 1 ? '' : 'es'}</small>`, `${m.innings.reduce((s, i) => s + window.CricketEngine.extrasTotal(i.extras), 0)} extras`, 'whole match'),
   ].join('');
 
   const legend = m.innings.map(i => `<span><i style="background:${esc(T[i.bat].primary)}"></i>${esc(T[i.bat].short || T[i.bat].name)}</span>`).join('');

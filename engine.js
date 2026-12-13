@@ -11,6 +11,14 @@
 //         extra:  'wd' | 'nb' | 'b' | 'lb'
 //         wicket: { type, fielder?, out?: 'striker'|'nonStriker' }
 //         next:   id of the incoming batter after a wicket
+//         bdy:    true if the runs went to the boundary (absent = old behaviour: 4 or 6 off the bat is one)
+//         ran:    runs the batters actually ran, when it differs (boundary overthrows: ran 2 + 4 = 6, not a SIX)
+//         short:  runs called one short (Law 18.5): not scored, but the batters still crossed for them
+//         onStrike: 'new' | 'other' after a wicket – which batter faces next (e.g. after a run out)
+//    { t:'pen', runs: 5, side: 'bat'|'field', why? }  penalty runs (Law 41): to the batting side now, or to the
+//                                                     fielding side's innings (now, or when it bats)
+//    { t:'out', type, who: 'striker'|'nonStriker', next? }  out without a delivery: timed out, retired out,
+//                                                     run out backing up before the ball, obstructing
 //    { t:'swap' }                                  change strike
 //    { t:'retire', who, next? }                    retired not out
 //    { t:'end' }                                   end the innings early
@@ -31,6 +39,14 @@
   const list = v => Array.isArray(v) ? v.filter(x => x != null)
     : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]).filter(x => x != null) : [];
   const BOWLER_WICKETS = ['bowled', 'caught', 'lbw', 'stumped', 'hit wicket'];
+  // Which dismissals the Laws allow off which delivery. Off a wide: stumped, hit wicket, run out, obstructing.
+  // Off a no-ball, or a free hit: only those the batter can't avoid by the ball being illegal.
+  const WICKET_TYPES = ['bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket', 'obstructing the field', 'hit the ball twice'];
+  function wicketsFor(extra, freeHit) {
+    if (extra === 'wd') return ['stumped', 'hit wicket', 'run out', 'obstructing the field'];
+    if (extra === 'nb' || freeHit) return ['run out', 'obstructing the field', 'hit the ball twice'];
+    return WICKET_TYPES;
+  }
 
   /* Partnerships: one entry per pair, built ball by ball.
      { a, b: batter ids (a came in first), ra, rb: runs off each one's bat,
@@ -55,7 +71,7 @@
     reset() { this.innings = [this.newInnings(this.cfg.battingFirst || 'home')]; this.current = 0; this.status = 'live'; this.result = ''; this.winner = null; }
     newInnings(batKey) {
       const batters = list(this.cfg.teams[batKey].players).map((name, i) => ({ id: i, name, runs: 0, balls: 0, fours: 0, sixes: 0, status: 'yet', how: '', bow: '' }));
-      return { bat: batKey, bowl: other(batKey), runs: 0, wkts: 0, legal: 0, extras: { wd: 0, nb: 0, b: 0, lb: 0 }, batters, order: [], bowlers: [],
+      return { bat: batKey, bowl: other(batKey), runs: 0, wkts: 0, legal: 0, extras: { wd: 0, nb: 0, b: 0, lb: 0, pen: 0 }, batters, order: [], bowlers: [],
         striker: -1, nonStriker: -1, bowler: -1, bowlHist: [], thisOver: [], needBowler: true, overStartRuns: 0,
         worm: [{ b: 0, r: 0 }], fow: [], pships: [], log: [], complete: false };
     }
@@ -83,7 +99,12 @@
       if (!mid) { inn.bowlHist.push(name); inn.overStartRuns = inn.bowlers[i].runs; inn.thisOver = []; }
       inn.needBowler = false;
     }
-    startSecondInnings() { this.innings.push(this.newInnings(other(this.innings[0].bat))); this.current = 1; this.status = 'live'; }
+    startSecondInnings() {
+      const inn = this.newInnings(other(this.innings[0].bat));
+      // Penalty runs given to this side while it fielded in the 1st innings are added to its own innings now.
+      if (this.penNext) { inn.extras.pen += this.penNext; inn.runs += this.penNext; inn.worm[0] = { b: 0, r: inn.runs }; this.penNext = 0; }
+      this.innings.push(inn); this.current = 1; this.status = 'live';
+    }
     endInnings() {
       const inn = this.inn; if (inn.complete) return;
       inn.complete = true;
@@ -110,6 +131,8 @@
         case 'load': this.load(a.state); return null;
         case 'rename': (a.list ? list(a.list) : [a]).forEach(r => this.rename(r)); return null;
         case 'ball': return this.status === 'live' ? this.bowl(a) : null;
+        case 'pen': return this.status === 'live' ? this.penalty(a) : null;
+        case 'out': return this.status === 'live' ? this.outNoBall(a) : null;
       }
       return null;
     }
@@ -118,7 +141,8 @@
       const inn = this.inn, mc = this.cfg.match || {};
       if (inn.bowler < 0 || inn.striker < 0) return null;
       const bw = inn.bowlers[inn.bowler], st = inn.batters[inn.striker];
-      const runs = +o.runs || 0, ex = o.extra || null, legal = ex !== 'wd' && ex !== 'nb';
+      // short: runs called one short aren't scored, but the batters still crossed for them (so the ends follow `ran`).
+      const short = Math.max(0, +o.short || 0), runs = Math.max(0, (+o.runs || 0) - short), ex = o.extra || null, legal = ex !== 'wd' && ex !== 'nb';
       const pairS = inn.striker, pairN = inn.nonStriker;   // for the partnership
       const wdPen = mc.wideRuns != null ? +mc.wideRuns : 1, nbPen = mc.noBallRuns != null ? +mc.noBallRuns : 1;
       let total, chip;
@@ -130,10 +154,15 @@
         else { st.runs += runs; bw.runs += total; chip = { t: runs ? `${runs}nb` : 'nb', k: 'extra' }; }
       }
       else if (ex === 'b' || ex === 'lb') { total = runs; inn.extras[ex] += runs; st.balls++; chip = { t: `${runs}${ex}`, k: 'extra' }; }
-      else { total = runs; st.runs += runs; st.balls++; bw.runs += runs; chip = { t: runs === 0 ? '•' : String(runs), k: runs === 0 ? 'dot' : runs === 4 ? 'four' : runs === 6 ? 'six' : 'run' }; }
+      else { total = runs; st.runs += runs; st.balls++; bw.runs += runs; chip = { t: runs === 0 ? '•' : String(runs), k: runs === 0 ? 'dot' : 'run' }; }
       const offBat = !ex || (ex === 'nb' && !o.nbx);
-      const boundary = offBat && (runs === 4 || runs === 6) ? runs : null;
+      // A four or six is a hit to the rope off the bat. With bdy given that's explicit (2 run + 4 overthrows = 6 runs,
+      // not a SIX); without it (older matches) 4 or 6 off the bat counts, as it always did.
+      const hitRope = o.bdy != null ? !!o.bdy && (runs === 4 || runs === 6) && o.ran == null : (runs === 4 || runs === 6);
+      const boundary = offBat && hitRope ? runs : null;
       if (boundary === 4) st.fours++; if (boundary === 6) st.sixes++;
+      // Off the bat, the chip's colour says FOUR or SIX only for a real boundary (6 from 2 + 4 overthrows is just 6).
+      if (!ex && boundary) chip.k = boundary === 4 ? 'four' : 'six';
       if (legal) { inn.legal++; bw.balls++; }
       inn.runs += total;
       // Free hit: the delivery after a no-ball. A wide or another no-ball carries it to the next ball; a legal ball uses it up.
@@ -142,10 +171,10 @@
 
       const w = o.wicket || null;
       const outId = w ? (w.type === 'run out' && w.out === 'nonStriker' ? inn.nonStriker : inn.striker) : -1;
-      const ran = ex === 'wd' ? runs : boundary ? 0 : runs;
+      const ran = o.ran != null ? +o.ran || 0 : (o.bdy ? 0 : ex === 'wd' ? runs : boundary ? 0 : runs) + short;
       if (ran % 2 === 1) [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
 
-      let wicket = null, allOut = false;
+      let wicket = null, allOut = false, newId = -1;
       if (w) {
         const ob = inn.batters[outId], bs = shortName(bw.name), f = w.fielder ? shortName(w.fielder) : '';
         ob.status = 'out';
@@ -166,7 +195,7 @@
         wicket = { type: w.type, batter: { ...ob }, text: [ob.how, ob.bow].filter(Boolean).join(' ') };
         const slot = inn.striker === outId ? 'striker' : 'nonStriker';
         if (inn.wkts >= this.maxWkts() || this.available().length === 0) allOut = true;
-        else this.bringIn(slot, o.next);
+        else { this.bringIn(slot, o.next); newId = inn[slot]; }
       }
       // Ball by ball: over.ball (an extra keeps the next ball's number), who to whom, what happened, score after.
       const lo = legal ? inn.legal - 1 : inn.legal;
@@ -183,10 +212,53 @@
         [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
         inn.needBowler = true;
       }
+      // The scorer said who faces next after the wicket (after a run out it depends which end it was at).
+      if (newId >= 0 && o.onStrike && !allOut) {
+        const wantNew = o.onStrike === 'new', newOnStrike = inn.striker === newId;
+        if (wantNew !== newOnStrike) [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
+      }
       const inningsComplete = allOut || inn.legal >= this.maxBalls || (this.current === 1 && inn.runs >= this.target);
       if (inningsComplete) this.endInnings();
       const credited = offBat ? runs : 0;
       return { runs: total, extra: ex, boundary, wicket, credited, batter: { ...st }, overComplete, inningsComplete, freeHit: inn.freeHit, wasFreeHit };
+    }
+
+    /* Penalty runs (Law 41), usually 5. To the batting side: added to this innings now, as extras. To the fielding
+       side: added to that side's own innings – the 1st innings if it batted first (the target goes up), or kept
+       until it bats. Not a delivery: nothing changes in the over. */
+    penalty(o) {
+      const inn = this.inn, n = Math.max(0, +o.runs || 5), lo = inn.legal;
+      const note = { o: `${Math.floor(lo / 6)}.${lo % 6}`, b: '', f: '', t: `${n} pen`, k: 'extra', r: 0, pen: n, side: o.side === 'field' ? 'field' : 'bat', why: String(o.why || '') };
+      if (o.side === 'field') {
+        if (this.current === 1) { const i0 = this.innings[0]; i0.extras.pen = (i0.extras.pen || 0) + n; i0.runs += n; }
+        else this.penNext = (this.penNext || 0) + n;
+        note.s = `${inn.runs}-${inn.wkts}`; if (!Array.isArray(inn.log)) inn.log = list(inn.log); inn.log.push(note);
+        return { runs: 0, extra: 'pen', boundary: null, wicket: null, credited: 0, batter: { ...(inn.batters[inn.striker] || {}) }, overComplete: false, inningsComplete: false, freeHit: inn.freeHit, wasFreeHit: false };
+      }
+      inn.extras.pen = (inn.extras.pen || 0) + n; inn.runs += n;
+      if (!Array.isArray(inn.log)) inn.log = list(inn.log);
+      note.r = n; note.s = `${inn.runs}-${inn.wkts}`; inn.log.push(note); inn.worm.push({ b: inn.legal, r: inn.runs });
+      const p = inn.pships && inn.pships[inn.pships.length - 1]; if (p && !p.done) p.runs += n;
+      const inningsComplete = this.current === 1 && inn.runs >= this.target;
+      if (inningsComplete) this.endInnings();
+      return { runs: n, extra: 'pen', boundary: null, wicket: null, credited: 0, batter: { ...(inn.batters[inn.striker] || {}) }, overComplete: false, inningsComplete, freeHit: inn.freeHit, wasFreeHit: false };
+    }
+    /* Out without a delivery: timed out, retired out, run out backing up before the ball was bowled, obstructing.
+       A wicket, but no ball in the over and nothing to the bowler. */
+    outNoBall(o) {
+      const inn = this.inn, slot = o.who === 'nonStriker' ? 'nonStriker' : 'striker', id = inn[slot], ob = inn.batters[id];
+      if (!ob || ob.status !== 'batting') return null;
+      const type = String(o.type || 'retired out'), lo = inn.legal;
+      ob.status = 'out'; ob.how = type === 'run out' && o.fielder ? `run out (${shortName(o.fielder)})` : type; ob.bow = '';
+      inn.wkts++; inn.fow.push({ w: inn.wkts, r: inn.runs, b: inn.legal, name: ob.name });
+      const wicket = { type, batter: { ...ob }, text: ob.how };
+      if (!Array.isArray(inn.log)) inn.log = list(inn.log);
+      inn.log.push({ o: `${Math.floor(lo / 6)}.${lo % 6}`, b: '', f: ob.name, t: 'W', k: 'wkt', r: 0, s: `${inn.runs}-${inn.wkts}`, w: `${ob.name} ${ob.how}`.trim(), nb: 1 });
+      const p = inn.pships && inn.pships[inn.pships.length - 1]; if (p && !p.done) p.done = true;
+      let allOut = false;
+      if (inn.wkts >= this.maxWkts() || this.available().length === 0) allOut = true; else this.bringIn(slot, o.next);
+      if (allOut) this.endInnings();
+      return { runs: 0, extra: null, boundary: null, wicket, credited: 0, batter: { ...ob }, overComplete: false, inningsComplete: allOut, freeHit: inn.freeHit, wasFreeHit: false };
     }
 
     // Take over mid-match from a published snapshot (e.g. the PlayHQ relay's). The setup's overs can be
@@ -278,7 +350,7 @@
     m.current = s.current || 0; m.status = s.status || 'live'; m.result = s.result || ''; m.winner = s.winner || null;
     m.innings = list(s.innings).map(i => ({
       ...i,
-      extras: { wd: 0, nb: 0, b: 0, lb: 0, ...(i.extras || {}) },
+      extras: { wd: 0, nb: 0, b: 0, lb: 0, pen: 0, ...(i.extras || {}) },
       batters: list(i.batters).map(b => ({ how: '', bow: '', ...b })),
       bowlers: list(i.bowlers), order: list(i.order), bowlHist: list(i.bowlHist),
       thisOver: list(i.thisOver), worm: list(i.worm).length ? list(i.worm) : [{ b: 0, r: 0 }], fow: list(i.fow), pships: list(i.pships), log: list(i.log),
@@ -338,5 +410,9 @@
     return null;
   }
 
-  window.CricketEngine = { clean, colour, phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, oversToBalls, surname, shortName, ordinal, list };
+  // Captain and keeper marks, as a scorecard prints them: "Smith (c)", "Jones †". team.captain / team.keeper are list positions.
+  const roleMarks = (team, id) => `${team && team.captain != null && +team.captain === id ? ' (c)' : ''}${team && team.keeper != null && +team.keeper === id ? ' †' : ''}`;
+  const extrasTotal = x => (+x.wd || 0) + (+x.nb || 0) + (+x.b || 0) + (+x.lb || 0) + (+x.pen || 0);
+  const extrasText = x => `wd ${+x.wd || 0}, nb ${+x.nb || 0}, b ${+x.b || 0}, lb ${+x.lb || 0}${+x.pen ? `, pen ${+x.pen}` : ''}`;
+  window.CricketEngine = { roleMarks, wicketsFor, WICKET_TYPES, extrasTotal, extrasText, clean, colour, phases, phaseSize, addPship, Match, replay, toState, fromState, normaliseSetup, statusList, other, oversStr, oversToBalls, surname, shortName, ordinal, list };
 })();
