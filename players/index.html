@@ -7,7 +7,7 @@
 <title>Cricket careers</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://ad5l1ii025.execute-api.ap-southeast-2.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="page-version" content="1797162008">
+<meta name="page-version" content="1797162120">
 <script>
 // Phones can hold on to this page for a few minutes after an update. Ask for a fresh copy in the background,
 // and if it's newer than the one on screen, reload once with a new address so the new design shows straight away.
@@ -184,15 +184,23 @@
   .wr-top .who i { width:26px; height:26px; border-radius:50%; background:#fff; color:#000; display:grid; place-items:center; font-style:normal; font-size:12px; }
   .wr-top select, .wr-top button { background:rgba(0,0,0,.28); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:99px; padding:6px 12px; font:700 13px Inter; min-height:36px; cursor:pointer; backdrop-filter:blur(6px); }
   .wr-tap { position:absolute; inset:70px 0 76px; display:grid; grid-template-columns:1fr 2fr; z-index:4; }
-  .wr-tip { position:absolute; z-index:6; pointer-events:none; padding:8px 13px; border-radius:99px; background:#0d0d12; color:#fff; border:1.5px solid #D7F953; font:800 13px Inter; white-space:nowrap; box-shadow:0 8px 24px rgba(0,0,0,.45); opacity:0; transform:translateY(6px); transition:opacity .15s, transform .15s; }
+  /* tap captions: a small frosted card with a pointer, sitting just above what was tapped */
+  .wr-tip { position:absolute; z-index:6; pointer-events:none; padding:8px 12px 9px; border-radius:14px; background:rgba(12,12,20,.72); -webkit-backdrop-filter:blur(14px) saturate(1.5); backdrop-filter:blur(14px) saturate(1.5); border:1px solid rgba(255,255,255,.16); color:#fff; white-space:nowrap; box-shadow:0 10px 30px rgba(0,0,0,.35); opacity:0; transform:translateY(6px) scale(.94); transform-origin:var(--ax, 50%) 100%; transition:opacity .18s ease, transform .28s cubic-bezier(.34,1.56,.64,1); }
   .wr-tip.on { opacity:1; transform:none; }
+  .wr-tip.below { transform-origin:var(--ax, 50%) 0; }
+  .wr-tip b { display:block; font:800 italic 17px/1.1 var(--num); letter-spacing:.2px; }
+  .wr-tip span { display:block; font:600 11px/1.3 Inter; opacity:.72; margin-top:2px; }
+  .wr-tip::after { content:''; position:absolute; left:var(--ax, 50%); bottom:-6px; width:10px; height:10px; margin-left:-5px; background:rgba(12,12,20,.72); border-right:1px solid rgba(255,255,255,.16); border-bottom:1px solid rgba(255,255,255,.16); transform:rotate(45deg); }
+  .wr-tip.below::after { bottom:auto; top:-6px; transform:rotate(225deg); }
+  [data-tip] { transition:opacity .3s ease, filter .3s ease; }
+  .tipdim { opacity:.3 !important; }
   svg.wr-chart line[data-k] { transition:opacity .3s ease, stroke-width .3s ease; }
   svg.wr-chart [data-node] { transition:filter .3s ease; }
   .webl { animation:webIn .35s cubic-bezier(.16,1,.3,1) both; transform-box:fill-box; transform-origin:center; pointer-events:none; }
   .webl.bye { animation:webOut .2s ease forwards; }
   @keyframes webIn { from { opacity:0; transform:translateY(4px) scale(.8); } to { opacity:1; transform:none; } }
   @keyframes webOut { to { opacity:0; transform:scale(.85); } }
-  .tipon { filter:brightness(1.35) drop-shadow(0 0 6px rgba(255,255,255,.7)); }
+  .tipon { filter:drop-shadow(0 0 5px rgba(255,255,255,.45)); }
   .wr-tap button { background:none; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .wr-foot { position:absolute; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); left:0; right:0; display:flex; justify-content:center; z-index:6; }
   .wr-foot button { background:#fff; color:#000; border:0; border-radius:99px; padding:12px 22px; font:800 14px Inter; min-height:44px; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.3); }
@@ -1250,7 +1258,7 @@ function openWrap(y, tk) {
   wrapGo(0);
 }
 function wrapGo(i) {
-  const tp = $('#wrTip'); if (tp) tp.classList.remove('on');   // a caption never follows you to the next slide
+  const tp = $('#wrTip'); if (tp) tp.classList.remove('on'); document.querySelectorAll('.tipdim,.tipon').forEach(x => x.classList.remove('tipdim', 'tipon'));   // a caption never follows you to the next slide
   if (i < 0) i = 0; if (i >= wrapN) return;
   wrapI = i; clearTimeout(wrapTimer);
   const slides = document.querySelectorAll('.wr-slide');
@@ -1280,11 +1288,16 @@ function resumeWrap() {}
 // tapping a bar, dot or point with a caption shows it in a pill beside the finger; the next tap anywhere else clears it
 function tipTap(e) {
   const tip = $('#wrTip'), el = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest && x.closest('.wr-slide.on [data-tip]')).find(Boolean);
-  document.querySelectorAll('.tipon').forEach(x => x.classList.remove('tipon'));
+  document.querySelectorAll('.tipon').forEach(x => x.classList.remove('tipon')); document.querySelectorAll('.tipdim').forEach(x => x.classList.remove('tipdim'));
   if (!el) { if (tip.classList.contains('on')) { tip.classList.remove('on'); return true; } return false; }
-  el.classList.add('tipon'); tip.textContent = el.dataset.tip; tip.classList.add('on');
-  const ph = $('#wrPhone').getBoundingClientRect(), w = tip.offsetWidth;
-  tip.style.left = Math.max(8, Math.min(ph.width - w - 8, e.clientX - ph.left - w / 2)) + 'px'; tip.style.top = Math.max(60, e.clientY - ph.top - 52) + 'px';
+  // the main fact in bold, the detail (after the first " · ") muted underneath
+  const [main, ...rest] = el.dataset.tip.split(' · '); tip.innerHTML = `<b>${main}</b>${rest.length ? `<span>${rest.join(' · ')}</span>` : ''}`;
+  // the rest of that chart dims so the tapped item stands out
+  const scope = el.closest('svg') || el.parentElement.parentElement; scope.querySelectorAll('[data-tip]').forEach(x => { if (x !== el) x.classList.add('tipdim'); }); el.classList.add('tipon');
+  const ph = $('#wrPhone').getBoundingClientRect(), r = (el.querySelector('rect,circle') || el).getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const cx = r.left + r.width / 2 - ph.left, left = Math.max(10, Math.min(ph.width - w - 10, cx - w / 2)), above = r.top - ph.top - h - 12;
+  tip.classList.toggle('below', above < 64); tip.style.left = left + 'px'; tip.style.top = (above < 64 ? r.bottom - ph.top + 12 : above) + 'px'; tip.style.setProperty('--ax', Math.max(14, Math.min(w - 14, cx - left)) + 'px');
+  tip.classList.remove('on'); void tip.offsetWidth; tip.classList.add('on');
   return true;
 }
 function webTap(e) {
@@ -1296,7 +1309,7 @@ function webTap(e) {
   const label = (l, text, f = .5, fromB, big, delay = 0) => { const [ax, ay, bx, by] = ['x1', 'y1', 'x2', 'y2'].map(k => +l.getAttribute(k)), [sx, sy, ex, ey] = fromB ? [bx, by, ax, ay] : [ax, ay, bx, by], x = sx + (ex - sx) * f, y = sy + (ey - sy) * f, g = document.createElementNS(NS, 'g'), vb = svg.viewBox.baseVal;
     const fs = big ? 10.5 : 8.5, h = big ? 19 : 13, w = String(text).length * fs * .62 + (big ? 14 : 8), cx = Math.max(w / 2 + 2, Math.min(vb.width - w / 2 - 2, x));
     g.setAttribute('class', 'webl'); g.style.animationDelay = delay + 's';
-    g.innerHTML = `<rect x="${cx - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${big ? 'rgba(13,13,18,.88)' : 'rgba(13,13,18,.55)'}" ${big ? 'stroke="rgba(215,249,83,.7)" stroke-width="1"' : ''}/><text x="${cx}" y="${y + fs * .36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#fff" fill-opacity="${big ? 1 : .9}">${text}</text>`; svg.appendChild(g); };
+    g.innerHTML = `<rect x="${cx - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${big ? 'rgba(12,12,20,.8)' : 'rgba(12,12,20,.5)'}" ${big ? 'stroke="rgba(255,255,255,.22)" stroke-width="1"' : ''}/><text x="${cx}" y="${y + fs * .36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#fff" fill-opacity="${big ? 1 : .9}">${text}</text>`; svg.appendChild(g); };
   const hit = at.find(x => x.matches && x.matches('line.hit')), node = at.map(x => x.closest && x.closest('[data-node]')).find(Boolean);
   if (node) { const n = node.dataset.node, mine = vis.filter(l => l.dataset.a === n || l.dataset.b === n); if (!mine.length) return true;
     vis.forEach(l => l.style.opacity = mine.includes(l) ? '1' : '.07'); mine.forEach((l, k) => { l.style.strokeWidth = (parseFloat(l.getAttribute('stroke-width')) + 1) + 'px'; label(l, l.dataset.v, .6, l.dataset.b === n, false, k * .03); });   /* small numbers a little past halfway along each line, floating in one after another */ node.style.filter = 'drop-shadow(0 0 8px #fff)'; }
