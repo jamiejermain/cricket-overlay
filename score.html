@@ -303,13 +303,14 @@ const LS = {
 // key = scorer key (secret; only devices holding it can post scores to this channel)
 let settings = LS.get('cc.settings') || {};
 const qp = new URLSearchParams(location.search);
+let fromLink = false;                              // opened from a scorer link, and now on its channel
 if (qp.get('ch') && qp.get('k')) {                // opened from a "score on another device" link
   // A link from someone else must not quietly swap out this browser's own channel and key: ask, and keep
   // the old one (cc.prevSettings) so it isn't lost if the answer was wrong.
   const next = { ch: qp.get('ch'), key: qp.get('k') }, had = settings.ch && settings.key && settings.ch !== next.ch;
   if (!had || confirm('This link is for a different scorer channel from the one on this device.\n\nSwitch to it? (Your current channel is kept, so you can switch back from its own link.)')) {
     if (had) LS.set('cc.prevSettings', settings);
-    settings = next;
+    settings = next; fromLink = true;
   }
   history.replaceState(null, '', location.pathname + location.hash);
 }
@@ -340,7 +341,17 @@ function connect() {
     });
     sync.get('matches').then(x => { serverMatches = x || {}; if (!game) render(); }).catch(() => {});
     sync.get('scorer').then(s => {
-      if (s && s.setup && (!game || s.setup.id !== game.setup.id || (s.seq || 0) > (game.seq || 0))) { cloudGame = s; render(); }
+      if (!(s && s.setup && (!game || s.setup.id !== game.setup.id || (s.seq || 0) > (game.seq || 0)))) return;
+      // Opened from the other phone's scorer link: that's to carry on its match, so pick it straight up. It used to
+      // wait behind a banner above the new-match form, which looked like the link had started a new game.
+      // (Not over a match of this phone's own that's still going: that keeps the banner and the choice.)
+      const mine = game && m && m.status !== 'complete' && game.actions.length && game.setup.id !== s.setup.id;
+      let done = false; try { done = replay(normaliseSetup(s.setup), s.actions).m.status === 'complete'; } catch (e) {}
+      if (fromLink && !wantMatch && !mine && !done) {
+        game = { setup: normaliseSetup(s.setup), actions: list(s.actions), seq: s.seq || 0 }; cloudGame = null;
+        rebuild(); save(); render(); autoPrompt(); toast(`Carrying on: ${s.setup.teams.home.name} v ${s.setup.teams.away.name}`); return;
+      }
+      cloudGame = s; render();
     }).catch(() => {});
   }
 }
@@ -430,10 +441,17 @@ function pastSheet() {
   });
 }
 // Open a saved match. Nothing goes to the stream until you score in it, so looking back never changes the overlay.
-async function openMatch(id) {
+async function openMatch(id, linked) {
   let g = LS.get('cc.m.' + id);
   if (!g && sync.mode === 'cloud') { toast('Loading…'); try { g = await sync.get('m-' + id); } catch (e) {} }
-  if (!g || !g.setup || !g.actions) { toast("Couldn't find that match"); render(); return; }
+  if (!g || !g.setup || !g.actions) {
+    // Usually the address bar copied from the scoring phone: it shows only #m=…, never the channel or the
+    // scorer key (so they aren't on screen), so this phone looked on a channel of its own and found nothing.
+    if (linked && !fromLink) return openSheet('This link can\u2019t open the match', `<p class="hint">It\u2019s missing the scorer key, so this phone can\u2019t reach the match. That happens when the link is copied from the address bar.</p>
+      <p class="hint">On the phone that\u2019s scoring, open <b>Menu → Settings</b> and copy the link under <b>Score from another phone or iPad</b>. Open that one here and the match carries on.</p>
+      <div class="sheet-foot"><button class="primary" data-act="ok">OK</button></div>`, () => { closeSheet(); render(); });
+    toast("Couldn't find that match"); render(); return;
+  }
   game = { setup: normaliseSetup(g.setup), actions: list(g.actions), seq: g.seq || 0 };
   cloudGame = null; rebuild(); LS.set('cc.game', game); keepLocal();
   render(); window.scrollTo(0, 0);
@@ -1630,7 +1648,7 @@ function renderFollow(l) {
 addEventListener('hashchange', () => location.reload());   // pasted another match's link into this tab
 if (game) game.setup = normaliseSetup(game.setup);
 connect(); rebuild(); render(); autoPrompt();
-if (wantMatch && (!game || game.setup.id !== wantMatch)) openMatch(wantMatch);
+if (wantMatch && (!game || game.setup.id !== wantMatch)) openMatch(wantMatch, true);
 else if (game) { keepLocal(); keepOnline(true); }
 </script>
 </body>
