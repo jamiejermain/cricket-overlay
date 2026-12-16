@@ -478,6 +478,7 @@ function describe(a) {
   if (a.t === 'resume') return 'Play resumed';
   if (a.t === 'draw') return 'Match drawn';
   if (a.t === 'keeper') return `${a.name} keeping wicket`;
+  if (a.t === 'fixbowler') return `Bowler fixed: ${a.name}`;
   if (a.t === 'pen') return `5 penalty runs to the ${a.side === 'field' ? 'fielding' : 'batting'} side`;
   if (a.t === 'out') return `Out – ${a.type}`;
   if (a.t === 'ball') {
@@ -835,6 +836,7 @@ function moreSheet() {
   openSheet('Menu', opts(
     opt('retire', 'Retire batter', 'retired not out', live ? '' : 'disabled') +
     opt('bowler', 'Change bowler', 'injury / mid-over', live ? '' : 'disabled') +
+    opt('fixbowler', 'Fix an over\u2019s bowler', 'picked the wrong name', game && bowlerOvers().length ? '' : 'disabled') +
     (game && m.twoInnings ? opt('declare', 'Declare', 'end this innings now', live ? '' : 'disabled') +
       opt('stumps', m.stumps ? `Start day ${(m.day || 1) + 1}` : 'Stumps', m.stumps ? 'carry on the match' : `close of play, day ${m.day || 1}`, game && m.status !== 'complete' ? '' : 'disabled') +
       opt('draw', 'Match drawn', 'time has run out', game && m.status !== 'complete' ? '' : 'disabled') : '') +
@@ -848,13 +850,13 @@ function moreSheet() {
     opt('backup', 'Download backup', 'save this match as a file', game ? '' : 'disabled') +
     opt('restore', 'Load a backup', 'from a backup file') +
     opt('pdf', 'Download PDF', 'the full scorecard as a file', game ? '' : 'disabled') +
-    opt('card', 'Share scorecard', 'a link to the full card', game ? '' : 'disabled') +
+    opt('card', 'Share scorecard', liveCard() ? 'a short link that follows the game live' : 'a link to the full card', game ? '' : 'disabled') +
     opt('names', 'Edit player names', 'keeps the score', game ? '' : 'disabled') +
     opt('takeover', 'Take over from PlayHQ', 'carry on from the score on stream') +
     opt('settings', 'Settings', 'overlay link & database')), d => {
     closeSheet();
     ({
-      retire: retireSheet, bowler: () => bowlerSheet(true), keeper: keeperSheet,
+      retire: retireSheet, bowler: () => bowlerSheet(true), fixbowler: fixBowlerSheet, keeper: keeperSheet,
       declare: () => confirmSheet(`${team(m.inn.bat).name} declare at ${m.inn.runs}-${m.inn.wkts}?`, () => commit({ t: 'declare' })),
       stumps: () => commit({ t: m.stumps ? 'resume' : 'stumps' }),
       draw: () => confirmSheet('End the match as a draw?', () => commit({ t: 'draw' })), pen: penaltySheet, out: outSheet,
@@ -986,7 +988,8 @@ async function cardLink() {
   for (const k of ['home', 'away']) { const t = S.teams[k]; teams[k] = { name: t.name, short: t.short, primary: t.primary, accent: t.accent, logo: await shrinkLogo(t.logo) }; }
   const st = deep(toState(m));
   st.innings = list(st.innings).map(i => {
-    for (const f of ['thisOver', 'bowlHist', '_lastBall', '_balls', 'overStartRuns', 'needBowler', 'freeHit', 'pships', 'striker', 'nonStriker', 'bowler']) delete i[f];
+    // pships stays: without it the card falls back to plain bars instead of each batter's share from the middle.
+    for (const f of ['thisOver', 'bowlHist', '_lastBall', '_balls', 'overStartRuns', 'needBowler', 'freeHit', 'striker', 'nonStriker', 'bowler']) delete i[f];
     i.batters = list(i.batters).map(({ pid, wtype, ...b }) => b);
     return i;
   });
@@ -1014,7 +1017,13 @@ async function downloadPDF() {
   } catch (e) { console.error(e); toast("Couldn't make the PDF – try Share scorecard"); }
   finally { pdfBusy = false; setTimeout(() => f.remove(), 1500); }
 }
+// While the match is being scored and is on the stream, the scorecard to share is the live match centre:
+// a short link (card.html?ch=…) that keeps updating. The packed #d= link is thousands of characters long,
+// too long to text to parents, and it's frozen at the moment it was made. Keep that one for finished matches,
+// where it still works after the next match has replaced this one on the channel.
+const liveCard = () => !!(game && m && m.status !== 'complete' && game.actions.length) && sync.mode === 'cloud';
 function openCard() {
+  if (liveCard()) { window.open(linkTo('card.html'), '_blank', 'noopener'); return; }
   const w = window.open('', '_blank');   // open now (inside the tap) so Safari doesn't block it
   cardLink().then(u => { if (w) w.location.href = u; else location.href = u; })
     .catch(e => { if (w) w.close(); toast("Couldn't make the scorecard"); console.error(e); });
@@ -1038,6 +1047,48 @@ function namesSheet() {
     game.actions.push({ t: 'rename', team: k, from, to, ...(side === 'bat' ? { id: +n } : {}) }); game.seq = (game.seq || 0) + 1;
     rebuild(); save(); publish('other', null, true);
     toast(`${from} → ${to}`); namesSheet(); render();
+  });
+}
+/* Fix the bowler of an over that's gone (the wrong name was picked and only noticed later). The overs are read
+   from the actions, not the scorecard, because the fix re-names the action that started the over: see replay()
+   in engine.js. Like Edit player names it works any time, even after the match, and Undo takes it back off. */
+function bowlerOvers() {
+  // Step through the match once, with earlier fixes applied, and note the innings and over each bowler action began.
+  const fixed = {}, out = [];
+  game.actions.forEach(a => { if (a.t === 'fixbowler') fixed[a.at] = a.name; });
+  const r = new (window.CricketEngine.Match)(game.setup);
+  game.actions.forEach((a, at) => {
+    const b = at in fixed ? (a.t === 'open' ? { ...a, bowler: fixed[at] } : { ...a, name: fixed[at] }) : a;
+    r.apply(b);
+    if (!((a.t === 'open' && a.bowler) || a.t === 'bowler')) return;
+    const inn = r.innings[r.current];
+    out.push({ at, inn: r.current, over: Math.max(1, list(inn.bowlHist).length), mid: !!a.mid, name: b.t === 'open' ? b.bowler : b.name });
+  });
+  return out;
+}
+function fixBowlerSheet() {
+  const all = bowlerOvers(), many = new Set(all.map(o => o.inn)).size > 1;
+  const html = [...new Set(all.map(o => o.inn))].reverse().map(i => {   // the latest innings first: that's where the mistake usually is
+    const inn = m.innings[i];
+    return `${many ? `<h4>${esc(team(inn.bowl).name)} bowling${m.innings.length > 2 ? ` · innings ${i + 1}` : ''}</h4>` : ''}` +
+      opts(all.filter(o => o.inn === i).reverse().map(o => opt(o.at, `Over ${o.over}${o.mid ? ' (took over mid-over)' : ''}`, o.name)).join(''));
+  }).join('');
+  openSheet('Fix an over\u2019s bowler', `<p class="hint">Tap the over that has the wrong bowler. Their figures move to the right bowler; the score isn't touched.</p>${html}`, d => {
+    const o = all.find(x => x.at === +d.v); if (!o) return;
+    const inn = m.innings[o.inn], mine = all.filter(x => x.inn === o.inn && !x.mid);
+    // Nobody bowls two overs in a row: block whoever bowled the over before and after this one.
+    const k = mine.indexOf(o), near = o.mid ? [] : [mine[k - 1], mine[k + 1]].filter(Boolean);
+    const fig = n => { const b = inn.bowlers.find(x => x.name === n); return b ? `${oversStr(b.balls)}-${b.maidens}-${b.runs}-${b.wkts}` : 'yet to bowl'; };
+    openSheet(`Over ${o.over} – who really bowled it?`, opts(list(team(inn.bowl).players).map(n => {
+      const nb = near.find(x => x.name === n);
+      return n === o.name ? opt(n, n, 'picked now', 'disabled') : nb ? opt(n, n, `bowled over ${nb.over}`, 'disabled') : opt(n, n, fig(n));
+    }).join('')) + `<div class="sheet-foot"><button class="ghost" data-act="back">Back</button></div>`, d2 => {
+      if (d2.act === 'back') return fixBowlerSheet();
+      if (!d2.v || d2.v === o.name) return;
+      game.actions.push({ t: 'fixbowler', at: o.at, name: d2.v }); game.seq = (game.seq || 0) + 1;
+      rebuild(); save(); publish('other', null, true);
+      closeSheet(); toast(`Over ${o.over}: ${o.name} \u2192 ${d2.v}`); render();
+    });
   });
 }
 /* Rename a whole team at once: a list of names, one per line, in the same order. One action, so one Undo. */

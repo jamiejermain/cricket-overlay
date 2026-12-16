@@ -31,6 +31,7 @@
 //    { t:'out', type, who: 'striker'|'nonStriker', next? }  out without a delivery: timed out, retired out,
 //                                                     run out backing up before the ball, obstructing
 //    { t:'swap' }                                  change strike
+//    { t:'fixbowler', at, name }                   the bowler of an over already bowled was wrong (see replay)
 //    { t:'retire', who, next? }                    retired not out
 //    { t:'end' }                                   end the innings early
 //    { t:'rename', team, from, to, id?, inn? }      fix a player's name (id = batter id in innings inn, default current)
@@ -442,7 +443,14 @@
 
   function replay(setup, actions) {
     const m = new Match(setup); let ev = null;
-    for (const a of list(actions)) ev = m.apply(a);
+    // { t:'fixbowler', at, name }: the wrong bowler was picked for an over that's already gone. It re-names the
+    // bowler action at index `at` before replaying, so the figures, "b Smith" in the dismissals and the over-by-over
+    // all follow, as if the right name had been picked at the time. It's appended like any other action, so Undo
+    // takes the fix back off. (Fixed in place rather than as a rename: the wrong bowler may have bowled other overs.)
+    const acts = list(actions).slice();
+    acts.forEach(a => { const o = a && a.t === 'fixbowler' && acts[a.at];
+      if (o && (o.t === 'bowler' || o.t === 'open')) acts[a.at] = o.t === 'open' ? { ...o, bowler: a.name } : { ...o, name: a.name }; });
+    for (const a of acts) ev = m.apply(a);
     return { m, ev };
   }
 
